@@ -13,8 +13,7 @@ const L={hasViewPermission:()=>true}, view={extend:x=>x}, rpc={declare:()=>async
  ui={showModal:(t,n)=>document.body.append(...n)}, poll={add:()=>{}};
 const app=(function(){"""+js+"""
 })();
-const sess="im-v2: #21, ESTABLISHED, IKEv2\\n  remote 'Lab' @ 192.0.2.1[4500] [192.0.2.13]\\n  established 3s ago";
-const page=app.render([{up:true,sas:sess},{initialized:true,clients:[{name:'Lab',exportable:true,serial:'99AA',expires:'2030-01-01'}]}]);
+const page=app.render([{up:true,rows:[{name:'Lab',ip:'192.0.2.13',peer:'192.0.2.1',age:3,rx:300,tx:400,token:'i-21-0123456789abcdef'}]},{initialized:true,clients:[{name:'Lab',exportable:true,serial:'99AA',expires:'2030-01-01'}]}]);
 document.body.replaceChildren(page);
 const click=s=>Array.from(document.querySelectorAll('button')).find(e=>e.textContent===s).click();
 for(const s of ['新增设备','导出','吊销','断开','加密备份'])click(s);

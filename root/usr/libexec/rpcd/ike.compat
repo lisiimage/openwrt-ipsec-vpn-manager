@@ -8,6 +8,7 @@ import os
 import re
 import subprocess
 import sys
+import runpy
 import syslog
 import tempfile
 import time
@@ -18,7 +19,9 @@ STATE = HOME / "compat.json"
 RUN = Path("/var/run/ike-compat")
 CONF = Path("/etc/swanctl/conf.d/ike-compat.conf")
 RULES = Path("/usr/share/nftables.d/chain-pre")
+SESSIONS = runpy.run_path(str(Path(__file__).resolve().parents[1] / "ike-manager/sessions"))
 METHODS = {
+    "disconnect": dict(token=""),
     "status": {},
     "releasePort": {},
     "configure": dict(
@@ -209,7 +212,7 @@ def swan(c):
   proposals = aes256gcm16-prfsha256-ecp256,aes256-sha256-modp2048
   fragmentation = yes
   mobike = yes
-  dpd_delay = 30s
+  dpd_delay = 10s
   local {{
    auth = pubkey
    id = {"" if c["host"].replace(".", "").isdigit() else "@"}{c["host"]}
@@ -239,8 +242,8 @@ def swan(c):
   version = 1
   local_addrs = {addr}
   proposals = aes256-sha256-ecp256,aes128-sha256-ecp256,aes256-sha256-modp2048,aes128-sha256-modp2048,aes256-sha1-modp2048,aes128-sha1-modp2048,aes256-sha1-modp1024,aes128-sha1-modp1024
-  dpd_delay = 30s
-  dpd_timeout = 120s
+  dpd_delay = 10s
+  dpd_timeout = 35s
   reauth_time = 0
   local {{
    auth = psk
@@ -331,13 +334,15 @@ noipv6
 ms-dns {c["dns"]}
 mtu 1360
 mru 1360
-lcp-echo-interval 30
-lcp-echo-failure 4
+lcp-echo-interval 10
+lcp-echo-failure 3
+ip-up-script /usr/libexec/ike-manager/sessions
 """,
         "lns.conf": f"""[global]
 listen-addr = {c["address"]}
 port = 1701
 [lns default]
+pass peer = yes
 ip range = {net[10]}-{net[240]}
 local ip = {net[1]}
 require authentication = yes
@@ -445,6 +450,8 @@ def deploy(c, old):
     changed = must_disconnect(c, old, "l2tp") or any(
         files.get(k) != ppp(old).get(k) for k in ("lns.conf", "options")
     )
+    if files and (RUN / "lns.conf").exists():
+        changed = changed or (RUN / "lns.conf").read_text() != files["lns.conf"]
     if changed or not files:
         subprocess.run(["/etc/init.d/ike-lns", "stop"], capture_output=True, timeout=10)
     for k in ("chap", "options", "lns.conf"):
@@ -517,7 +524,10 @@ def live():
             return ""
 
     conns = attempt("swanctl", "--list-conns")
-    sas = attempt("swanctl", "--list-sas")
+    try:
+        rows = SESSIONS["parse"](run("swanctl", "--list-sas"), "compat")
+    except (Problem, OSError, subprocess.SubprocessError):
+        rows = None
     try:
         log = run("logread")
         log_error = False
@@ -536,7 +546,7 @@ def live():
         l2tpUp="im-l2tp:" in conns
         and "running" in attempt("/etc/init.d/ike-lns", "status").split(),
         xauthUp="im-xauth:" in conns,
-        sessions=len(re.findall(r"^im-(?:xauth|l2tp): #\d+, ESTABLISHED", sas, re.M)),
+        rows=rows, sessions=None if rows is None else sum(not row["pending"] for row in rows),
         logError=log_error,
         log="\n".join(lines[-30:]),
     )
@@ -590,6 +600,8 @@ def main(op, q):
     with (HOME / "lock").open("a") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX)
         old = json.loads(STATE.read_bytes()) if STATE.exists() else EMPTY
+        if op == "disconnect":
+            return SESSIONS["disconnect"]("compat", q.get("token", ""))
         if op == "releasePort":
             require(
                 not old["l2tp"] and stock_idle(),

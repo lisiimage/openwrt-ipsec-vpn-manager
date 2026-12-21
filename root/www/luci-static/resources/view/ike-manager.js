@@ -7,7 +7,7 @@
 const api = {};
 for (const [method, params] of Object.entries({
     inspect:[], apply:['digest'], server:['host','serial','months'], renew:['name','serial','months','format'], refresh:[], init: ['host'], delete: ['name','serial'], list: [], status: [], issue: ['name','format','months'], export: ['name','format','serial'],
-    revoke: ['name','serial'], backup: [], disconnect: ['id']
+    revoke: ['name','serial'], backup: [], disconnect: ['token']
 })) api[method] = rpc.declare({object:'ike.manager', method, params, reject:true});
 
 const text = v => document.createTextNode(String(v ?? ''));
@@ -24,19 +24,15 @@ function grid(headers,rows) {
         ...rows.map(row=>E('tr',{class:'tr'},row.map(c=>E('td',{class:'td'},[c instanceof Node?c:text(c)]))))
     ])]);
 }
-function parse(raw) {
-    const sessions=[];
-    for(const block of raw.split(/(?=^\S+: #\d+,)/m)) {
-        const id=block.match(/^im-v2: #(\d+), ESTABLISHED/m);
-        if(!id) continue;
-        const get=r=>block.match(r)?.[1]||'—';
-        sessions.push({id:+id[1],name:get(/remote '([^']+)'/),ip:get(/\[((?:\d{1,3}\.){3}\d{1,3})\]/),
-            peer:get(/remote '[^']+' @ ([^[]+)/),age:get(/established (.+?) ago/),
-            rx:get(/in\s+\w+,\s*(\d+) bytes/),tx:get(/out\s+\w+,\s*(\d+) bytes/)});
-    }
-    return sessions;
+function size(v) {
+    const units=['B','KiB','MiB','GiB','TiB'];
+    let n=Number(v),i=0;
+    while(n>=1024&&i<units.length-1){n/=1024;i++;}
+    return n.toFixed(i?2:0)+' '+units[i];
 }
-function size(v) { return isNaN(+v)?'—':(+v/1048576).toFixed(2)+' MiB'; }
+function age(s) {
+    return [Math.floor(s/3600),Math.floor(s/60)%60,s%60].map(v=>String(v).padStart(2,'0')).join(':');
+}
 function save(result) {
     const bytes=Uint8Array.from(atob(result.data),x=>x.charCodeAt(0));
     const a=document.createElement('a');
@@ -61,15 +57,19 @@ return view.extend({
         const cancel=()=>button('关闭',close);
         const actions=(...children)=>E('div',{style:'display:flex;gap:.5rem;flex-wrap:wrap;align-items:center'},children);
         const warn=e=>ui.addNotification(null,el('p',e.message||e),'error');
+        let revision=0;
         const refresh=async(full=true)=>{
+            const seq=++revision;
             if(full) inventory=await api.list().catch(()=>({error:'签发端不可达'}));
-            state=check(await api.status());
+            const next=check(await api.status());
+            if(seq!==revision)return;
+            state=next;
             draw();
         };
         function modal(title,body,label,fn,danger=false) {
             const go=button(label,async()=>{
                 if(busy)return;
-                busy=true; go.disabled=true;
+                busy=true;revision++; go.disabled=true;
                 try {
                     const res=check(await fn());
                     if(title==='全新初始化'||title==='确认离线导入'){location.reload();return;}
@@ -104,15 +104,16 @@ return view.extend({
         }
         let failuresOnly=false;
         function draw() {
-            const sessions=parse(state.sas||'');
+            const known=Array.isArray(state.rows), sessions=known?state.rows:[];
+            const online=sessions.filter(s=>!s.pending);
             const clients=inventory.clients||[];
-            const cards=[['IKEv2',state.up?'已加载':'未启用'],['在线会话',sessions.length],['证书总数',inventory.error?'—':clients.length],
+            const cards=[['IKEv2',state.up?'已加载':'未启用'],['在线会话',known?online.length:'—'],['证书总数',inventory.error?'—':clients.length],
                 ['已吊销',clients.filter(c=>c.revoked).length],['CRL 序号',inventory.crlNumber]];
             status.replaceChildren(E('div',{style:'display:grid;grid-template-columns:repeat(auto-fit,minmax(125px,1fr));gap:10px;margin:1rem 0'},
                 cards.map(([k,v])=>E('div',{style:'border:1px solid #8799aa55;border-radius:8px;padding:14px'},[
                     el('small',k),el('div',v,{style:'font-size:1.35rem;font-weight:600;margin-top:5px'})]))),
-                el('h3','在线设备'),sessions.length?grid(['身份','隧道地址','公网地址','在线时间','上传 / 下载','操作'],sessions.map(s=>[
-                    s.name,s.ip,s.peer,s.age,size(s.rx)+' / '+size(s.tx),writable?button('断开',()=>modal('断开会话',[el('p','断开 '+s.name+' 的当前连接？设备仍然可以重新连接。')],'确认断开',()=>api.disconnect(s.id),true)):'只读'
+                el('h3','在线设备'),!known?el('p','会话状态不可用，请刷新。'):sessions.length?grid(['身份','状态','隧道地址','连接地址','在线时间','上传 / 下载','操作'],sessions.map(s=>[
+                    s.name,s.pending?'待确认':'在线',s.ip,s.peer,age(s.age),size(s.rx)+' / '+size(s.tx),writable?button('断开',()=>modal('断开会话',[el('p','断开 '+s.name+' 的当前连接？设备仍然可以重新连接。')],'确认断开',()=>api.disconnect(s.token),true)):'只读'
                 ])):el('p','目前没有已建立的 IKEv2 会话。'));
             const items=clients.map(c=>{
                 const ops=[];
@@ -129,7 +130,7 @@ return view.extend({
                 }));
                 const days=Math.ceil((Date.parse(c.expires)-Date.now())/86400000);
                 return [c.name,c.serial,c.expires,c.revoked?'已吊销':!c.exportable?'无私钥 · 不可导出':c.expired?'已过期':days<=30?'即将过期':'有效',
-                    sessions.some(s=>s.name===c.name)?'在线':'离线',actions(...ops)];
+                    !known?'未知':online.some(s=>s.name===c.name)?'在线':sessions.some(s=>s.name===c.name)?'待确认':'离线',actions(...ops)];
             });
             list.replaceChildren(el('h3','客户端证书'),inventory.error?el('p',inventory.error):grid(['设备','序列号','有效期至','证书状态','连接','操作'],items));
             detail.replaceChildren(el('h3','签发与网络配置'),grid(['项目','当前值'],[
@@ -142,7 +143,7 @@ return view.extend({
                 el('pre',(state.audit||'').split('\n').filter(line=>!failuresOnly||/result=failed|check failed/.test(line)).reverse().join('\n').trim()||'暂无记录'),
                 el('h4','近期连接记录 · 路由器时间'),el('pre',state.log||'暂无记录'));
             for(const pre of detail.querySelectorAll('pre')) pre.style.cssText='white-space:pre-wrap;overflow-wrap:anywhere;max-height:18rem;overflow:auto';
-            banner.replaceChildren(el('small','状态更新于 '+new Date().toLocaleTimeString()+' · 连接状态每 15 秒更新'));
+            banner.replaceChildren(el('small','状态更新于 '+new Date().toLocaleTimeString()+' · 每 5 秒刷新 · 待确认会话不计入在线'));
             if(state.pending) banner.append(el('p','CRL 加载尚未确认，已吊销的证书可能仍能连接。维护服务将自动重试。',{class:'alert-message warning'}));
         }
         const tools=[button('刷新',()=>refresh().catch(warn))];
@@ -169,7 +170,16 @@ return view.extend({
         if(!secure)root.append(el('p','当前为 HTTP，只提供查看。请使用 HTTPS 登录 LuCI 后管理证书。'));
         root.append(status,list,detail);
         draw();
-        poll.add(()=>busy||document.hidden?Promise.resolve():refresh(false).catch(()=>banner.replaceChildren(text('状态刷新失败，请检查登录状态。'))),15);
+        let polling=false;
+        const tick=async()=>{
+            if(busy||polling||document.hidden||!root.isConnected)return;
+            polling=true;
+            try{await refresh(false);}
+            catch(e){state.rows=null;draw();banner.replaceChildren(text('状态刷新失败，请检查登录状态。'));}
+            finally{polling=false;}
+        };
+        poll.add(tick,5);
+        document.addEventListener('visibilitychange',tick);
         return root;
     }
 });

@@ -42,9 +42,14 @@ wget -O /tmp/ipsec-install.sh https://github.com/lisiimage/openwrt-ipsec-vpn-man
 - 卸载前下载备份，执行 `sh /tmp/ipsec-install.sh remove`。该命令先移除受管服务与规则，保留 `/etc/ike-manager` 中的敏感状态。重新安装会加载保留数据。若要从备份全新恢复，使用空设备，或在卸载后将原目录安全移至受保护的离线位置。不要直接执行 apk del 跳过清理。
 - 管理目录包含明文私钥和密码，仅授权可信管理员。系统快照同样含敏感数据。证书吊销列表每六小时检查，剩余两天内自动续期。若加载失败，查看页面警告和下方日志命令。避免在未确认加载时继续对外提供认证。
 
-### 4. 日志与 Apple 客户端排障
+### 4. 在线设备和日志
 
-- 在 **VPN → IPsec 兼容接入 → 近期认证与配置日志** 查看最近 30 条匹配记录。页面可见时每 20 秒刷新，展开后仍会更新。初始化向导和兼容接入页的操作均会显示。`result=ok` 表示操作成功，`result=failed` 表示失败。“暂无记录”表示系统日志中没有匹配项，读取失败会单独提示。系统日志可能因重启或轮转而丢失。
+源码版 3.3.0 起，在 **IKEv2 VPN 管理** 或 **IPsec 兼容接入** 查看在线设备。页面可见时每 5 秒更新，返回标签页时立即刷新。点击对应行的 **断开 → 确认断开** 仅结束当前连接，不会停用账号或吊销证书。设备可能自动重连。升级时 L2TP 服务会重新加载，请在维护窗口操作。
+
+- L2TP 仅统计已登录的 PPP 会话。XAuth 和 IKEv2 需要已安装的数据隧道。上传和下载按客户端方向显示，取自当前 PPP 接口或 IPsec 数据隧道，重新连接或重建隧道时可能归零。
+- IKEv2 初次等待流量和探测期间显示“待确认”，不计入在线。正常断开在下次刷新时移除。网络突然中断时需要等待协议探测超时，短暂保留的 IPsec 会话不代表设备仍在传输数据。
+
+- 在 **VPN → IPsec 兼容接入 → 近期认证与配置日志** 查看最近 30 条匹配记录。页面可见时每 5 秒刷新，展开后仍会更新。初始化向导和兼容接入页的操作均会显示。`result=ok` 表示操作成功，`result=failed` 表示失败。“暂无记录”表示系统日志中没有匹配项，读取失败会单独提示。系统日志可能因重启或轮转而丢失。
 - 如果 macOS 连接后立刻断开，日志提示 `No certificate payload received`，升级至本版后用原配置重连即可。服务端会主动发送 IKEv2 服务器证书，证书身份和 CA 不变时无需重新签发。LuCI 显示的是服务端会话，客户端拒绝响应后可能短暂保留，需结合客户端状态和双向流量判断。
 
 ## English guide
@@ -83,9 +88,14 @@ The script checks the pinned APK SHA-256 before installing dependencies from you
 - Download a backup before running `sh /tmp/ipsec-install.sh remove`. The script removes managed runtime configuration and retains sensitive state under `/etc/ike-manager`. Reinstallation reuses retained state. To restore elsewhere use a clean router, or move the retained directory to protected offline storage after uninstalling. Direct apk removal skips cleanup.
 - Restrict administration to trusted users. Local files and system snapshots contain unencrypted secrets. CRLs are checked every six hours and renewed within two days of expiry. If loading fails, review the warning and verify enforcement before accepting new connections.
 
-### 4. Logs and Apple troubleshooting
+### 4. Live sessions and logs
 
-- Open **VPN → IPsec 兼容接入 → 近期认证与配置日志** for the last 30 matching authentication, wizard and compatibility events. The visible page refreshes every 20 seconds even with the log expanded. Look for `result=ok` or `result=failed`. Read errors are shown separately from an empty log. Reboots and log rotation may remove events.
+Starting with source version 3.3.0, open **IKEv2 VPN 管理** or **IPsec 兼容接入** to view live sessions. Visible pages refresh every five seconds and on tab return. Choose **断开 → 确认断开** to end just that session. Credentials remain valid and clients may reconnect. Schedule upgrades during a maintenance window because L2TP reloads.
+
+- L2TP counts authenticated PPP calls. XAuth and IKEv2 require installed data tunnels. Upload and download are from the client perspective. Counters reflect the current PPP interface or IPsec data tunnel and can reset on reconnect or rekey.
+- New IKEv2 sessions awaiting initial traffic and sessions undergoing liveness probes show as pending and are excluded from the online count. Clean disconnects disappear on the next refresh. Abrupt link failures require protocol timeouts.
+
+- Open **VPN → IPsec 兼容接入 → 近期认证与配置日志** for the last 30 matching authentication, wizard and compatibility events. The visible page refreshes every 5 seconds even with the log expanded. Look for `result=ok` or `result=failed`. Read errors are shown separately from an empty log. Reboots and log rotation may remove events.
 - If macOS disconnects with `No certificate payload received`, upgrade and retry the existing profile. The server now sends its IKEv2 certificate even without a certificate request. No reissue is needed for this fix if the CA and identity are unchanged. LuCI shows server-side sessions, which can linger after a client rejects the response. Check client status and bidirectional traffic.
 
 ## 本地安装与诊断 / Local install and diagnostics

@@ -9,11 +9,11 @@ function run(cmd) {
     return s || '';
 }
 function status() {
-    let sas = run('swanctl --list-sas');
+    let sessions = json(run('/usr/libexec/ike-manager/sessions v2') || '{}');
     let conns = run('swanctl --list-conns');
     let pool = readfile('/etc/swanctl/conf.d/ike-compat.conf') || '';
     return {
-        up: index(conns,'im-v2: IKEv2')>=0, sas: sas,
+        up: index(conns,'im-v2: IKEv2')>=0, rows: sessions.rows,
         crl: run('swanctl --list-certs --type x509_crl'),
         dns: match(pool, /dns = ([^\n]+)/)?.[1],
         pool: match(pool, /\baddrs = (\d[^\n]+)/)?.[1],
@@ -25,7 +25,7 @@ function status() {
 function main() {
     if (ARGV[0] == 'list') return {
         inspect:{}, apply:{digest:''}, renew:{name:'',serial:'',months:0,format:''}, server:{host:'',serial:'',months:0}, refresh:{}, init:{host:''}, delete:{name:'',serial:''}, status:{}, list:{}, issue:{name:'',format:'',months:0},
-        export:{name:'',format:'',serial:''}, revoke:{name:'',serial:''}, backup:{}, disconnect:{id:0}
+        export:{name:'',format:'',serial:''}, revoke:{name:'',serial:''}, backup:{}, disconnect:{token:''}
     };
     let op=ARGV[1];
     if (ARGV[0]!='call' || index(['inspect','apply','server','renew','refresh','init','delete','status','list','issue','export','revoke','backup','disconnect'],op)<0)
@@ -33,11 +33,10 @@ function main() {
     if (op=='status') return status();
     let input=json(stdin.read('line') || '{}');
     if (op=='disconnect') {
-        let id=input.id;
-        if (type(id)!='int' || id<=0) return {error:'会话无效'};
-        if (index(run('swanctl --list-sas'), 'im-v2: #'+id+', ESTABLISHED')<0) return {error:'会话已结束'};
-        if (system('swanctl --terminate --ike-id '+id+' --timeout 5 >/dev/null 2>&1')!=0) return {error:'断开请求未确认，请刷新'};
-        return {ok:true};
+        let token=input.token;
+        if(type(token)!='string' || !match(token,/^i-[0-9]+-[0-9a-f]{16}$/))
+            return {error:'会话标识无效'};
+        return json(run('/usr/libexec/ike-manager/sessions v2 '+token) || '{"error":"断开未确认"}');
     }
     let msg={op:op,digest:input.digest,host:input.host,name:input.name,format:input.format,months:input.months,serial:input.serial};
     let raw=run('echo '+b64enc(sprintf('%J',msg))+' | openssl base64 -d -A | /usr/sbin/ike-pki');
