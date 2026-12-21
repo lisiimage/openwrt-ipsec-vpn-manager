@@ -102,26 +102,60 @@ return view.extend({
                 row(item('Backup / 备份文件',file),item('Recovery key / 恢复密钥',key),button('Preview / 预览恢复',()=>preview(file.files[0],key.value.trim())))]));
         }
         const v=check(d.configured?d.v2:true),l=check(d.l2tp),x=check(d.xauth);
-        const host=field(d.host,'vpn.example.com'),addr=field(d.listen||d.address,'IPv4 / device'),dns=field(d.dns,'IPv4'),out=field(d.out,'Optional / 可选');
-        host.readOnly=d.initialized;
+        const net=d.network||{devices:[]};
+        function select(options,value){
+            if(value&&!options.some(([k])=>k===value))options.push([value,value+' · Check / 请核实']);
+            const el=E('select',{class:'cbi-input-select'},options.map(([k,t])=>E('option',{value:k},[text(t)])));
+            el.value=value;
+            return el;
+        }
+        const numeric=h=>/^[0-9.]+$/.test(h);
+        const mode=select([['domain','Domain / 域名 (DDNS)'],['ip','Static public IPv4 / 固定公网 IPv4']],numeric(d.host)?'ip':'domain');
+        const host=field(d.host);
+        host.readOnly=mode.disabled=d.initialized;
+        const help=label('p','');
+        function hint(){
+            host.placeholder=mode.value==='ip'?'IPv4':'vpn.example.com';
+            help.textContent=d.initialized?'Change via IKEv2 certificate renewal / 更换身份请到 IKEv2 管理页换发服务器证书':
+                mode.value==='ip'?'Use a permanent public address. IP changes require a new certificate. 请使用固定公网地址，变更后需要换证。':
+                'Point DNS to your public IP. 动态公网 IP 请使用 DDNS，只填域名。';
+        }
+        mode.onchange=()=>{host.value='';hint();};hint();
+        const identity=E('div',{},[row(item('Address type / 地址类型',mode),item('Server address / 服务器地址',host)),help]);
+        const listen=[['','Select / 请选择']],egress=[['','No forwarding / 不转发']];
+        for(const {device,names,ips} of net.devices){
+            const title=[names.join('/'),device,ips.join(', ')].filter(Boolean).join(' · ');
+            if(ips.length===1)listen.push([device,title]);
+            for(const ip of ips)listen.push([ip,ip+' · '+device+' (fixed / 固定)']);
+            egress.push([device,title]);
+        }
+        const wan=net.wan||'';
+        const addr=select(listen,d.configured?(d.listen||d.address):wan);
+        const out=select(egress,d.configured?d.out:wan);
+        const dns=field(d.configured?d.dns:net.resolver||'','IPv4');
         const pool=field(d.pool),lp=field(d.lpool),xp=field(d.xpool),psk=field('',d.hasPsk?'Keep / 留空保留':'24+','password');
 
         const name=field(),password=field('','12+','password');
         root.append(label('h3','1 · Protocols / 协议'),row(toggle('IKEv2',v),toggle('L2TP/IPsec',l),toggle('Cisco XAuth',x)),
             label('p','IKEv1 is optional. 兼容协议使用共享 PSK，直接填写 IP 即可接入。旧 CA 迁移请先在 IKEv2 页面离线导入。'),
-            label('h3','2 · Network / 网络'),
-            row(item('Server domain / 证书域名',host),item('Listen / 监听地址或设备',addr),item('DNS',dns),item('Egress / 转发设备',out)),
-            label('p','Blank egress disables forwarding. 填写出口将允许隧道用户访问该出口并启用地址转换。'),
-            row(item('IKEv2 /24',pool),item('L2TP /24',lp),item('XAuth /24',xp)));
+            identity,label('h3','2 · Network / 网络'),
+            row(item('Listen / 监听接口',addr),item('Egress / 转发接口',out),item('DNS',dns)),
+            label('p',d.configured?'Saved settings / 已保留原网络设置':wan?'WAN selected / 已自动选择 WAN':'WAN unavailable. Choose manually / 未找到可用 WAN，请手动选择。'),
+            label('p','Egress allows forwarding and NAT. 选择转发接口将允许访问该网络并启用地址转换。DNS 可手动修改。'),
+            E('details',{},[label('summary','Advanced / 高级设置 · VPN 地址池'),
+                row(item('IKEv2 /24',pool),item('L2TP /24',lp),item('XAuth /24',xp))]));
         const auth=E('div',{},[label('h3','3 · Shared access / 兼容协议凭据'),
             row(secret('PSK',psk),item('New user / 新用户',name),secret('Password / 密码',password)),
             label('p','Save generated credentials before applying. 先保存生成的凭据。已有账号可留空，独立权限在兼容接入页管理。')]);
-        const sync=()=>{auth.hidden=!(l.checked||x.checked);auth.style.display=auth.hidden?'none':'';};
-        l.onchange=x.onchange=sync;sync();
+        const sync=()=>{identity.style.display=v.checked?"":"none";auth.hidden=!(l.checked||x.checked);auth.style.display=auth.hidden?'none':'';};
+        v.onchange=l.onchange=x.onchange=sync;sync();
         root.append(auth,row(button('Review / 核对配置',()=>{
             const values=[host,addr,out,dns,pool,lp,xp].map(e=>e.value.trim());
+            if(!v.checked&&!d.initialized)values[0]="";
             const [h,a,o,r,p,b,c]=values;
-            if(v.checked&&!h)throw Error('IKEv2 requires a domain / 请输入证书域名');
+            if(v.checked&&(!h||(mode.value==='ip'?!/^([0-9]{1,3}\.){3}[0-9]{1,3}$/.test(h):numeric(h)||!h.includes('.'))))
+                throw Error('Check server address and type / 请核对地址类型和服务器地址');
+            if((v.checked||x.checked||l.checked)&&(!a||!r))throw Error('Select listener and DNS / 请选择监听接口并填写 DNS');
             const flags=[v.checked,x.checked,l.checked];
             const credentials=auth.hidden?['','','']:[psk.value,name.value.trim(),password.value];
             ui.showModal('Confirm / 确认配置',[

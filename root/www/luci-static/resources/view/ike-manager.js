@@ -147,7 +147,7 @@ return view.extend({
         }
         const tools=[button('刷新',()=>refresh().catch(warn))];
         if(writable && inventory.initialized===false) tools.push(button('初始化本地 CA',()=>{
-            const host=E('input',{placeholder:'vpn.example.com',class:'cbi-input-text'});
+            const host=E('input',{placeholder:'域名或固定公网 IPv4',class:'cbi-input-text'});
             modal('全新初始化',[el('p','仅创建证书。建议先使用 VPN 初始化向导配置网络。迁移旧设备请先离线导入，切勿新建 CA。'),host],'创建 CA 和服务器证书',()=>api.init(host.value.trim()));
         }));
         if(writable && inventory.initialized===false) tools.push(button('离线迁移或恢复',async()=>{
@@ -162,7 +162,7 @@ return view.extend({
         }));
         if(writable && inventory.initialized) tools.push(button('刷新 CRL',()=>modal('检查并加载 CRL',[el('p','剩余有效期不足两天时自动续期。')],'加载',()=>api.refresh())),button('服务器证书',()=>{
             const host=E('input',{value:inventory.host,class:'cbi-input-text'}),months=term();
-            modal('更换服务器证书',[el('p','变更域名后请更新 DNS 和客户端地址。'),actions(host,el('span','有效月数'),months)],'确认换发',()=>api.server(host.value.trim(),inventory.serverSerial,+months.value),true);
+            modal('更换服务器证书',[el('p','填写域名或固定公网 IPv4。更换身份后请更新客户端地址和远程标识。'),actions(host,el('span','有效月数'),months)],'确认换发',()=>api.server(host.value.trim(),inventory.serverSerial,+months.value),true);
         }),button('新增设备',()=>issue(),'cbi-button-positive'),button('加密备份',()=>modal('加密备份所有协议',
             [el('p','备份包含三种协议配置、证书、私钥、PSK、账号与权限。请下载加密文件，恢复密钥只显示一次。')],'创建加密备份',()=>api.backup())));
         root.append(el('h2','IKEv2 VPN 管理'),actions(...tools),banner);

@@ -200,7 +200,7 @@ def swan(c):
   dpd_delay = 30s
   local {{
    auth = pubkey
-   id = @{c["host"]}
+   id = {"" if c["host"].replace(".", "").isdigit() else "@"}{c["host"]}
    certs = /etc/swanctl/x509/ike-manager.pem
   }}
   remote {{

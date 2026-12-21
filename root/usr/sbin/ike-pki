@@ -3,6 +3,7 @@ import base64
 import calendar
 import datetime as dt
 import fcntl
+import ipaddress
 import json
 import os
 import plistlib
@@ -195,7 +196,7 @@ def generate(name, now, end, issuer=None, server=False):
         )
     )
     if not ca:
-        b = b.add_extension(x509.SubjectAlternativeName([x509.DNSName(name)]), False)
+        b = b.add_extension(x509.SubjectAlternativeName([server_san(name) if server else x509.DNSName(name)]), False)
         b = b.add_extension(
             x509.ExtendedKeyUsage([EKU.SERVER_AUTH if server else EKU.CLIENT_AUTH]),
             False,
@@ -222,7 +223,22 @@ def valid(cert, now):
     return cert.not_valid_before_utc <= now < cert.not_valid_after_utc
 
 
+def server_san(host):
+    if re.fullmatch(r"[0-9.]+", host):
+        try:
+            ip = ipaddress.IPv4Address(host)
+        except ValueError:
+            require(False, "Invalid IPv4 / IPv4 地址无效")
+        require(ip.is_global and not ip.is_multicast and not ip.is_reserved,
+                "Use a public IPv4 / 请填写固定公网 IPv4")
+        return x509.IPAddress(ip)
+    return x509.DNSName(host)
+
+
 def checkhost(host):
+    if re.fullmatch(r"[0-9.]+", host):
+        server_san(host)
+        return
     require(
         len(host) <= 253
         and "." in host
@@ -358,10 +374,10 @@ def validate(db, now, restoring=False):
                 k
                 and valid(c, now)
                 and not crl.get_revoked_certificate_by_serial_number(c.serial_number)
-                and db["host"]
+                and server_san(db["host"])
                 in c.extensions.get_extension_for_class(
                     x509.SubjectAlternativeName
-                ).value.get_values_for_type(x509.DNSName),
+                ).value,
                 "服务器身份或密钥异常",
             )
         else:

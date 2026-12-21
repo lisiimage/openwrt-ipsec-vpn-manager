@@ -34,6 +34,29 @@ class Lab(unittest.TestCase):
     def state(self):
         return json.loads((self.home / "state.json").read_bytes())
 
+    def test_public_identity(self):
+        ip = "11.22.33.44"
+        for bad in ("10.0.0.2", "999.1.1.1", "224.0.0.1", "0.0.0.0", "127.0.0.1", "100.64.0.1"):
+            with self.assertRaises(ValueError):
+                m["checkhost"](bad)
+        old = self.call("list")
+        self.call("server", host=ip, months=12, serial=old["serverSerial"])
+        self.assertEqual(old["fingerprint"], self.call("list")["fingerprint"])
+        cert = m["pair"](self.state()["server"])[1]
+        x509 = m["x509"]
+        san = cert.extensions.get_extension_for_class(x509.SubjectAlternativeName).value
+        self.assertIsInstance(san[0], x509.IPAddress)
+        self.assertEqual(str(san[0].value), ip)
+        data = self.issue("Tablet")
+        ike = plistlib.loads(base64.b64decode(data["data"]))["PayloadContent"][2]["IKEv2"]
+        self.assertEqual((ike["RemoteAddress"], ike["RemoteIdentifier"]), (ip, ip))
+        data = self.call("issue", name="Phone", format="sswan", months=12)
+        remote = json.loads(base64.b64decode(data["data"]))["remote"]
+        self.assertEqual((remote["addr"], remote["id"]), (ip, ip))
+        self.assertIn("id = " + ip + "\n", runpy.run_path("root/usr/libexec/rpcd/ike.compat")["swan"](
+            dict(v2=True, l2tp=False, xauth=False, address="10.0.0.1",
+                 host=ip, pool="10.1.0.0/24", dns="10.0.0.1", users={}, psk="")))
+
     def test_renewal(self):
         self.issue("Phone")
         old = self.call("list")

@@ -42,6 +42,25 @@ class Archive(unittest.TestCase):
             },
         )
 
+    def test_network_defaults(self):
+        lan = dict(interface="lan", up=True, l3_device="br-lan")
+        wan = dict(interface="wan", up=True, l3_device="pppoe-wan")
+        lan["dns-server"] = ["10.0.0.1"]
+        wan["dns-server"] = ["::1", "127.0.0.1", "192.0.2.2"]
+        addresses = "1: br-lan: <UP>\n    inet 10.0.0.1/24\n"
+        addresses += "2: pppoe-wan@if3: <UP>\n    inet 192.0.2.1/32\n"
+
+        def run(cmd, *args):
+            return addresses if cmd == "ip" else json.dumps(dict(interface=[lan, wan]))
+
+        with patch.dict(C, run=run):
+            info = app["network_defaults"]()
+            self.assertEqual((info["wan"], info["resolver"]), ("pppoe-wan", "192.0.2.2"))
+            addresses += "    inet 192.0.2.3/32\n"
+            self.assertFalse(app["network_defaults"]()["wan"])
+            wan["up"] = False
+            self.assertEqual(app["network_defaults"]()["resolver"], "10.0.0.1")
+
     def test_roundtrip(self):
         blob, key = app["encrypt"](self.db, self.c)
         for value in [
