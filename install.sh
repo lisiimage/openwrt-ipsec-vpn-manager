@@ -3,8 +3,8 @@
 set -eu
 umask 077
 pkg=luci-app-ikev2-manager
-version=3.2.0-r1
-expected=44f02411e48800190c1b040b887b6fe4e891f3f8186e0eb183ea7679fa119c74
+version=3.2.1-r1
+expected=2b6fb54638567a153bdb8c1ad2d47a1ac90a51312ff2a29b97b3185d8bb7325d
 base=https://github.com/lisiimage/openwrt-ipsec-vpn-manager/releases/download/v$version
 fail() { echo "$*" >&2; exit 1; }
 [ "$(id -u)" = 0 ] && [ -f /etc/openwrt_release ] && command -v apk >/dev/null || fail "Requires OpenWrt with apk, as root"

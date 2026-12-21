@@ -145,6 +145,7 @@ class Archive(unittest.TestCase):
             "im-v2pool",
             "im-xpool",
             "revocation = strict",
+            "send_cert = always",
         ):
             self.assertIn(name, conf)
         self.assertNotIn(self.c["users"]["off"]["password"].encode().hex(), conf)

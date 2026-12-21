@@ -15,10 +15,10 @@ Manage IKEv2, L2TP/IPsec and Cisco IPsec XAuth from LuCI. Certificates, revocati
 在路由器终端执行以下命令。先下载脚本，下载成功才执行。脚本会核对固定版本 APK 的 SHA-256，再通过系统软件源安装依赖。升级到此版本使用同一命令。升级前请下载最新全量备份。
 
 ```sh
-wget -O /tmp/ipsec-install.sh https://github.com/lisiimage/openwrt-ipsec-vpn-manager/releases/download/v3.2.0-r1/install.sh && sh /tmp/ipsec-install.sh
+wget -O /tmp/ipsec-install.sh https://github.com/lisiimage/openwrt-ipsec-vpn-manager/releases/download/v3.2.1-r1/install.sh && sh /tmp/ipsec-install.sh
 ```
 
-发布包未使用 OpenWrt 官方签名。请确认下载来源，查看 [Release](https://github.com/lisiimage/openwrt-ipsec-vpn-manager/releases/tag/v3.2.0-r1) 的校验文件。无法从路由器直接访问 GitHub 时，可将安装脚本和 APK 传到 /tmp，按下方“本地安装”示例执行。依赖软件源仍须可用。
+发布包未使用 OpenWrt 官方签名。请确认下载来源，查看 [Release](https://github.com/lisiimage/openwrt-ipsec-vpn-manager/releases/tag/v3.2.1-r1) 的校验文件。无法从路由器直接访问 GitHub 时，可将安装脚本和 APK 传到 /tmp，按下方“本地安装”示例执行。依赖软件源仍须可用。
 
 ### 2. 在 LuCI 初始化
 
@@ -42,6 +42,11 @@ wget -O /tmp/ipsec-install.sh https://github.com/lisiimage/openwrt-ipsec-vpn-man
 - 卸载前下载备份，执行 `sh /tmp/ipsec-install.sh remove`。该命令先移除受管服务与规则，保留 `/etc/ike-manager` 中的敏感状态。重新安装会加载保留数据。若要从备份全新恢复，使用空设备，或在卸载后将原目录安全移至受保护的离线位置。不要直接执行 apk del 跳过清理。
 - 管理目录包含明文私钥和密码，仅授权可信管理员。系统快照同样含敏感数据。证书吊销列表每六小时检查，剩余两天内自动续期。若加载失败，查看页面警告和下方日志命令。避免在未确认加载时继续对外提供认证。
 
+### 4. 日志与 Apple 客户端排障
+
+- 在 **VPN → IPsec 兼容接入 → 近期认证与配置日志** 查看最近 30 条匹配记录。页面可见时每 20 秒刷新，展开后仍会更新。初始化向导和兼容接入页的操作均会显示。`result=ok` 表示操作成功，`result=failed` 表示失败。“暂无记录”表示系统日志中没有匹配项，读取失败会单独提示。系统日志可能因重启或轮转而丢失。
+- 如果 macOS 连接后立刻断开，日志提示 `No certificate payload received`，升级至本版后用原配置重连即可。服务端会主动发送 IKEv2 服务器证书，证书身份和 CA 不变时无需重新签发。LuCI 显示的是服务端会话，客户端拒绝响应后可能短暂保留，需结合客户端状态和双向流量判断。
+
 ## English guide
 
 ### 1. Install or upgrade
@@ -51,10 +56,10 @@ Tested on **OpenWrt 25.12.7 x86_64** with apk, fw4, procd and HTTPS LuCI. Use ro
 Run this on the router. Use the same command to upgrade to this version after downloading a current backup.
 
 ```sh
-wget -O /tmp/ipsec-install.sh https://github.com/lisiimage/openwrt-ipsec-vpn-manager/releases/download/v3.2.0-r1/install.sh && sh /tmp/ipsec-install.sh
+wget -O /tmp/ipsec-install.sh https://github.com/lisiimage/openwrt-ipsec-vpn-manager/releases/download/v3.2.1-r1/install.sh && sh /tmp/ipsec-install.sh
 ```
 
-The script checks the pinned APK SHA-256 before installing dependencies from your configured feeds. The APK is unsigned. Verify the source and review the [release checksums](https://github.com/lisiimage/openwrt-ipsec-vpn-manager/releases/tag/v3.2.0-r1). If GitHub is unreachable from the router, transfer both files to /tmp and use the local installation command below. Dependency feeds must still be reachable.
+The script checks the pinned APK SHA-256 before installing dependencies from your configured feeds. The APK is unsigned. Verify the source and review the [release checksums](https://github.com/lisiimage/openwrt-ipsec-vpn-manager/releases/tag/v3.2.1-r1). If GitHub is unreachable from the router, transfer both files to /tmp and use the local installation command below. Dependency feeds must still be reachable.
 
 ### 2. Configure and connect
 
@@ -78,11 +83,16 @@ The script checks the pinned APK SHA-256 before installing dependencies from you
 - Download a backup before running `sh /tmp/ipsec-install.sh remove`. The script removes managed runtime configuration and retains sensitive state under `/etc/ike-manager`. Reinstallation reuses retained state. To restore elsewhere use a clean router, or move the retained directory to protected offline storage after uninstalling. Direct apk removal skips cleanup.
 - Restrict administration to trusted users. Local files and system snapshots contain unencrypted secrets. CRLs are checked every six hours and renewed within two days of expiry. If loading fails, review the warning and verify enforcement before accepting new connections.
 
+### 4. Logs and Apple troubleshooting
+
+- Open **VPN → IPsec 兼容接入 → 近期认证与配置日志** for the last 30 matching authentication, wizard and compatibility events. The visible page refreshes every 20 seconds even with the log expanded. Look for `result=ok` or `result=failed`. Read errors are shown separately from an empty log. Reboots and log rotation may remove events.
+- If macOS disconnects with `No certificate payload received`, upgrade and retry the existing profile. The server now sends its IKEv2 certificate even without a certificate request. No reissue is needed for this fix if the CA and identity are unchanged. LuCI shows server-side sessions, which can linger after a client rejects the response. Check client status and bidirectional traffic.
+
 ## 本地安装与诊断 / Local install and diagnostics
 
 ```sh
 # Local files copied from the release
-sh /tmp/ipsec-install.sh /tmp/luci-app-ikev2-manager-3.2.0-r1.apk 44f02411e48800190c1b040b887b6fe4e891f3f8186e0eb183ea7679fa119c74
+sh /tmp/ipsec-install.sh /tmp/luci-app-ikev2-manager-3.2.1-r1.apk 2b6fb54638567a153bdb8c1ad2d47a1ac90a51312ff2a29b97b3185d8bb7325d
 
 ubus call ike.setup status
 ubus call ike.compat status

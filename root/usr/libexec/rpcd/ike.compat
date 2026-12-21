@@ -203,6 +203,7 @@ def swan(c):
     if c.get("v2"):
         s += f""" im-v2 {{
   version = 2
+  send_cert = always
   local_addrs = {addr}
   pools = im-v2pool
   proposals = aes256gcm16-prfsha256-ecp256,aes256-sha256-modp2048
