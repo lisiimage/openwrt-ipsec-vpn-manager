@@ -3,8 +3,8 @@
 set -eu
 umask 077
 pkg=luci-app-ikev2-manager
-version=3.2.1-r1
-expected=2b6fb54638567a153bdb8c1ad2d47a1ac90a51312ff2a29b97b3185d8bb7325d
+version=3.3.0-r3
+expected=858880778a665b9c4e21058a9661ad6db4c1aaf484f4caeb90689ebb64afc559
 base=https://github.com/lisiimage/openwrt-ipsec-vpn-manager/releases/download/v$version
 fail() { echo "$*" >&2; exit 1; }
 [ "$(id -u)" = 0 ] && [ -f /etc/openwrt_release ] && command -v apk >/dev/null || fail "Requires OpenWrt with apk, as root"
@@ -23,6 +23,10 @@ if [ "${1:-}" = remove ]; then
     echo "Removed. Protected state retained in /etc/ike-manager."
     exit 0
 fi
+echo "IPsec VPN Manager $version"
+if [ -s /etc/ike-manager/compat.json ]; then
+    echo "Upgrade / 升级期间 L2TP 可能断开。L2TP clients may need to reconnect."
+fi
 if [ "$#" = 0 ]; then
     wget -O "$tmp/$pkg.apk" "$base/$pkg-$version.apk"
 elif [ "$#" = 2 ]; then
@@ -35,6 +39,7 @@ fi
 [ "$(df -Pk / | awk 'END {print $4}')" -gt 65536 ] || fail "Requires 64 MiB free space"
 new_lns=0
 command -v xl2tpd >/dev/null || new_lns=1
+echo "Installing dependencies / 正在安装依赖，请勿关闭终端"
 apk update
 apk add --allow-untrusted "$tmp/$pkg.apk"
 if [ "$new_lns" = 1 ]; then
@@ -65,5 +70,9 @@ if /etc/init.d/ike-pki running; then /etc/init.d/ike-pki restart; else /etc/init
 rm -f /tmp/luci-indexcache*
 /etc/init.d/rpcd restart
 sleep 2
-ubus list ike.setup | grep -qx ike.setup || fail "rpcd not ready"
-echo 'Ready. HTTPS LuCI > VPN > IPsec Setup / 初始化向导'
+for object in ike.setup ike.manager ike.compat; do
+    ubus list "$object" | grep -Fxq "$object" || fail "rpcd not ready: $object"
+done
+[ -x /usr/libexec/ike-manager/sessions ] && [ -s /www/luci-static/resources/view/ike-tabs.js ] || fail 'Incomplete installation'
+echo 'Ready. HTTPS LuCI → VPN → IPsec VPN 管理 → 初始化向导 (Setup)'
+echo 'Refresh or sign in again. HTTP is view-only. / 请刷新或重新登录，HTTP 仅可查看。'

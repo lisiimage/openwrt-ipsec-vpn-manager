@@ -1,17 +1,21 @@
-# OpenWrt IPsec VPN Manager · v3.2.1-r1
+# OpenWrt IPsec VPN Manager · v3.3.0-r3
 
 ## 中文
 
-修复兼容接入页日志误显示为空的问题。新增初始化向导记录、展开后自动刷新和读取错误提示。修复部分 macOS 客户端因未收到服务器证书而立即断开的问题。升级后使用原配置重新连接即可。
+- **VPN → IPsec VPN 管理** 统一入口。初始化向导、IKEv2 管理、L2TP/Cisco IPsec管理可在同一页切换，保留未提交的输入。旧书签仍可用。
+- 三种协议均显示在线用户、连接及隧道地址、时长和双向流量。支持按会话断开。每 5 秒刷新，待确认的 IKEv2 会话不计入在线，L2TP 按已登录 PPP 会话统计。
+- 新增[中文入门指南](https://github.com/lisiimage/openwrt-ipsec-vpn-manager/blob/v3.3.0-r3/README.md#中文使用说明)，覆盖 LuCI HTTPS、向导和客户端安装。
 
-在路由器上执行下方安装命令，再从 HTTPS LuCI 进入 **VPN → IPsec Setup / 初始化向导**。如需迁移，先恢复再初始化。请保存下载的加密备份和单独的恢复密钥。升级前先备份。安装包未签名，脚本内置本版本 SHA-256。详情请看[中文说明](https://github.com/lisiimage/openwrt-ipsec-vpn-manager/blob/v3.2.1-r1/README.md#中文使用说明)。
+先备份。升级会重启 rpcd，L2TP 用户可能需要重连。HTTP 仅可查看。已在 OpenWrt 25.12.7 x86_64 测试。APK 未签名，脚本内置 SHA-256。请在路由器终端运行下方命令。
 
 ## English
 
-Fixes empty compatibility logs, includes setup events, refreshes expanded logs and reports read failures separately. IKEv2 now sends the server certificate even when macOS omits CERTREQ. Retry your existing profile after upgrading.
+- **VPN → IPsec VPN 管理** combines Setup, IKEv2 and L2TP/Cisco IPsec in one tabbed page. Switching preserves drafts. Old bookmarks still work.
+- All three protocols display identities, peer and tunnel addresses, duration and traffic in both directions. Disconnect individual sessions. The page refreshes every five seconds, excludes pending IKEv2 sessions and counts authenticated PPP calls for L2TP.
+- The [English guide](https://github.com/lisiimage/openwrt-ipsec-vpn-manager/blob/v3.3.0-r3/README.md#english-guide) covers HTTPS, setup and client installation.
 
-Run the command below on your router. Open HTTPS LuCI → **VPN → IPsec Setup**. Restore existing backups before initialization. Save your archive and recovery key separately. Back up before upgrading. The APK is unsigned and the installer pins this release’s SHA-256. See the [English guide](https://github.com/lisiimage/openwrt-ipsec-vpn-manager/blob/v3.2.1-r1/README.md#english-guide).
+Back up first. Upgrading restarts rpcd and may disconnect L2TP clients. HTTP is view-only. Tested on OpenWrt 25.12.7 x86_64. The APK is unsigned. The installer pins its SHA-256. Run this command on the router.
 
 ```sh
-wget -O /tmp/ipsec-install.sh https://github.com/lisiimage/openwrt-ipsec-vpn-manager/releases/download/v3.2.1-r1/install.sh && sh /tmp/ipsec-install.sh
+wget -O /tmp/ipsec-install.sh https://github.com/lisiimage/openwrt-ipsec-vpn-manager/releases/download/v3.3.0-r3/install.sh && sh /tmp/ipsec-install.sh
 ```

@@ -1,112 +1,206 @@
 # OpenWrt IPsec VPN Manager
 
-[中文使用说明](#中文使用说明) · [English guide](#english-guide) · [Releases](https://github.com/lisiimage/openwrt-ipsec-vpn-manager/releases)
+[中文使用说明](#中文使用说明) · [English guide](#english-guide) · [v3.3.0-r3](https://github.com/lisiimage/openwrt-ipsec-vpn-manager/releases/tag/v3.3.0-r3)
 
-在 OpenWrt 上通过 LuCI 管理 IKEv2、L2TP/IPsec 和 Cisco IPsec XAuth。证书签发、吊销、备份和日志均在路由器本机完成。
+在 OpenWrt 的 LuCI 网页中管理 IKEv2、L2TP/IPsec 和 Cisco IPsec XAuth。证书签发、吊销、用户管理与加密备份都在路由器本机完成。
 
-Manage IKEv2, L2TP/IPsec and Cisco IPsec XAuth from LuCI. Certificates, revocation, backups and logging run locally on OpenWrt. No container or external signing service is needed.
+Manage IKEv2, L2TP/IPsec and Cisco IPsec XAuth in LuCI. Certificate issuance, revocation, accounts and encrypted backups run locally without containers or an external signing service.
 
 ## 中文使用说明
 
-### 1. 安装与升级
+第一次使用，按第 1～5 步完成 IKEv2 即可。只有旧设备需要账号和共享密钥时，再看第 6 步。
 
-适用于使用 apk、fw4、procd 和 HTTPS LuCI 的 OpenWrt。已在 **OpenWrt 25.12.7 x86_64** 测试。需要 root、至少 64 MiB 可用系统空间、正确的系统时间和与内核匹配的软件源。其他架构、固件或运营商网络请先在备用设备上验证。已有 IPsec 服务请先做系统备份，并在维护窗口评估冲突。安装会加载 strongSwan、重启 rpcd，并可能使 LuCI 重新登录。
+### 1. 准备路由器，用 HTTPS 登录 LuCI
 
-在路由器终端执行以下命令。先下载脚本，下载成功才执行。脚本会核对固定版本 APK 的 SHA-256，再通过系统软件源安装依赖。升级到此版本使用同一命令。升级前请下载最新全量备份。
+- 已验证 **OpenWrt 25.12.7 x86_64**。需要 LuCI、apk、fw4、procd、root 权限、至少 64 MiB 可用系统空间、正确的时间和可用的匹配软件源。仅有 opkg 的旧系统不能直接运行脚本。
+- 电脑连到路由器的可信内网。下文以 `192.168.1.1` 为例，换成自己路由器的管理地址。先在 **系统 → 备份与升级** 备份系统。已有 strongSwan 或 xl2tpd 服务时先核对端口和配置。
+- 从外网连回家，需要能从公网访问的 IPv4。动态 IP 建议先配置 DDNS，让固定域名始终指向当前公网 IP。旁路由或上游有 NAT 时，固定 VPN 路由器的内网 IP，将上游 **UDP 500、4500** 转发到它。原生 ESP 还需要允许 IP 协议 50。不要向公网开放 UDP 1701 或 LuCI。运营商共享公网地址（CGNAT）可能无法接收入站连接。
+
+**通过 HTTP 打开 VPN 页面只能查看，不能配置、签发或导出。** 用浏览器打开 `https://192.168.1.1/`。如果已经能登录，跳到下面第 3 项。
+
+1. 如果 HTTPS 无法打开，先从内网登录 LuCI，选择 **系统 → 软件包（Software）→ 更新列表**，搜索并安装 `luci-ssl`。已安装可跳过。安装后重新尝试 HTTPS，必要时在 **系统 → 启动项** 重启 `uhttpd`，网页将短暂断开。
+2. 若仍不通，检查自定义 HTTPS 端口。安装了 `luci-app-uhttpd` 的系统可在 **服务 → uHTTPd** 查看 HTTPS 监听地址和端口。使用实际端口访问，例如 `https://192.168.1.1:8443/`。自签名证书可能触发浏览器警告，请先核实设备地址及证书指纹。
+3. **确认 HTTPS 能登录后**，打开 **系统 → 管理权（Administration）→ HTTP(S) 访问（HTTP(S) Access）**，勾选 **重定向到 HTTPS（Redirect to HTTPS）**，保存并应用。自动跳转可选，找不到该项时直接使用 HTTPS 网址即可。[OpenWrt HTTPS 说明](https://lists.openwrt.org/pipermail/openwrt-announce/2021-September/000021.html)
+
+### 2. 运行一键安装脚本
+
+在电脑的终端或 Windows PowerShell 输入 `ssh root@192.168.1.1`，核对主机指纹后输入路由器管理员密码。看到路由器的命令提示符后，粘贴下面一行。安装会联网下载依赖并重启 rpcd，请等到显示 `Ready`。
 
 ```sh
-wget -O /tmp/ipsec-install.sh https://github.com/lisiimage/openwrt-ipsec-vpn-manager/releases/download/v3.2.1-r1/install.sh && sh /tmp/ipsec-install.sh
+wget -O /tmp/ipsec-install.sh https://github.com/lisiimage/openwrt-ipsec-vpn-manager/releases/download/v3.3.0-r3/install.sh && sh /tmp/ipsec-install.sh
 ```
 
-发布包未使用 OpenWrt 官方签名。请确认下载来源，查看 [Release](https://github.com/lisiimage/openwrt-ipsec-vpn-manager/releases/tag/v3.2.1-r1) 的校验文件。无法从路由器直接访问 GitHub 时，可将安装脚本和 APK 传到 /tmp，按下方“本地安装”示例执行。依赖软件源仍须可用。
+重新登录 HTTPS LuCI，打开 **VPN → IPsec VPN 管理**。三个标签在同一页切换。看不到新入口时强制刷新浏览器。升级也用这条命令，先下载全量备份，安排在允许 L2TP 重新连接的时段。APK 未签名，脚本会校验固定版本的 SHA-256。无法访问 GitHub 时见文末本地安装。
 
-### 2. 在 LuCI 初始化
+### 3. 为什么优先选 IKEv2
 
-从 3.3.0-r2 开始，统一入口为 **VPN → IPsec VPN 管理**。在页内切换 **初始化向导**、**IKEv2 管理** 和 **L2TP/Cisco IPsec管理**，无需重新加载页面。切换时保留未提交的输入，刷新或应用配置前请先保存其他标签中的修改。以下旧版菜单名称对应同名功能。
+IKEv2 支持现代加密套件，例如 AES-GCM。本项目启用了 MOBIKE，支持它的手机在 Wi-Fi 和蜂窝网络之间切换时可保持隧道。每台设备有自己的证书，手机丢失时可以单独吊销，无需给全家更换共享密钥。Apple 和 Windows 有内置客户端，Android 可使用 strongSwan。
 
-1. 从可信内网通过 HTTPS 登录 LuCI，进入 **VPN → IPsec Setup / 初始化向导**。已有加密备份请直接恢复，旧 NSS 用户先做[离线迁移](docs/migration.md)。新建 CA 后，原客户端不会自动信任新证书。
-2. 启用 IKEv2 后只需选择一种服务器身份。**域名**适用于 DDNS，例如 `vpn.example.com`，只填主机名。公网 IP 变化时更新 DNS，身份不变，无需换证。**固定公网 IPv4** 直接填写长期不变的公网地址，证书使用 IP 类型的 SAN，无需 DDNS。上游有 NAT 时填写外部可达地址。变更身份请在 IKEv2 管理页换发服务器证书并更新客户端地址和远程标识。
-3. 在 **VPN 客户端访问权限** 中独立勾选 **互联网** 和 **家庭局域网**。新安装默认全选，三种协议共用。两项都取消后可以建立隧道，但无法通过隧道访问网络。升级或恢复旧版备份时继续使用原出口规则，请重新核对两项权限并点击 **核对配置 → 确认应用** 切换至新规则。
+### 4. 在“初始化向导”中设置 VPN
 
-   - 主路由自动选择 WAN 监听及上网，LAN 访问家庭网络。单网卡旁路由可共用同一个设备，插件按 IPv4 目标地址和出口区分权限，并自动做 NAT。
-   - **高级设置** 可手动选择监听、互联网出口、家庭局域网接口，修改自动获取的 DNS 和三个互不重叠的私有 /24 地址池。选择监听设备可跟随地址变化。没有识别到合适接口时请手动选择。
-   - 家庭局域网覆盖本机及经所选内网接口到达的私有 IPv4 网段（`10.0.0.0/8`、`172.16.0.0/12`、`192.168.0.0/16`）。仅开启互联网时仍允许向指定 DNS 的 TCP/UDP 53 端口发起查询。仅开启家庭局域网时请使用可达的内网 DNS。权限作用于进入隧道的流量，不会自动修改客户端分流设置。
-4. 按需开启 L2TP/IPsec 或 Cisco XAuth。两者采用 IKEv1 主模式，共用一个 PSK。生成 PSK 和独立的用户密码，另行安全保存。仅用兼容协议时，无需服务器证书。点击 **核对配置 → 确认应用**。
-5. 在 **VPN → IKEv2 VPN 管理** 签发设备证书，按月设置有效期。Apple 下载 mobileconfig，Android strongSwan 下载 sswan，Windows 下载 p12 后导入证书、配置 IKEv2 连接。下载文件和随机密码分开传递。重新导出复用原私钥。续签会吊销旧证书，需要重新安装。吊销后应另行断开已建立的会话。
-6. 在 **VPN → L2TP/Cisco IPsec管理** 新增、修改或删除用户，独立控制每个账号的两项权限。两项均取消即停用。关闭协议后才能移除其最后一个授权账号。轮换 PSK 会断开两类兼容连接，收回权限或改密会断开受影响协议的所有会话。若系统空白 xl2tpd 占用端口，确认无其他业务后再使用页面的“释放系统 L2TP 端口”。
+**已有备份先恢复，不要新建 CA。** CA 是给设备签发证书的根证书。空实例点 **从备份恢复**，选备份文件，填恢复密钥，点 **预览恢复**，核对 CA 指纹、设备和吊销记录后确认。原 NSS 用户请先做[离线迁移](docs/migration.md)。
 
-**DDNS 失效时**，兼容客户端可直接填写当前可达的公网 IPv4、PSK、账号和密码。L2TP 使用 MS-CHAPv2。Cisco 使用 IKEv1 XAuth PSK 主模式，组名留空。客户端只支持激进模式时无法使用。公网 IP 变化后需在客户端更新地址。上游 NAT 需转发 UDP 500 和 4500，原生 ESP 路径还需允许 IP 协议 50。不要转发明文 UDP 1701。运营商 CGNAT 仍可能阻止入站连接。
+全新安装的常见选择是只勾 **IKEv2**，选 **域名**，填自己的 DDNS 域名。检查访问范围和自动识别的接口后，点 **核对配置 → 确认应用**。
 
-### 3. 加密备份、恢复及卸载
+| 向导选项 | 怎么填 |
+|---|---|
+| IKEv2、L2TP/IPsec、Cisco XAuth | 可独立启用或共存。只开后两种时不需要服务器证书。 |
+| 地址类型、服务器地址 | 动态 IP 选 **域名**，只填 `vpn.example.com` 这样的主机名，不加 https、端口或路径。公网地址长期不变可选 **固定公网 IPv4**，填外部可达的公网 IP。两者选一。 |
+| 允许访问互联网 | 让进入隧道的流量经家中宽带上网。即使关闭局域网，仍允许访问指定 DNS 的 TCP/UDP 53。 |
+| 允许访问家庭局域网 | 允许访问路由器和所选内网接口可达的私有 IPv4 网络，例如 NAS。仅访问内网时请选择可达的内网 DNS。 |
+| 高级设置 → 监听接口 | 接收 VPN 连接的本机接口，优先 WAN。动态 IP 选设备名，例如 `pppoe-wan`，拨号换址可自动跟随。固定本机 IPv4 也可选。 |
+| 互联网出口、家庭局域网接口 | 主路由一般分别选 WAN 和 LAN。单网卡旁路由可以三项都选 `eth0`。插件按目标地址和出口区分权限并配置 NAT。未识别时手动选择。 |
+| DNS | 下发给客户端的解析服务器。优先预填 WAN 的 IPv4 DNS，也可改为客户端可达的 DNS。已保存的值不会自动覆盖。 |
+| IKEv2、L2TP、XAuth 地址池 | 给客户端分配的虚拟地址，默认依次为 `10.218.12.0/24`、`10.218.10.0/24`、`10.218.11.0/24`。保留默认即可，冲突时改成互不重叠的私有 /24，避开两端局域网及其他 VPN。 |
+| PSK、新用户、密码 | 开启兼容协议时出现。首次启用按第 6 步填写。已设置的 PSK 留空保留，已有授权账号可不填新用户。 |
 
-- 在向导点击 **全量加密备份**，下载 `ipsec-manager.enc`，将一次性恢复密钥另存。AES-256-GCM 归档包含本项目管理的三种协议配置、服务器身份、监听、DNS、出口、网络访问权限、地址池、证书和可用私钥、CRL、PSK、用户及权限。密钥遗失无法找回。独立配置的第三方 VPN、整个系统、外部防火墙和系统日志不包含在内。
-- 在**空实例**选择“从备份恢复”，上传文件，输入密钥，预览指纹、用户数和吊销记录，核对后确认。仅使用最新备份，旧端应停写。恢复会重建服务与防火墙，原监听和出口设备须存在。上限 16 MiB。旧版仅 PKI 备份不含网络或兼容账号，导入后请补齐。
-- 卸载前下载备份，执行 `sh /tmp/ipsec-install.sh remove`。该命令先移除受管服务与规则，保留 `/etc/ike-manager` 中的敏感状态。重新安装会加载保留数据。若要从备份全新恢复，使用空设备，或在卸载后将原目录安全移至受保护的离线位置。不要直接执行 apk del 跳过清理。
-- 管理目录包含明文私钥和密码，仅授权可信管理员。系统快照同样含敏感数据。证书吊销列表每六小时检查，剩余两天内自动续期。若加载失败，查看页面警告和下方日志命令。避免在未确认加载时继续对外提供认证。
+两项访问权限默认全开，三种协议共用。全部取消后只能建立隧道。旧版出口规则会保留到首次确认应用。私有网段指 `10.0.0.0/8`、`172.16.0.0/12`、`192.168.0.0/16`。仅限制进入 VPN 的流量，不会修改客户端分流规则。DDNS 换 IP 不用换证；更换证书域名或固定 IP 时，点 **IKEv2 管理 → 服务器证书** 换发并更新客户端地址和远程标识。
 
-### 4. 在线设备和日志
+### 5. 给每台设备签发并安装 IKEv2 证书
 
-源码版 3.3.0 起，在 **IKEv2 VPN 管理** 或 **L2TP/Cisco IPsec管理** 查看在线设备。页面可见时每 5 秒更新，返回标签页时立即刷新。点击对应行的 **断开 → 确认断开** 仅结束当前连接，不会停用账号或吊销证书。设备可能自动重连。升级时 L2TP 服务会重新加载，请在维护窗口操作。
+进入 **IKEv2 管理 → 新增设备**，填唯一名称，例如 `Phone-01`（字母或数字开头，可含连字符和下划线，最多 40 位）。有效期默认 12 个月，可选 1～120 个月且不能超过 CA 有效期。选设备格式，点 **签发并生成配置 → 下载加密配置**。
 
-- L2TP 仅统计已登录的 PPP 会话。XAuth 和 IKEv2 需要已安装的数据隧道。上传和下载按客户端方向显示，取自当前 PPP 接口或 IPsec 数据隧道，重新连接或重建隧道时可能归零。
-- IKEv2 初次等待流量和探测期间显示“待确认”，不计入在线。正常断开在下次刷新时移除。网络突然中断时需要等待协议探测超时，短暂保留的 IPsec 会话不代表设备仍在传输数据。
+**立即保存弹窗中的导入密码，关闭后无法再查看。** 密码用于解锁这份文件，平时连接不用输入。同一文件再次导入仍用同一密码。忘记时在设备行点 **导出**，重新下载并保存新密码。不要点“续签”找回密码，续签会吊销旧证书。文件含私钥，请与密码分开传递，安装后妥善保管。
 
-- 在 **VPN → L2TP/Cisco IPsec管理 → 近期认证与配置日志** 查看最近 30 条匹配记录。页面可见时每 5 秒刷新，展开后仍会更新。初始化向导和“L2TP/Cisco IPsec管理”页的操作均会显示。`result=ok` 表示操作成功，`result=failed` 表示失败。“暂无记录”表示系统日志中没有匹配项，读取失败会单独提示。系统日志可能因重启或轮转而丢失。
-- 如果 macOS 连接后立刻断开，日志提示 `No certificate payload received`，升级至本版后用原配置重连即可。服务端会主动发送 IKEv2 服务器证书，证书身份和 CA 不变时无需重新签发。LuCI 显示的是服务端会话，客户端拒绝响应后可能短暂保留，需结合客户端状态和双向流量判断。
+- **[iPhone / iPad](https://support.apple.com/102400)** 选 Apple，使用 Safari 下载或隔空投送 `.mobileconfig`。允许下载后打开 **设置 → 已下载描述文件**，或 **通用 → VPN 与设备管理**。核对来源，点安装。设备解锁码和证书导入密码按各自提示输入。安装后在 **设置 → VPN** 选择新连接并打开。
+- **[macOS](https://support.apple.com/guide/mac-help/mh35474/mac)** 双击 `.mobileconfig`，进入 **系统设置 → 通用 → 设备管理**，打开已下载的描述文件，核对并安装。按提示输入导入密码及 Mac 管理员凭据。在 **系统设置 → VPN** 打开连接。
+- **[Android](https://docs.strongswan.org/docs/latest/os/androidVpnClientProfiles.html)** 安装 **strongSwan VPN Client**。下载 `.sswan`，在应用菜单选 **Import VPN profile**，选择文件。按提示导入用户证书、输入导入密码并选中该证书，保存。点击配置，允许系统创建 VPN 连接。
+- **[Windows 10/11](https://docs.strongswan.org/docs/latest/interop/windowsClients.html)** 下载 `.p12`。双击或在 `certlm.msc` 中导入，选择 **本地计算机**，输入导入密码，自动选择存储位置。确认设备证书带私钥且在 **个人 → 证书** 中。检查 **受信任的根证书颁发机构** 中的 CA；如缺少，从设备证书的“证书路径”查看根证书，导出为 DER 格式 `.cer`，核对 `Get-FileHash .\ca.cer -Algorithm SHA256` 与 LuCI 的 **CA SHA-256** 一致后，仅将该根证书导入本地计算机的受信任根。不要把客户端私钥文件导入根目录。
+
+Windows 在管理员 PowerShell 运行以下两行，将 `vpn.example.com` 换成第 4 步的地址。第一行创建连接，第二行设置与本项目匹配的算法。已有同名连接请先改用其他名称，两行保持一致。然后打开 **设置 → 网络和 Internet → VPN → Home-IKEv2 → 连接**。[微软命令说明](https://learn.microsoft.com/en-us/powershell/module/vpnclient/set-vpnconnectionipsecconfiguration)
+
+```powershell
+Add-VpnConnection -Name "Home-IKEv2" -ServerAddress "vpn.example.com" -TunnelType Ikev2 -AuthenticationMethod MachineCertificate -EncryptionLevel Required
+Set-VpnConnectionIPsecConfiguration -ConnectionName "Home-IKEv2" -EncryptionMethod AES256 -IntegrityCheckMethod SHA256 -DHGroup Group14 -CipherTransformConstants AES256 -AuthenticationTransformConstants SHA256128 -PfsGroup None -Force
+```
+
+**检查是否成功**。手机关掉 Wi-Fi，使用蜂窝网络连接。看 **IKEv2 管理 → 在线设备** 是否出现设备、隧道地址和双向流量。按所选权限访问网页或家庭 NAS。仅在家中测通不能证明公网转发已生效。
+
+### 6. 按需启用 L2TP/IPsec 或 Cisco IPsec
+
+适合仍支持 IKEv1 的旧设备或 DDNS 暂时失效时用公网 IP 连接。两种协议共用一个预共享密钥（PSK），每位用户另有自己的用户名和密码。新系统可能不再提供这两种类型。
+
+1. **首次启用**。在初始化向导勾选所需协议，点 **生成** 创建 PSK，填写新用户名，再单独生成用户密码。两项都先保存，提交后不会回显。新用户获得本次勾选的兼容协议权限。核对后确认应用。
+2. **单独管理**。在 **L2TP/Cisco IPsec管理 → 用户与协议权限 → 新增用户** 添加账号，分别勾选 L2TP、XAuth。再到 **连接设置** 勾选要启用的协议，核对共用监听、DNS、两个池和 PSK，点 **应用连接设置**。每个启用的协议至少留一名授权用户。手填 PSK 为 24～96 位，密码为 12～96 位，可用英文字母、数字和 `_+@%.,:!=-`。用户名 1～40 位，英文字母或数字开头，可含 `_.-`。
+3. **客户端添加 VPN**。名称自定，服务器填域名或当前公网 IPv4。DDNS 不通时直接填公网 IP，地址变化后手动更新。按下表填好，保存、连接，再到 **在线设备** 检查。
+
+| 客户端类型 | 客户端填写方法 |
+|---|---|
+| L2TP/IPsec | 选“使用预共享密钥的 L2TP/IPsec”。共享密钥填 PSK，账号和密码填个人凭据，PPP 认证用 MS-CHAPv2。Windows 可从“设置 → 网络和 Internet → VPN → 添加 VPN”进入，提供商选 Windows 内置。 |
+| Cisco IPsec | 选 Cisco IPsec 或 IPsec XAuth PSK，使用 IKEv1 主模式。帐户和密码填个人凭据，共享密钥填 PSK，组名留空。仅支持激进模式的客户端不兼容。 |
+
+编辑用户可重置密码或调整权限。两项都取消即可停用；先关闭协议再移除其最后一名授权用户。改密或收回权限可能断开对应协议的所有连接，轮换 PSK 会影响两种协议。仅在确认没有其他 L2TP 业务时释放系统 xl2tpd 端口。
+
+### 7. 日常管理与恢复
+
+- **在线设备** 每 5 秒刷新。点 **断开 → 确认断开** 只结束所选会话，设备可自动重连。设备丢失时应吊销证书或禁用账号，再断开会话。IKEv2 首次等待流量或探测期间的“待确认”不计入在线。突然断网需等待超时。流量按客户端方向统计，重连或重建隧道时可能归零。
+- **日志** 在 IKEv2 管理查看证书、CRL 和连接记录，在 L2TP/Cisco IPsec管理展开“近期认证与配置日志”查看最近 30 条匹配记录。`result=failed` 表示失败。重启或日志轮转可能清空记录。CRL 每 6 小时检查，剩余不足两天时自动续期。
+- **备份** 在初始化向导选“全量加密备份”，将 `ipsec-manager.enc` 与恢复密钥分开离线保管，密钥丢失无法找回。AES-256-GCM 归档包含三种协议设置、网络权限、证书及可用私钥、吊销记录、PSK 和账号权限，不含系统日志、外部防火墙及其他服务。仅向可信管理员开放本机目录和快照。
+- **恢复** 先停用旧端的签发操作，用最新备份（最大 16 MiB），目标端须为空且具备原网络接口。按第 4 步恢复。旧版仅 PKI 备份仍需补齐网络和账号。
+- **卸载** 先备份，再在路由器运行 `sh /tmp/ipsec-install.sh remove`。若重启后脚本消失，先单独执行第 2 步中 `&&` 前的下载命令。卸载会清理受管规则，保留 `/etc/ike-manager` 中的敏感数据，重装会复用。不要直接用 apk del 跳过清理。
 
 ## English guide
 
-### 1. Install or upgrade
+For a first installation, follow steps 1–5. Use step 6 only for clients that need a shared secret and account.
 
-Tested on **OpenWrt 25.12.7 x86_64** with apk, fw4, procd and HTTPS LuCI. Use root, at least 64 MiB of free system storage, a correct clock and package feeds matching the running kernel. Test other targets on a spare router first. Back up your router before changing an existing IPsec installation. The installer starts strongSwan and restarts rpcd. You may have to sign in again.
+### 1. Prepare OpenWrt and sign in over HTTPS
 
-Run this on the router. Use the same command to upgrade to this version after downloading a current backup.
+- Tested on **OpenWrt 25.12.7 x86_64**. You need LuCI, apk, fw4, procd, root access, at least 64 MiB free system space, correct time and accessible package feeds matching your kernel. This script does not support opkg-only firmware.
+- Connect from a trusted LAN. Replace `192.168.1.1` below with your router's management address. Back up the router under **System → Backup / Flash Firmware**. Check existing strongSwan and xl2tpd installations for conflicts.
+- Remote access requires a reachable public IPv4. For a changing address, configure dynamic DNS (DDNS) first. Behind upstream NAT, reserve a LAN address for the VPN router and forward **UDP 500 and 4500** to it. Native ESP also needs IP protocol 50. Keep UDP 1701 and LuCI off the public Internet. Carrier-grade NAT may prevent incoming connections.
+
+**The VPN pages are view-only over HTTP.** Try `https://192.168.1.1/`. If it works, skip to item 3.
+
+1. If HTTPS is unavailable, use LuCI on your LAN. Go to **System → Software → Update lists**, find `luci-ssl` and install it if missing. Retry HTTPS. If needed, restart `uhttpd` under **System → Startup**. This briefly interrupts web access.
+2. Check for a custom HTTPS port. With `luci-app-uhttpd` installed, check the HTTPS listener under **Services → uHTTPd**. Include the actual port in the URL, for example `https://192.168.1.1:8443/`. Verify the router address and certificate fingerprint before accepting a self-signed certificate.
+3. **After HTTPS login works**, go to **System → Administration → HTTP(S) Access**, enable **Redirect to HTTPS** and click **Save & Apply**. This redirect is optional. If the option is missing, use the HTTPS URL directly. [OpenWrt HTTPS notes](https://lists.openwrt.org/pipermail/openwrt-announce/2021-September/000021.html)
+
+### 2. Install or upgrade with one command
+
+Open Terminal or Windows PowerShell and run `ssh root@192.168.1.1`. Verify the host fingerprint, then enter the router administrator password. At the router prompt paste the following line. The script downloads dependencies and restarts rpcd. Wait for `Ready`.
 
 ```sh
-wget -O /tmp/ipsec-install.sh https://github.com/lisiimage/openwrt-ipsec-vpn-manager/releases/download/v3.2.1-r1/install.sh && sh /tmp/ipsec-install.sh
+wget -O /tmp/ipsec-install.sh https://github.com/lisiimage/openwrt-ipsec-vpn-manager/releases/download/v3.3.0-r3/install.sh && sh /tmp/ipsec-install.sh
 ```
 
-The script checks the pinned APK SHA-256 before installing dependencies from your configured feeds. The APK is unsigned. Verify the source and review the [release checksums](https://github.com/lisiimage/openwrt-ipsec-vpn-manager/releases/tag/v3.2.1-r1). If GitHub is unreachable from the router, transfer both files to /tmp and use the local installation command below. Dependency feeds must still be reachable.
+Sign in again over HTTPS and open **VPN → IPsec VPN 管理**. Hard-refresh if the entry is missing. Switch tabs without reloading. To upgrade, make a full backup first, then use the same command during a maintenance window. L2TP clients may need to reconnect. The APK is unsigned. The installer checks its pinned SHA-256. See local installation below if the router cannot reach GitHub.
 
-### 2. Configure and connect
+### 3. Start with IKEv2
 
-Starting with 3.3.0-r2, open **VPN → IPsec VPN 管理** and switch between **初始化向导** (Setup), **IKEv2 管理** (IKEv2) and **L2TP/Cisco IPsec管理** (L2TP/XAuth). Switching tabs preserves unsaved inputs. Save edits before reloading or applying settings in another tab. The older menu names below refer to the same features.
+IKEv2 supports modern encryption suites such as AES-GCM. MOBIKE lets supported phones keep their tunnel when switching between Wi-Fi and cellular. Each device gets a certificate, so you can revoke a lost device without changing a shared secret for everyone. Apple and Windows have built-in clients. Android can use strongSwan.
 
-1. Sign in over HTTPS from a trusted LAN. Open **VPN → IPsec Setup**. Restore existing backups before initialization. For NSS, follow the [offline migration guide](docs/migration.md). A new CA changes the client trust chain.
-2. Choose one IKEv2 identity. **Domain** supports DDNS. Enter only a hostname such as `vpn.example.com`. Update DNS when the public IP changes and keep the same certificate. **Static public IPv4** uses an IP subject alternative name and needs no DNS record. Behind NAT enter the reachable external address. If the identity changes, replace the server certificate under IKEv2 and update the address and remote ID on clients.
-3. Under **Client access**, select **Internet** and **Home LAN** independently. Fresh setups enable both for all three protocols. With both off, tunnels can connect but carry no user traffic. Upgrades and older backups retain the legacy egress rules until you check both settings and click **Review → Apply**.
+### 4. Run Setup (初始化向导)
 
-   - A main router uses WAN for listening and Internet access and LAN for the home network. A single-NIC gateway can share one device. The firewall checks IPv4 destination and output device and applies NAT automatically.
-   - **Advanced** lets you override the listener, Internet and LAN devices, prefilled DNS and three distinct private /24 pools. Device listeners follow address changes. Select interfaces manually if auto-detection is inconclusive.
-   - Home LAN covers the router and private destinations reached via the selected LAN device (`10.0.0.0/8`, `172.16.0.0/12`, `192.168.0.0/16`). Internet-only mode still permits the configured resolver on TCP/UDP port 53. For LAN-only use a reachable local resolver. These rules govern traffic inside the tunnel and do not change client split routing.
-4. Optionally enable L2TP/IPsec and Cisco XAuth. These IKEv1 Main Mode profiles share a PSK. Generate a separate password for the first account. Save the credentials before clicking **Review → Apply**. No certificate is required for compatibility-only setups.
-5. Open **IKEv2 VPN 管理** to issue client certificates by month. Download mobileconfig for Apple, sswan for Android strongSwan or p12 for Windows. On Windows, import the identity and configure the IKEv2 profile separately. Deliver the password separately. Re-export keeps the original key. Renewal revokes the old certificate and requires a new profile. Disconnect existing sessions separately after revocation.
-6. Use **L2TP/Cisco IPsec管理** to add, edit or delete users and assign protocol access independently. Clear both permissions to disable an account. Switch off a protocol before removing its last user. PSK rotation disconnects both compatibility profiles. Password changes and permission removal disconnect all sessions on affected profiles. Only release an unused stock xl2tpd instance after checking for other users of that service.
+**Restore before creating a new certificate authority (CA).** On an empty installation choose **Restore backup**, select the archive, enter its recovery key, then **Preview**. Check the CA fingerprint, devices and revocations before confirming. For an existing NSS database, follow [offline migration](docs/migration.md) first.
 
-**When DDNS fails**, enter the current reachable public IPv4 directly on compatibility clients. Use the PSK, username and password with L2TP/MS-CHAPv2 or Cisco IKEv1 XAuth PSK Main Mode with a blank group name. Aggressive-only clients are unsupported. Update the client address when it changes. Behind upstream NAT, forward UDP 500 and 4500. Allow IP protocol 50 for native ESP where needed. Never forward plaintext UDP 1701. Carrier-grade NAT may still prevent inbound access.
+For a typical new setup, leave only **IKEv2** enabled, select **Domain** and enter your DDNS hostname. Check access and detected interfaces, then click **Review → Apply**.
 
-### 3. Backup, restore and remove
+| Option | What to choose |
+|---|---|
+| IKEv2, L2TP/IPsec, Cisco XAuth | Enable separately or together. The two legacy protocols do not require a server certificate. |
+| Address type and server address | For dynamic IP use **Domain**, e.g. `vpn.example.com`, without scheme, port or path. For a permanent address select **Static public IPv4** and enter the public IP reachable from outside. Choose one identity. |
+| Internet | Allow tunneled traffic to use your home Internet connection. With LAN off the designated DNS resolver remains reachable on TCP/UDP 53. |
+| Home LAN | Allow access to the router and private IPv4 networks reachable through the LAN device, such as a home NAS. Use a reachable local resolver for LAN-only access. |
+| Advanced → Listen | The local interface receiving connections, usually WAN. A device name such as `pppoe-wan` follows address changes. You can also select a fixed local IPv4. |
+| Internet interface and LAN interface | Usually WAN and LAN respectively. Single-NIC gateways can use the same device, e.g. `eth0`, for all three selectors. The plugin checks destination and output interface and applies NAT. Select manually if detection fails. |
+| DNS | IPv4 resolver sent to clients. Prefilled from WAN when available. You can override it. Saved values are preserved. |
+| IKEv2, L2TP and XAuth pools | Virtual client addresses. Defaults are `10.218.12.0/24`, `10.218.10.0/24` and `10.218.11.0/24` respectively. Use distinct private /24 networks that do not overlap either LAN or other VPNs. |
+| PSK, new user and password | Shown for legacy protocols. See step 6. Leave an existing PSK blank to keep it. No new user is needed if authorized users already exist. |
 
-- Choose **Backup all**, download `ipsec-manager.enc` and store the one-time recovery key separately. AES-256-GCM protects all managed profiles, server identity, listener, DNS, egress, network permissions, pools, certificates, available private keys, CRL, PSK, users and permissions. There is no key recovery service. Other VPNs, unrelated firewall rules, firmware and system logs are outside this archive.
-- On an **empty instance**, choose **Restore backup**, select the archive and key, preview the CA fingerprint, account and revocation counts, then confirm. Use the latest archive only and stop the previous issuer first. Restore regenerates managed services and rules. Referenced network devices must exist. Maximum archive size is 16 MiB. Older PKI-only backups require separate network and user setup.
-- Download a backup before running `sh /tmp/ipsec-install.sh remove`. The script removes managed runtime configuration and retains sensitive state under `/etc/ike-manager`. Reinstallation reuses retained state. To restore elsewhere use a clean router, or move the retained directory to protected offline storage after uninstalling. Direct apk removal skips cleanup.
-- Restrict administration to trusted users. Local files and system snapshots contain unencrypted secrets. CRLs are checked every six hours and renewed within two days of expiry. If loading fails, review the warning and verify enforcement before accepting new connections.
+Both access options default to on and apply to all three protocols. With both off, only the tunnel can connect. Legacy egress rules remain until you apply the new settings. Private networks are `10.0.0.0/8`, `172.16.0.0/12` and `192.168.0.0/16`. These rules govern tunneled traffic and do not change client split routing. DDNS address changes require no new certificate. To change the identity, use **IKEv2 管理 → 服务器证书** and update the client address and remote ID.
 
-### 4. Live sessions and logs
+### 5. Issue and install one IKEv2 certificate per device
 
-Starting with source version 3.3.0, open **IKEv2 VPN 管理** or **L2TP/Cisco IPsec管理** to view live sessions. Visible pages refresh every five seconds and on tab return. Choose **断开 → 确认断开** to end just that session. Credentials remain valid and clients may reconnect. Schedule upgrades during a maintenance window because L2TP reloads.
+Open **IKEv2 管理 → 新增设备** (Add device). Enter a unique name such as `Phone-01`. Use up to 40 ASCII letters, digits, hyphens or underscores, starting with a letter or digit. Choose a lifetime of 1–120 months (default 12), within the CA lifetime. Select the format and click **签发并生成配置** (Issue), then **下载加密配置** (Download).
 
-- L2TP counts authenticated PPP calls. XAuth and IKEv2 require installed data tunnels. Upload and download are from the client perspective. Counters reflect the current PPP interface or IPsec data tunnel and can reset on reconnect or rekey.
-- New IKEv2 sessions awaiting initial traffic and sessions undergoing liveness probes show as pending and are excluded from the online count. Clean disconnects disappear on the next refresh. Abrupt link failures require protocol timeouts.
+**Save the import password immediately. It is displayed only once.** It unlocks that file, including on a later import. You do not enter it at every connection. If lost, click **导出** (Export) for the device and save the new file and password. **续签** (Renew) revokes the old certificate. The file contains a private key. Transfer it separately from the password and keep it secure.
 
-- Open **VPN → L2TP/Cisco IPsec管理 → 近期认证与配置日志** for the last 30 matching authentication, wizard and compatibility events. The visible page refreshes every 5 seconds even with the log expanded. Look for `result=ok` or `result=failed`. Read errors are shown separately from an empty log. Reboots and log rotation may remove events.
-- If macOS disconnects with `No certificate payload received`, upgrade and retry the existing profile. The server now sends its IKEv2 certificate even without a certificate request. No reissue is needed for this fix if the CA and identity are unchanged. LuCI shows server-side sessions, which can linger after a client rejects the response. Check client status and bidirectional traffic.
+- **[iPhone or iPad](https://support.apple.com/102400)**. Choose Apple. Download the `.mobileconfig` in Safari or use AirDrop. Allow the download. Open **Settings → Profile Downloaded** or **General → VPN & Device Management**. Verify the source, tap Install and enter the device passcode and import password at their respective prompts. Select the new connection in **Settings → VPN**.
+- **[macOS](https://support.apple.com/guide/mac-help/mh35474/mac)**. Double-click the `.mobileconfig`. Open **System Settings → General → Device Management**, review the downloaded profile and install it. Enter the import password and Mac administrator credentials when requested. Connect in **System Settings → VPN**.
+- **[Android](https://docs.strongswan.org/docs/latest/os/androidVpnClientProfiles.html)**. Install **strongSwan VPN Client**. Download the `.sswan` file, choose **Import VPN profile** in the app and select the file. Import the user certificate, enter the import password and select the certificate when prompted. Save, tap the profile and approve the VPN permission.
+- **[Windows 10/11](https://docs.strongswan.org/docs/latest/interop/windowsClients.html)**. Download the `.p12`. Double-click it or use `certlm.msc`. Select **Local Machine**, enter the import password and let Windows select the stores. Verify that **Personal → Certificates** contains the device certificate with its private key. Check **Trusted Root Certification Authorities** for your CA. If missing, open the root from the device certificate's certification path and export it in DER format as `ca.cer`. Compare `Get-FileHash .\ca.cer -Algorithm SHA256` with **CA SHA-256** in LuCI. Import only the verified CA into the local machine's trusted roots. Never put the client private key there.
+
+For Windows, open PowerShell as administrator and replace `vpn.example.com` with your step 4 address. Use a unique connection name in both commands. The first creates the connection and the second matches the server algorithms. Open **Settings → Network & Internet → VPN → Home-IKEv2 → Connect**. [Microsoft command reference](https://learn.microsoft.com/en-us/powershell/module/vpnclient/set-vpnconnectionipsecconfiguration)
+
+```powershell
+Add-VpnConnection -Name "Home-IKEv2" -ServerAddress "vpn.example.com" -TunnelType Ikev2 -AuthenticationMethod MachineCertificate -EncryptionLevel Required
+Set-VpnConnectionIPsecConfiguration -ConnectionName "Home-IKEv2" -EncryptionMethod AES256 -IntegrityCheckMethod SHA256 -DHGroup Group14 -CipherTransformConstants AES256 -AuthenticationTransformConstants SHA256128 -PfsGroup None -Force
+```
+
+**Verify from outside.** Turn off Wi-Fi on a phone and connect over cellular. Look for the device, virtual address and traffic in both directions under **IKEv2 管理 → 在线设备**. Test a website or your NAS according to the allowed access. A LAN-only test cannot verify upstream forwarding.
+
+### 6. Optional L2TP/IPsec or Cisco IPsec
+
+Use for older IKEv1 devices or to connect by current public IP during a DDNS outage. Both protocols share one pre-shared key (PSK). Each user also needs their own username and password. Some newer systems no longer offer these VPN types.
+
+1. **First setup**. Select the protocols in Setup. Generate a PSK, enter a new username and separately generate the user's password. Save both secrets before applying. They will not be displayed later. The new account gets the selected legacy protocols. Review and apply.
+2. **Manage accounts**. Open **L2TP/Cisco IPsec管理 → 用户与协议权限 → 新增用户**. Grant L2TP and XAuth separately. Under **连接设置** enable the desired protocols, check listener, DNS, pools and PSK, then click **应用连接设置**. Keep at least one authorized user per enabled protocol. Manual PSKs require 24–96 characters and passwords 12–96. Use ASCII letters, digits or `_+@%.,:!=-`. Usernames allow 1–40 ASCII letters, digits and `_.-` and must start with a letter or digit.
+3. **Add a VPN on the device**. Pick a display name. Enter the hostname or current public IPv4. If DDNS fails, use the IP directly and update it when it changes. Save, connect and check **在线设备**.
+
+| VPN type | Client settings |
+|---|---|
+| L2TP/IPsec | Select L2TP/IPsec with pre-shared key. Enter the PSK and personal credentials. Use MS-CHAPv2 for PPP. On Windows use Settings → Network & Internet → VPN → Add VPN and choose Windows (built-in). |
+| Cisco IPsec | Choose Cisco IPsec or IPsec XAuth PSK with IKEv1 Main Mode. Enter personal credentials and the PSK. Leave the group name blank. Aggressive-only clients are unsupported. |
+
+Edit a user to reset the password or change permissions. Clear both permissions to disable the user. Disable a protocol before removing its last user. Password resets and permission removal may disconnect all sessions of the affected protocol. PSK rotation affects both. Release the stock xl2tpd port only after confirming there is no other L2TP service.
+
+### 7. Sessions, logs and recovery
+
+- **在线设备** refreshes every five seconds. **断开 → 确认断开** ends the selected session. Clients may reconnect. For a lost device, revoke its certificate or disable its account and disconnect it. Pending IKEv2 sessions awaiting traffic or a liveness response are excluded from the online count. Abrupt link failures require timeouts. Counters use the client perspective and may reset on reconnect or rekey.
+- **Logs**. IKEv2 管理 shows certificate, CRL and connection events. Expand **近期认证与配置日志** under **L2TP/Cisco IPsec管理** for the last 30 matching entries. Look for `result=failed`. Reboots and log rotation may clear events. CRLs are checked every six hours and renewed within two days of expiry.
+- **Backup**. In Setup choose **Backup all**. Store `ipsec-manager.enc` and its recovery key separately offline. Lost keys cannot be recovered. The AES-256-GCM archive includes managed protocol settings, access policies, certificates, available private keys, revocations, PSK and accounts. It excludes system logs, external firewall settings and other services. Limit access to files and snapshots to trusted administrators.
+- **Restore**. Stop issuing on the old server. Use the latest archive (16 MiB maximum) on an empty installation with matching network devices. Follow step 4. Older PKI-only backups need network and account setup.
+- **Remove**. Back up first. Run `sh /tmp/ipsec-install.sh remove` on the router. If the script disappeared after a reboot, rerun only the download portion before `&&` in step 2. Removal cleans up managed rules but retains sensitive state in `/etc/ike-manager` for reinstallation. Direct apk removal skips cleanup.
 
 ## 本地安装与诊断 / Local install and diagnostics
 
+从 [Release](https://github.com/lisiimage/openwrt-ipsec-vpn-manager/releases/tag/v3.3.0-r3) 下载脚本、APK 和 SHA256SUMS，核对校验值。将脚本另存为 /tmp/ipsec-install.sh，APK 原名放到路由器 /tmp。第一行执行安装，后面是可选诊断命令。仍需能访问 OpenWrt 软件源。
+
+Download the installer, APK and SHA256SUMS from the release and verify both files. Copy the script as /tmp/ipsec-install.sh and the APK under its original name to /tmp on the router. Only the first command installs. The rest are optional diagnostics. OpenWrt feeds must remain reachable.
+
 ```sh
 # Local files copied from the release
-sh /tmp/ipsec-install.sh /tmp/luci-app-ikev2-manager-3.2.1-r1.apk 2b6fb54638567a153bdb8c1ad2d47a1ac90a51312ff2a29b97b3185d8bb7325d
+sh /tmp/ipsec-install.sh /tmp/luci-app-ikev2-manager-3.3.0-r3.apk 858880778a665b9c4e21058a9661ad6db4c1aaf484f4caeb90689ebb64afc559
 
 ubus call ike.setup status
 ubus call ike.compat status
