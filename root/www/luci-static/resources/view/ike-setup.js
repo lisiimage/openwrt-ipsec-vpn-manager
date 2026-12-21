@@ -164,7 +164,7 @@ return baseclass.extend({
             advanced);
         const auth=E('div',{},[label('h3','3 · Shared access / 兼容协议凭据'),
             row(secret('PSK',psk),item('New user / 新用户',name),secret('Password / 密码',password)),
-            label('p','Save generated credentials before applying. 先保存生成的凭据。已有账号可留空，独立权限在兼容接入页管理。')]);
+            label('p','Save generated credentials before applying. 先保存生成的凭据。已有账号可留空，独立权限在“L2TP/Cisco IPsec管理”页管理。')]);
         const sync=()=>{identity.style.display=v.checked?"":"none";auth.hidden=!(l.checked||x.checked);auth.style.display=auth.hidden?'none':'';};
         v.onchange=l.onchange=x.onchange=sync;sync();
         root.append(auth,row(button('Review / 核对配置',()=>{

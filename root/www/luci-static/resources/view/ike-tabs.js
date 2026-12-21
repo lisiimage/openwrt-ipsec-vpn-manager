@@ -4,7 +4,7 @@
 const pages=[
     ['setup','初始化向导','ike-setup'],
     ['manager','IKEv2 管理','ike-manager'],
-    ['compat','兼容接入','ike-compat']
+    ['compat','L2TP/Cisco IPsec管理','ike-compat']
 ];
 const message=value=>document.createTextNode(value);
 return view.extend({

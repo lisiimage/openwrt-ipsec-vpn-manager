@@ -121,7 +121,7 @@ return baseclass.extend({
         }
         function draw(){
             if(state.error)throw Error(state.error);
-            root.replaceChildren(E('h2',{},[txt('IPsec 兼容接入')]),live);
+            root.replaceChildren(E('h2',{},[txt('L2TP/Cisco IPsec管理')]),live);
             update(state);
             if(!write)root.append(E('p',{},[txt('仅供查看，管理操作需要 HTTPS 和写权限。')]));
             if(write&&state.stockIdle)root.append(flex(E('p',{},[txt('系统自带的 xl2tpd 已启用。若没有其他 L2TP 业务，请先释放端口。')]),

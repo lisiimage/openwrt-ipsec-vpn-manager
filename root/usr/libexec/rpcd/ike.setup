@@ -127,7 +127,7 @@ def check_config(c, db):
             not re.search(r":1701\s", C["run"]("netstat", "-lnu")),
             "UDP 1701 已占用，请先检查系统 xl2tpd",
         )
-        require(not C["stock_idle"](), "请先在兼容接入页释放系统 L2TP 端口")
+        require(not C["stock_idle"](), "请先在“L2TP/Cisco IPsec管理”页释放系统 L2TP 端口")
 
 
 def backup():
@@ -207,7 +207,7 @@ def configure(q):
     if q.get("psk"):
         c["psk"] = q["psk"]
     if q.get("name"):
-        require(q["name"] not in c["users"], "用户已存在，请在兼容接入页编辑")
+        require(q["name"] not in c["users"], "用户已存在，请在“L2TP/Cisco IPsec管理”页编辑")
         c["users"][q["name"]] = dict(
             password=q["password"], xauth=c["xauth"], l2tp=c["l2tp"]
         )
