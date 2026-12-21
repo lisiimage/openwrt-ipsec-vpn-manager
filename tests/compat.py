@@ -11,6 +11,26 @@ from unittest.mock import patch
 m = runpy.run_path("root/usr/libexec/rpcd/ike.compat")
 
 
+class LogTests(unittest.TestCase):
+    def test_logread(self):
+        with patch.object(m["subprocess"], "run") as run:
+            run.return_value.returncode = 0
+            run.return_value.stdout = (
+                b"user.info ike-setup: op=save result=ok\n"
+                b"unrelated: hidden\n"
+                b"user.info ike-compat[42]: op=configure result=failed\n"
+            )
+            result = m["live"]()
+            self.assertFalse(result["logError"])
+            self.assertIn("ike-setup:", result["log"])
+            self.assertIn("ike-compat[42]", result["log"])
+            self.assertNotIn("hidden", result["log"])
+            run.return_value.stdout = b""
+            self.assertFalse(m["live"]()["logError"])
+            run.return_value.returncode = 1
+            self.assertTrue(m["live"]()["logError"])
+
+
 class Compat(unittest.TestCase):
     def setUp(self):
         self.cfg = dict(

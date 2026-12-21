@@ -42,10 +42,16 @@ return view.extend({
         const warn=e=>ui.addNotification(null,E('p',{},[txt(e.message||e)]),'error');
         const close=()=>ui.hideModal();
         function update(s) {
+            const details=live.querySelector('details')||E('details',{},[
+                E('summary',{},[txt('近期认证与配置日志')]),
+                E('pre',{style:'white-space:pre-wrap;overflow-wrap:anywhere'})]);
+            const log=details.querySelector('pre');
+            const message=s.logError?'读取系统日志失败，请检查 logread':s.log||'暂无记录';
+            if(log.textContent!==message)log.textContent=message;
             live.replaceChildren(flex(...['l2tp','xauth'].map(k=>E('strong',{},[
                 txt((k==='l2tp'?'L2TP/IPsec':'Cisco XAuth')+' · '+(!s[k]?'关闭':s[k+'Up']?'已加载':'未就绪'))]))),
                 E('p',{},[txt('兼容协议 IPsec 会话 '+(s.sessions||0)+((s.l2tp||s.xauth)?' · 本机监听 '+s.address:''))]),
-                E('details',{},[E('summary',{},[txt('近期认证与配置日志')]),E('pre',{style:'white-space:pre-wrap;overflow-wrap:anywhere'},[txt(s.log||'暂无记录')])]));
+                details);
         }
         async function apply(fn){
             if(busy)return;
@@ -98,7 +104,7 @@ return view.extend({
             root.append(E('table',{class:'table'},[E('thead',{},[E('tr',{class:'tr'},['用户','L2TP','XAuth','操作'].map(v=>E('th',{class:'th'},[txt(v)])))]),body]));
         }
         draw();
-        poll.add(async()=>{if(!busy&&!document.hidden&&!live.querySelector('details[open]'))update(await api.status());},20);
+        poll.add(async()=>{if(!busy&&!document.hidden)update(await api.status());},20);
         return root;
     }
 });

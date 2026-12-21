@@ -60,7 +60,8 @@ def require(ok, reason):
 
 def run(*cmd):
     p = subprocess.run(cmd, stdin=subprocess.DEVNULL, capture_output=True, timeout=18)
-    require(not p.returncode, "执行失败 " + Path(cmd[0]).name + " " + cmd[1])
+    if p.returncode:
+        raise Problem("执行失败 " + Path(cmd[0]).name)
     return p.stdout.decode(errors="replace")
 
 
@@ -516,12 +517,17 @@ def live():
 
     conns = attempt("swanctl", "--list-conns")
     sas = attempt("swanctl", "--list-sas")
-    log = attempt("logread")
+    try:
+        log = run("logread")
+        log_error = False
+    except (Problem, OSError, subprocess.SubprocessError):
+        log = ""
+        log_error = True
     lines = [
         line
         for line in log.splitlines()
         if re.search(
-            r"ike-compat(?:\[\d+\])?:|pppd\[\d+\]: (?:Peer .* authenticated|Peer .* failed CHAP authentication|.*authentication failed)|ipsec: .*?(?:XAuth|IKE_SA im-)",
+            r"ike-(?:compat|setup)(?:\[\d+\])?:|pppd\[\d+\]: (?:Peer .* authenticated|Peer .* failed CHAP authentication|.*authentication failed)|ipsec: .*?(?:XAuth|IKE_SA im-)",
             line,
         )
     ]
@@ -530,6 +536,7 @@ def live():
         and "running" in attempt("/etc/init.d/ike-lns", "status").split(),
         xauthUp="im-xauth:" in conns,
         sessions=len(re.findall(r"^im-(?:xauth|l2tp): #\d+, ESTABLISHED", sas, re.M)),
+        logError=log_error,
         log="\n".join(lines[-30:]),
     )
 
