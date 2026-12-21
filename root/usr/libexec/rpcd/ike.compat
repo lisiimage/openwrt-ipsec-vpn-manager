@@ -129,11 +129,21 @@ def validate(c):
         c["address"] in re.findall(r"inet ([0-9.]+)/", run("ip", "-4", "addr", "show")),
         "监听地址必须是本机 IPv4",
     )
-    if c["out"]:
+    devices = [c["out"]] if c["out"] else []
+    if "access" in c:
+        policy = c["access"]
+        require(isinstance(policy, dict) and set(policy) == {"internet", "home", "lan"}
+                and type(policy["internet"]) is bool and type(policy["home"]) is bool
+                and isinstance(policy["lan"], str), "访问权限无效")
+        require(not policy["internet"] or c["out"], "请选择互联网出口")
+        require(not policy["home"] or policy["lan"], "请选择家庭局域网接口")
+        if policy["lan"]:
+            devices.append(policy["lan"])
+    for dev in devices:
         require(
-            re.fullmatch(r"[a-zA-Z0-9_.-]{1,15}", c["out"])
-            and (Path("/sys/class/net") / c["out"]).exists()
-            and c["out"] not in (".", "..", "lo"),
+            re.fullmatch(r"[a-zA-Z0-9_.-]{1,15}", dev)
+            and dev not in (".", "..", "lo")
+            and (Path("/sys/class/net") / dev).is_dir(),
             "出口设备无效",
         )
     try:
@@ -337,11 +347,41 @@ length bit = yes
     }
 
 
+# Classify before fw4's established-flow and zone accepts. The same device
+# can carry both traffic classes on a single-NIC router.
+HOME_NETS = "{ 10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16 }"
+NON_PUBLIC = HOME_NETS[:-2] + ", 0.0.0.0/8, 100.64.0.0/10, 127.0.0.0/8, 169.254.0.0/16, 224.0.0.0/3 }"
+
+
+def client_access(rules, c, pool, src):
+    policy = c["access"]
+    wan, lan = c["out"], policy["lan"]
+    dns = 'ip daddr {} meta l4proto {{ udp, tcp }} th dport 53'.format(c["dns"])
+
+    def allow(dev, target):
+        route = f'oifname "{dev}" {target}'
+        rules["forward"] += f"{src} {route} counter accept\n"
+        rules["srcnat"] += f"ip saddr {pool} {route} masquerade\n"
+
+    if policy["home"]:
+        rules["input"] += f"{src} counter accept\n"
+        allow(lan, f"ip daddr {HOME_NETS}")
+    if policy["internet"]:
+        if not policy["home"]:
+            rules["input"] += f"{src} {dns} counter accept\n"
+        for dev in sorted({wan, lan} - {""}):
+            allow(dev, dns)
+        allow(wan, f"ip daddr != {NON_PUBLIC}")
+    rules["input"] += f"{src} counter drop\n"
+    rules["forward"] += f"{src} counter drop\n"
+
+
 def firewall(c):
     rules = dict(input="", output="", forward="", srcnat="")
     a = c["address"]
+    ike = ""
     if enabled(c):
-        rules["input"] += (
+        ike = (
             f"ip daddr {a} udp dport {{ 500, 4500 }} accept\nip daddr {a} ip protocol esp accept\n"
         )
     if c["l2tp"]:
@@ -359,6 +399,10 @@ def firewall(c):
         if not c.get(t):
             continue
         src = f"ip saddr {pool} {match}"
+        if "access" in c:
+            client_access(rules, c, pool, src)
+            continue
+        # Preserve pre-3.2 installations until explicitly migrated.
         rules["input"] += f"{src} icmp type echo-request accept\n"
         if c["dns"] == a:
             rules["input"] += f"{src} meta l4proto {{ udp, tcp }} th dport 53 accept\n"
@@ -368,6 +412,7 @@ def firewall(c):
             rules["srcnat"] += f'ip saddr {pool} oifname "{out}" masquerade\n'
         rules["input"] += f"{src} counter drop\n"
         rules["forward"] += f"{src} counter drop\n"
+    rules["input"] += ike
     return rules
 
 
@@ -572,6 +617,8 @@ def main(op, q):
         if op == "configure":
             c["listen"] = q["address"]
             for k in METHODS[op]:
+                if k == "out" and "access" in old:
+                    continue
                 if k != "psk" or q.get(k):
                     c[k] = q[k]
         elif op == "user":

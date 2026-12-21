@@ -30,6 +30,9 @@ METHODS = {
         host="",
         address="",
         out="",
+        internet=False,
+        home=False,
+        lan="",
         dns="",
         pool="",
         lpool="",
@@ -84,7 +87,7 @@ def public(c):
             "dns",
             "out",
         )
-    } | {"hasPsk": bool(c["psk"]), "accounts": len(c["users"])}
+    } | {"access": c.get("access"), "hasPsk": bool(c["psk"]), "accounts": len(c["users"])}
 
 
 def encrypt(db, c):
@@ -115,7 +118,7 @@ def decrypt(blob, key):
 
 
 def check_config(c, db):
-    require(set(c) <= set(C["EMPTY"]) | {"listen"}, "配置字段无效")
+    require(set(c) <= set(C["EMPTY"]) | {"listen", "access"}, "配置字段无效")
     require(not c.get("v2") or (db and c["host"] == db["host"]), "服务器身份不匹配")
     C["resolve"](c)
     C["validate"](c)
@@ -198,6 +201,8 @@ def configure(q):
     c = config()
     for k in ("v2", "xauth", "l2tp", "out", "dns", "pool", "lpool", "xpool"):
         c[k] = q[k]
+    require(all(k in q for k in ("internet", "home", "lan")), "请刷新向导后重试")
+    c["access"] = dict(internet=q["internet"], home=q["home"], lan=q["lan"])
     c["listen"] = c["address"] = q["address"]
     if q.get("psk"):
         c["psk"] = q["psk"]
@@ -241,7 +246,7 @@ def network_defaults():
         except ValueError:
             return False
 
-    result = dict(devices=[], wan="", resolver="")
+    result = dict(devices=[], wan="", lan="", resolver="")
     try:
         interfaces = json.loads(C["run"]("ubus", "call", "network.interface", "dump"))["interface"]
         addresses = C["run"]("ip", "-4", "addr", "show")
@@ -262,6 +267,12 @@ def network_defaults():
         result["devices"].append(dict(device=name, names=names, ips=ips))
         if "wan" in names and len(ips) == 1:
             result["wan"] = name
+        if "lan" in names:
+            result["lan"] = name
+    if len(devices) == 1 and not result["wan"]:
+        only = next(iter(devices))
+        if len(devices[only]) == 1 and not only.startswith(("tun", "wg", "ppp", "docker")):
+            result["lan"] = result["wan"] = only
     for interface in sorted(interfaces, key=lambda i: i.get("interface") != "wan"):
         if interface.get("up"):
             for ip in interface.get("dns-server", []):

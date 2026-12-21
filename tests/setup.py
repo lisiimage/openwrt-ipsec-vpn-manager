@@ -61,7 +61,44 @@ class Archive(unittest.TestCase):
             wan["up"] = False
             self.assertEqual(app["network_defaults"]()["resolver"], "10.0.0.1")
 
+    def test_single_nic(self):
+        def run(cmd, *args):
+            if cmd == "ip":
+                return "1: eth0: <UP>\n    inet 10.0.0.1/24\n"
+            return json.dumps(dict(interface=[dict(interface="lan", up=True, l3_device="eth0")]))
+        with patch.dict(C, run=run):
+            info = app["network_defaults"]()
+            self.assertEqual((info["wan"], info["lan"]), ("eth0", "eth0"))
+
+    def test_access_rules(self):
+        for lan in ("wan0", "lan0"):
+            for internet in (True, False):
+                for home in (True, False):
+                    policy = dict(internet=internet, home=home, lan=lan)
+                    cfg = dict(self.c, out="wan0", access=policy)
+                    rules = C["firewall"](cfg)
+                    self.assertEqual(app["public"](cfg)["access"], policy)
+                    for pool in (cfg["lpool"], cfg["xpool"], cfg["pool"]):
+                        for chain in ("forward", "srcnat"):
+                            lines = [line for line in rules[chain].splitlines() if pool in line]
+                            self.assertEqual(any('oifname "wan0" ip daddr != ' in v for v in lines), internet)
+                            self.assertEqual(any(f'oifname "{lan}" ip daddr {{ ' in v for v in lines), home)
+                            self.assertEqual(any("th dport 53" in v for v in lines), internet)
+                            if chain == "forward":
+                                self.assertTrue(lines[-1].endswith("counter drop"))
+                        local = [line for line in rules["input"].splitlines() if pool in line]
+                        self.assertEqual(any(v.endswith("counter accept") and "dport" not in v for v in local), home)
+                        self.assertTrue(local[-1].endswith("counter drop"))
+
+    def test_legacy_access(self):
+        cfg = dict(self.c, out="old0")
+        restored = app["decrypt"](*app["encrypt"](self.db, cfg))[1]
+        self.assertIsNone(app["public"](restored)["access"])
+        self.assertIn('oifname "old0" counter accept', C["firewall"](restored)["forward"])
+        self.assertNotIn("ip daddr !=", C["firewall"](restored)["forward"])
+
     def test_roundtrip(self):
+        self.c.update(out="wan0", access=dict(internet=False, home=True, lan="br-lan"))
         blob, key = app["encrypt"](self.db, self.c)
         for value in [
             self.c["psk"],

@@ -80,13 +80,13 @@ return view.extend({
                 btn('释放系统 L2TP 端口',()=>ui.showModal('停用系统 xl2tpd',[E('p',{},[txt('确认没有其他服务使用 xl2tpd。将停止系统实例并关闭它的开机自启。')]),flex(btn('取消',close),btn('确认停用',()=>apply(()=>api.releasePort())))]))));
             const l=toggle('启用 L2TP/IPsec',state.l2tp),x=toggle('启用 Cisco IPsec XAuth',state.xauth);
             const key=secret('预共享密钥 PSK',state.hasPsk?'已设置，留空保留':'至少 24 位');
-            const fields=[['监听 IPv4 或设备名','listen'],['下发 DNS','dns'],['L2TP 地址池 /24','lpool'],['XAuth 地址池 /24','xpool'],['转发出口设备','out']].map(([label,k])=>field(label,state[k]||'','text',k==='out'?'留空不开放转发':''));
+            const fields=[['监听 IPv4 或设备名','listen'],['下发 DNS','dns'],['L2TP 地址池 /24','lpool'],['XAuth 地址池 /24','xpool']].map(([label,k])=>field(label,state[k]||'','text'));
             const section=E('fieldset',{},[flex(l.node,x.node),flex(...fields.map(v=>v.node)),key.node]);
             section.disabled=!write;
             root.append(E('h3',{},[txt('连接设置')]),section,
-                E('p',{},[txt('监听、DNS 和出口由三种协议共用。动态 IP 可填设备名，地址变化时自动重新绑定。地址池须为不重叠的私有 /24。出口填写实际设备名，启用后允许 VPN 用户访问该出口并做 IPv4 地址转换。')]),
+                E('p',{},[txt('监听、DNS 和出口由三种协议共用。动态 IP 可填设备名，地址变化时自动重新绑定。地址池须为不重叠的私有 /24。请在初始化向导设置客户端访问权限及出口。')]),
                 E('p',{},[txt('PSK 和密码可用字母、数字与 _+@%.,:!=- 。已保存的密钥不会回显。请先添加用户，再启用协议。')]));
-            if(write)root.append(btn('应用连接设置',()=>apply(()=>api.configure(l.input.checked,x.input.checked,key.input.value,...fields.map(v=>v.input.value.trim()))),'cbi-button-positive'));
+            if(write)root.append(btn('应用连接设置',()=>apply(()=>api.configure(l.input.checked,x.input.checked,key.input.value,...fields.map(v=>v.input.value.trim()),state.out||'')),'cbi-button-positive'));
             root.append(E('h3',{},[txt('用户与协议权限')]));
             if(write)root.append(btn('新增用户',()=>edit()));
             const body=E('tbody');

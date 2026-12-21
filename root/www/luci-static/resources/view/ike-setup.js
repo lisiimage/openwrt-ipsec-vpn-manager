@@ -5,7 +5,7 @@
 
 const calls={};
 for(const [method,params] of Object.entries({
-    status:[],save:['host','address','out','dns','pool','lpool','xpool','v2','xauth','l2tp','psk','name','password'],
+    status:[],save:['host','address','out','dns','pool','lpool','xpool','v2','xauth','l2tp','psk','name','password','internet','home','lan'],
     backup:[],begin:[],append:['token','data','offset'],read:['token','offset'],
     preview:['token','key'],restore:['token','key','digest'],discard:['token']
 })) {
@@ -41,7 +41,10 @@ function secret(title,input){
 const close=()=>ui.hideModal();
 function summary(d){
     return [
-        label('p',(d.host||'—')+' · '+(d.listen||d.address||'—')+' · DNS '+(d.dns||'—')+' · '+(d.out||'No forwarding / 不转发')),
+        label('p',(d.host||'—')+' · '+(d.listen||d.address||'—')+' · DNS '+(d.dns||'—')),
+        label('p',d.access?
+            'Internet / 互联网 '+(d.access.internet?d.out:'OFF')+' · Home LAN / 家庭局域网 '+(d.access.home?d.access.lan:'OFF'):
+            'Legacy egress / 原转发出口 '+(d.out||'OFF')),
         label('p',['v2','l2tp','xauth'].map((k,i)=>['IKEv2','L2TP','XAuth'][i]+' '+(d[k]?['pool','lpool','xpool'].map(x=>d[x])[i]:'OFF')).join(' · '))
     ];
 }
@@ -122,7 +125,7 @@ return view.extend({
         }
         mode.onchange=()=>{host.value='';hint();};hint();
         const identity=E('div',{},[row(item('Address type / 地址类型',mode),item('Server address / 服务器地址',host)),help]);
-        const listen=[['','Select / 请选择']],egress=[['','No forwarding / 不转发']];
+        const listen=[['','Select / 请选择']],egress=[['','Select / 请选择']];
         for(const {device,names,ips} of net.devices){
             const title=[names.join('/'),device,ips.join(', ')].filter(Boolean).join(' · ');
             if(ips.length===1)listen.push([device,title]);
@@ -131,19 +134,34 @@ return view.extend({
         }
         const wan=net.wan||'';
         const addr=select(listen,d.configured?(d.listen||d.address):wan);
-        const out=select(egress,d.configured?d.out:wan);
+        const old=d.configured&&!d.access;
+        const internet=check(d.access?d.access.internet:!old||!!d.out);
+        const home=check(d.access?d.access.home:!old);
+        const out=select([...egress],d.out||wan);
+        const lan=select([...egress],d.access?.lan||net.lan||'');
+        const advanced=E('details');
+        const syncAccess=()=>{
+            out.disabled=!internet.checked;
+            lan.disabled=!home.checked;
+        };
+        internet.onchange=home.onchange=syncAccess;syncAccess();
         const dns=field(d.configured?d.dns:net.resolver||'','IPv4');
         const pool=field(d.pool),lp=field(d.lpool),xp=field(d.xpool),psk=field('',d.hasPsk?'Keep / 留空保留':'24+','password');
 
         const name=field(),password=field('','12+','password');
+        advanced.append(label('summary','Advanced / 高级设置 · 接口、DNS 和地址池'),
+            row(item('Listen / 监听接口',addr),item('Internet interface / 互联网出口',out),item('LAN interface / 家庭局域网接口',lan),item('DNS',dns)),
+            label('p','One device can serve both networks. 单网卡可共用同一接口。DNS 可修改。'),
+            row(item('IKEv2 /24',pool),item('L2TP /24',lp),item('XAuth /24',xp)));
+        if(!addr.value||!dns.value||(internet.checked&&!out.value)||(home.checked&&!lan.value))advanced.open=true;
         root.append(label('h3','1 · Protocols / 协议'),row(toggle('IKEv2',v),toggle('L2TP/IPsec',l),toggle('Cisco XAuth',x)),
             label('p','IKEv1 is optional. 兼容协议使用共享 PSK，直接填写 IP 即可接入。旧 CA 迁移请先在 IKEv2 页面离线导入。'),
-            identity,label('h3','2 · Network / 网络'),
-            row(item('Listen / 监听接口',addr),item('Egress / 转发接口',out),item('DNS',dns)),
-            label('p',d.configured?'Saved settings / 已保留原网络设置':wan?'WAN selected / 已自动选择 WAN':'WAN unavailable. Choose manually / 未找到可用 WAN，请手动选择。'),
-            label('p','Egress allows forwarding and NAT. 选择转发接口将允许访问该网络并启用地址转换。DNS 可手动修改。'),
-            E('details',{},[label('summary','Advanced / 高级设置 · VPN 地址池'),
-                row(item('IKEv2 /24',pool),item('L2TP /24',lp),item('XAuth /24',xp))]));
+            identity,label('h3','2 · Client access / VPN 客户端访问权限'),
+            row(toggle('Internet / 允许访问互联网',internet),toggle('Home LAN / 允许访问家庭局域网',home)),
+            label('p','Applies to all VPN clients. 三种协议共用此设置。两项都关闭时仅允许建立隧道。'),
+            label('p',old?'Legacy rules stay active until Apply. 旧版规则仍在生效，请核对权限，确认应用后切换。':
+                'Review interfaces before applying / 确认应用前请核对自动选择的接口。'),
+            advanced);
         const auth=E('div',{},[label('h3','3 · Shared access / 兼容协议凭据'),
             row(secret('PSK',psk),item('New user / 新用户',name),secret('Password / 密码',password)),
             label('p','Save generated credentials before applying. 先保存生成的凭据。已有账号可留空，独立权限在兼容接入页管理。')]);
@@ -155,14 +173,18 @@ return view.extend({
             const [h,a,o,r,p,b,c]=values;
             if(v.checked&&(!h||(mode.value==='ip'?!/^([0-9]{1,3}\.){3}[0-9]{1,3}$/.test(h):numeric(h)||!h.includes('.'))))
                 throw Error('Check server address and type / 请核对地址类型和服务器地址');
-            if((v.checked||x.checked||l.checked)&&(!a||!r))throw Error('Select listener and DNS / 请选择监听接口并填写 DNS');
+            if((v.checked||x.checked||l.checked)&&(!a||!r||(internet.checked&&!o)||(home.checked&&!lan.value))){
+                advanced.open=true;
+                throw Error('Check interfaces and DNS / 请在高级设置选择所需接口并填写 DNS');
+            }
+            const access={internet:internet.checked,home:home.checked,lan:lan.value};
             const flags=[v.checked,x.checked,l.checked];
             const credentials=auth.hidden?['','','']:[psk.value,name.value.trim(),password.value];
             ui.showModal('Confirm / 确认配置',[
-                ...summary({host:h,address:a,out:o,dns:r,pool:p,lpool:b,xpool:c,v2:v.checked,xauth:x.checked,l2tp:l.checked}),
+                ...summary({access,host:h,address:a,out:o,dns:r,pool:p,lpool:b,xpool:c,v2:v.checked,xauth:x.checked,l2tp:l.checked}),
                 label('p','Changes may disconnect VPN clients. 应用后可能断开受影响的 VPN 会话。'),
                 row(button('Cancel / 取消',close),button('Apply / 确认应用',async()=>{
-                    await calls.save(...values,...flags,...credentials);location.reload();
+                    await calls.save(...values,...flags,...credentials,access.internet,access.home,access.lan);location.reload();
                 },true))
             ]);
         },true)),label('p','Next, issue client certificates under IKEv2. 初始化后可前往 IKEv2 页面签发客户端证书。'));
