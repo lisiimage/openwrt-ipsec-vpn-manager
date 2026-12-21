@@ -1,0 +1,21 @@
+#!/bin/sh
+retry=30
+remaining=0
+while :; do
+    if [ ! -f /etc/ike-manager/state.json ]; then
+        remaining=0
+        sleep 30
+    elif [ "$remaining" -gt 0 ] && [ ! -f /var/run/ike-pki.pending ]; then
+        sleep 30
+        remaining=$((remaining - 30))
+    elif echo '{"op":"refresh"}' | /usr/sbin/ike-pki >/dev/null; then
+        retry=30
+        remaining=21600
+    else
+        logger -t ike-pki -p daemon.err "CRL check failed; retry in ${retry}s"
+        sleep "$retry"
+        remaining=0
+        retry=$((retry * 2))
+        [ "$retry" -le 900 ] || retry=900
+    fi
+done

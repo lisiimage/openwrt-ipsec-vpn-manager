@@ -1,0 +1,7 @@
+case "$ACTION" in
+    ifup|ifupdate)
+        if [ -s /etc/ike-manager/compat.json ]; then
+            /usr/libexec/rpcd/ike.compat rebind >/dev/null 2>&1 </dev/null &
+        fi
+        ;;
+esac

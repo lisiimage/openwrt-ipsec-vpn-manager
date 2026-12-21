@@ -1,0 +1,6 @@
+#!/bin/sh
+set -eu
+cd "$(dirname "$0")/.."
+python3 tests/pki.py
+python3 tests/compat.py
+python3 tests/setup.py

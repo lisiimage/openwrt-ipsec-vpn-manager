@@ -1,0 +1,738 @@
+#!/usr/bin/python3
+import base64
+import calendar
+import datetime as dt
+import fcntl
+import json
+import os
+import plistlib
+import re
+import runpy
+import secrets
+import stat
+import subprocess
+import sys
+import syslog
+import tempfile
+import uuid
+from pathlib import Path
+
+from cryptography import x509
+from cryptography.hazmat.primitives import hashes
+from cryptography.hazmat.primitives import serialization as ser
+from cryptography.hazmat.primitives.asymmetric import rsa
+from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+from cryptography.hazmat.primitives.serialization import pkcs12
+from cryptography.x509.oid import ExtendedKeyUsageOID as EKU
+
+CA = "IKEv2 VPN CA"
+NAME = r"[A-Za-z0-9][A-Za-z0-9_-]{0,39}"
+
+
+def require(ok, msg):
+    if not ok:
+        raise ValueError(msg)
+
+
+def b64(data):
+    return base64.b64encode(data).decode()
+
+
+def uid():
+    return str(uuid.uuid4()).upper()
+
+
+def payload(kind, title, **fields):
+    return dict(
+        PayloadType=kind,
+        PayloadIdentifier=kind + "." + uid(),
+        PayloadUUID=uid(),
+        PayloadDisplayName=title,
+        PayloadVersion=1,
+        **fields,
+    )
+
+
+def profile(HOST, name, fmt, p12, ca):
+    if fmt == "p12":
+        return p12
+    if fmt == "sswan":
+        return json.dumps(
+            {
+                "uuid": uid(),
+                "type": "ikev2-cert",
+                "name": HOST + " " + name,
+                "remote": {"addr": HOST, "id": HOST, "cert": b64(ca)},
+                "local": {"id": name, "p12": b64(p12), "rsa-pss": True},
+                "ike-proposal": "aes256gcm16-prfsha256-ecp256",
+                "esp-proposal": "aes256gcm16",
+            }
+        ).encode()
+    require(fmt == "mobileconfig", "格式无效")
+    client = payload(
+        "com.apple.security.pkcs12",
+        name,
+        PayloadContent=p12,
+        PayloadCertificateFileName=name + ".p12",
+    )
+    root = payload(
+        "com.apple.security.root",
+        CA,
+        PayloadContent=ca,
+        PayloadCertificateFileName="ike-ca.cer",
+    )
+    sa = dict(
+        EncryptionAlgorithm="AES-256-GCM", DiffieHellmanGroup=19, LifeTimeInMinutes=1440
+    )
+    ike = dict(
+        AuthenticationMethod="Certificate",
+        RemoteAddress=HOST,
+        RemoteIdentifier=HOST,
+        LocalIdentifier=name,
+        PayloadCertificateUUID=client["PayloadUUID"],
+        IKESecurityAssociationParameters=dict(sa, IntegrityAlgorithm="SHA2-256"),
+        ChildSecurityAssociationParameters=sa,
+        EnablePFS=0,
+        DeadPeerDetectionRate="Medium",
+        OnDemandEnabled=0,
+    )
+    vpn = payload(
+        "com.apple.vpn.managed",
+        HOST,
+        UserDefinedName=HOST + " " + name,
+        VPNType="IKEv2",
+        IKEv2=ike,
+        IPv4={"OverridePrimary": 1},
+    )
+    return plistlib.dumps(
+        payload("Configuration", "IKEv2 " + name, PayloadContent=[root, client, vpn])
+    )
+
+
+def export(host, name, fmt, ca, key, leaf):
+    pw = secrets.token_urlsafe(18)
+    if fmt == "mobileconfig":
+        pw = "".join(
+            secrets.choice("ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789")
+            for _ in range(26)
+        )
+    enc = ser.BestAvailableEncryption(pw.encode())
+    if fmt == "mobileconfig":
+        # Compatibility with the macOS ProfilesSettingsExt PKCS#12 reader.
+        # Keep the generated password separate from the profile.
+        enc = (
+            ser.PrivateFormat.PKCS12.encryption_builder()
+            .kdf_rounds(50000)
+            .key_cert_algorithm(pkcs12.PBES.PBESv1SHA1And3KeyTripleDESCBC)
+            .hmac_hash(hashes.SHA1())
+            .build(pw.encode())
+        )
+    p12 = pkcs12.serialize_key_and_certificates(name.encode(), key, leaf, [ca], enc)
+    return dict(
+        password=pw,
+        file=name + "." + fmt,
+        data=b64(profile(host, name, fmt, p12, ca.public_bytes(ser.Encoding.DER))),
+    )
+
+
+HOME = Path("/etc/ike-manager")
+PEM = ser.Encoding.PEM
+SHA = hashes.SHA256()
+DAY = dt.timedelta(days=1)
+
+
+def atomic(path, data):
+    with tempfile.NamedTemporaryFile(dir=path.parent, delete=False) as f:
+        try:
+            f.write(data)
+            f.flush()
+            os.fsync(f.fileno())
+            os.replace(f.name, path)
+            fd = os.open(path.parent, os.O_RDONLY)
+            try:
+                os.fsync(fd)
+            finally:
+                os.close(fd)
+        finally:
+            Path(f.name).unlink(missing_ok=True)
+
+
+def until(now, months):
+    require(type(months) == int and 1 <= months <= 120, "有效期须为 1 至 120 个月")
+    y, m = divmod(now.month - 1 + months, 12)
+    return now.replace(
+        year=now.year + y,
+        month=m + 1,
+        day=min(now.day, calendar.monthrange(now.year + y, m + 1)[1]),
+    )
+
+
+def generate(name, now, end, issuer=None, server=False):
+    key = rsa.generate_private_key(
+        public_exponent=65537, key_size=3072 if issuer is None else 2048
+    )
+    subject = x509.Name([x509.NameAttribute(x509.NameOID.COMMON_NAME, name)])
+    ca = issuer is None
+    signer, parent = (key, subject) if ca else (issuer[0], issuer[1].subject)
+    b = (
+        x509.CertificateBuilder()
+        .subject_name(subject)
+        .issuer_name(parent)
+        .serial_number(x509.random_serial_number())
+        .public_key(key.public_key())
+        .not_valid_before(now - dt.timedelta(minutes=5))
+        .not_valid_after(end)
+        .add_extension(x509.BasicConstraints(ca, 0 if ca else None), True)
+        .add_extension(
+            x509.KeyUsage(True, False, not ca, False, False, ca, ca, False, False), True
+        )
+        .add_extension(
+            x509.SubjectKeyIdentifier.from_public_key(key.public_key()), False
+        )
+        .add_extension(
+            x509.AuthorityKeyIdentifier.from_issuer_public_key(signer.public_key()),
+            False,
+        )
+    )
+    if not ca:
+        b = b.add_extension(x509.SubjectAlternativeName([x509.DNSName(name)]), False)
+        b = b.add_extension(
+            x509.ExtendedKeyUsage([EKU.SERVER_AUTH if server else EKU.CLIENT_AUTH]),
+            False,
+        )
+    cert = b.sign(signer, SHA)
+    return dict(
+        cert=cert.public_bytes(PEM).decode(),
+        key=key.private_bytes(
+            PEM, ser.PrivateFormat.PKCS8, ser.NoEncryption()
+        ).decode(),
+    )
+
+
+def pair(row):
+    cert = x509.load_pem_x509_certificate(row["cert"].encode())
+    key = (
+        ser.load_pem_private_key(row["key"].encode(), None) if row.get("key") else None
+    )
+    require(not key or key.public_key() == cert.public_key(), "密钥不匹配")
+    return key, cert
+
+
+def valid(cert, now):
+    return cert.not_valid_before_utc <= now < cert.not_valid_after_utc
+
+
+def checkhost(host):
+    require(
+        len(host) <= 253
+        and "." in host
+        and not host.replace(".", "").isdigit()
+        and all(
+            re.fullmatch(r"[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?", p)
+            for p in host.split(".")
+        ),
+        "请输入完整服务器域名",
+    )
+
+
+def crl_of(db):
+    return x509.load_pem_x509_crl(db["crl"].encode())
+
+
+def number(crl):
+    try:
+        return crl.extensions.get_extension_for_class(x509.CRLNumber).value.crl_number
+    except x509.ExtensionNotFound:
+        return 0
+
+
+def refresh(db, now, serial=None):
+    key, ca = pair(db["ca"])
+    require(valid(ca, now), "CA 尚未生效或已过期")
+    old = crl_of(db) if "crl" in db else None
+    n = 1
+    b = x509.CertificateRevocationListBuilder().issuer_name(ca.subject)
+    if old is not None:
+        require(
+            old.is_signature_valid(ca.public_key()) and old.last_update_utc <= now,
+            "CRL 签名或系统时间异常",
+        )
+        n = number(old) + 1
+        for item in old:
+            b = b.add_revoked_certificate(item)
+    if serial:
+        b = b.add_revoked_certificate(
+            x509.RevokedCertificateBuilder()
+            .serial_number(serial)
+            .revocation_date(now)
+            .build()
+        )
+    b = b.last_update(now).next_update(min(now + 7 * DAY, ca.not_valid_after_utc))
+    b = b.add_extension(x509.CRLNumber(n), False).add_extension(
+        x509.AuthorityKeyIdentifier.from_issuer_public_key(key.public_key()), False
+    )
+    db["crl"] = b.sign(key, SHA).public_bytes(PEM).decode()
+
+
+def inventory(db, now):
+    ca = pair(db["ca"])[1]
+    server = pair(db["server"])[1]
+    revoked = {r.serial_number for r in crl_of(db)}
+    rows = []
+    for name, row in db["clients"].items():
+        c = x509.load_pem_x509_certificate(row["cert"].encode())
+        rows.append(
+            dict(
+                name=name,
+                serial=format(c.serial_number, "X"),
+                expires=str(c.not_valid_after_utc.date()),
+                expired=not valid(c, now),
+                revoked=c.serial_number in revoked,
+                exportable=bool(row.get("key")),
+            )
+        )
+    return dict(
+        initialized=True,
+        host=db["host"],
+        clients=rows,
+        caExpiry=str(ca.not_valid_after_utc.date()),
+        serverSerial=format(server.serial_number, "X"),
+        serverExpiry=str(server.not_valid_after_utc.date()),
+        fingerprint=ca.fingerprint(SHA).hex(),
+        events=db.get("events", []),
+        crlNumber=number(crl_of(db)),
+        nextUpdate=str(crl_of(db).next_update_utc),
+    )
+
+
+def validate(db, now, restoring=False):
+    checkhost(db["host"])
+    key, ca = pair(db["ca"])
+    require(
+        key
+        and valid(ca, now)
+        and ca.extensions.get_extension_for_class(x509.BasicConstraints).value.ca,
+        "需要有效 CA 和私钥",
+    )
+    ca.verify_directly_issued_by(ca)
+    crl = crl_of(db)
+    require(
+        crl.issuer == ca.subject
+        and crl.is_signature_valid(ca.public_key())
+        and crl.last_update_utc <= now
+        and (restoring or now < crl.next_update_utc),
+        "请提供有效完整 CRL",
+    )
+    for ext in crl.extensions:
+        require(
+            not isinstance(
+                ext.value, (x509.DeltaCRLIndicator, x509.IssuingDistributionPoint)
+            ),
+            "不支持增量或分区 CRL",
+        )
+    seen = {ca.serial_number}
+    for name, row in [(None, db["server"]), *db["clients"].items()]:
+        k, c = pair(row)
+        c.verify_directly_issued_by(ca)
+        try:
+            require(
+                not c.extensions.get_extension_for_class(
+                    x509.BasicConstraints
+                ).value.ca,
+                "终端证书不能是 CA",
+            )
+        except x509.ExtensionNotFound:
+            pass
+        try:
+            usage = c.extensions.get_extension_for_class(x509.ExtendedKeyUsage).value
+            require(
+                (EKU.SERVER_AUTH if name is None else EKU.CLIENT_AUTH) in usage,
+                "证书用途不符",
+            )
+        except x509.ExtensionNotFound:
+            pass
+        require(c.serial_number not in seen, "证书序列号冲突")
+        seen.add(c.serial_number)
+        if name is None:
+            require(
+                k
+                and valid(c, now)
+                and not crl.get_revoked_certificate_by_serial_number(c.serial_number)
+                and db["host"]
+                in c.extensions.get_extension_for_class(
+                    x509.SubjectAlternativeName
+                ).value.get_values_for_type(x509.DNSName),
+                "服务器身份或密钥异常",
+            )
+        else:
+            require(
+                re.fullmatch(NAME, name)
+                and name
+                == c.subject.get_attributes_for_oid(x509.NameOID.COMMON_NAME)[0].value,
+                "客户端身份不匹配",
+            )
+    return inventory(db, now)
+
+
+def check_version(db, base=Path("/etc/swanctl"), now=None):
+    target = base / "x509crl/ike-manager.pem"
+    new = crl_of(db)
+    ca = x509.load_pem_x509_certificate(db["ca"]["cert"].encode())
+    require(
+        new.issuer == ca.subject and new.is_signature_valid(ca.public_key()),
+        "CRL 签名无效",
+    )
+    require(
+        new.last_update_utc <= (now or dt.datetime.now(dt.timezone.utc)),
+        "系统时间早于 CRL",
+    )
+    if target.exists():
+        old = x509.load_pem_x509_crl(target.read_bytes())
+        require(
+            old.is_signature_valid(ca.public_key())
+            and (
+                number(new) != number(old)
+                or new.fingerprint(SHA) == old.fingerprint(SHA)
+            )
+            and number(new) >= number(old)
+            and new.last_update_utc >= old.last_update_utc
+            and {r.serial_number for r in old} <= {r.serial_number for r in new},
+            "拒绝回退吊销列表",
+        )
+
+
+def publish(db, base=Path("/etc/swanctl")):
+    check_version(db, base)
+    for path, value in [
+        ("x509ca/ike-manager.pem", db["ca"]["cert"]),
+        ("private/ike-manager.pem", db["server"]["key"]),
+        ("x509/ike-manager.pem", db["server"]["cert"]),
+        ("x509crl/ike-manager.pem", db["crl"]),
+    ]:
+        dest = base / path
+        if not dest.exists() or dest.read_bytes() != value.encode():
+            atomic(dest, value.encode())
+
+    def swan(*args):
+        return subprocess.run(
+            ["/usr/sbin/swanctl", *args], check=True, timeout=8, capture_output=True
+        ).stdout
+
+    swan("--load-creds", "--noprompt")
+    # charon can still authenticate peers against a cached, older CRL.
+    # Invalidate only the CRL cache, never clear unrelated credentials.
+    swan("--flush-certs", "--type", "x509_crl")
+    raw = swan("--list-certs", "--type", "x509_crl", "--pem")
+    expected = crl_of(db)
+    ca = x509.load_pem_x509_certificate(db["ca"]["cert"].encode())
+    active = []
+    for block in re.findall(
+        rb"-----BEGIN X509 CRL-----.*?-----END X509 CRL-----", raw, re.S
+    ):
+        crl = x509.load_pem_x509_crl(block)
+        if crl.issuer == ca.subject and crl.is_signature_valid(ca.public_key()):
+            active.append(crl.fingerprint(SHA))
+    require(set(active) == {expected.fingerprint(SHA)}, "活动 CRL 与本地记录不一致")
+
+
+def staged(op, digest):
+    # Only root can prepare the fixed paths. No filenames or keys from ubus.
+    folder = Path("/tmp/ike-pki-import")
+
+    def secure(path, directory=False):
+        info = path.lstat()
+        kind = stat.S_ISDIR if directory else stat.S_ISREG
+        require(
+            kind(info.st_mode) and info.st_uid == 0 and not info.st_mode & 0o077,
+            "导入目录须为 root 0700，文件须为 root 0600",
+        )
+        return path
+
+    secure(folder, True)
+    req = dict(
+        op="preview" if op == "inspect" else "import",
+        source=secure(folder / "bundle"),
+        digest=digest,
+    )
+    if (folder / "password").exists():
+        req.update(
+            password=secure(folder / "password").read_text().strip(),
+            op="preview_restore" if op == "inspect" else "restore",
+        )
+    return req
+
+
+def handle(q, home=HOME):
+    home.mkdir(mode=0o700, exist_ok=True)
+    require(
+        not home.is_symlink() and home.stat().st_uid == os.geteuid(), "PKI 目录不安全"
+    )
+    home.chmod(0o700)
+    with (home / "lock").open("a") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        if q["op"] in ("inspect", "apply"):
+            q = staged(q["op"], q.get("digest"))
+        if home == HOME and q["op"] in ("backup", "preview_restore", "restore"):
+            setup = runpy.run_path("/usr/libexec/rpcd/ike.setup")
+            if q["op"] == "backup":
+                blob, key = setup["backup"]()
+                return dict(
+                    archive=True, file="ipsec-manager.enc", password=key, data=b64(blob)
+                )
+            blob = Path(q["source"]).read_bytes()
+            if blob.startswith(setup["HEADER"]):
+                if q["op"] == "restore":
+                    require(q.get("digest"), "请先预览")
+                return setup["restore_data"](
+                    blob,
+                    q["password"],
+                    q.get("digest") if q["op"] == "restore" else None,
+                )
+        pending = Path("/var/run/ike-pki.pending")
+        needs_load = home == HOME and q["op"] in (
+            "init",
+            "server",
+            "renew",
+            "revoke",
+            "refresh",
+            "restore",
+            "import",
+        )
+        if home == HOME and q["op"] == "server" and (home / "compat.json").exists():
+            setup = runpy.run_path("/usr/libexec/rpcd/ike.setup")
+            with tempfile.TemporaryDirectory(dir=home) as work:
+                tmp = Path(work)
+                atomic(tmp / "state.json", (home / "state.json").read_bytes())
+                result = transaction(q, tmp)
+                db = json.loads((tmp / "state.json").read_bytes())
+                c = setup["config"]()
+                c["host"] = db["host"]
+                setup["check_config"](c, db)
+                setup["activate"](db, c)
+                return result
+        res = transaction(q, home)
+        if needs_load:
+            version = None
+            try:
+                db = json.loads((home / "state.json").read_bytes())
+                version = number(crl_of(db))
+                publish(db)
+                res["crlNumber"] = version
+                res["loaded"] = True
+                pending.unlink(missing_ok=True)
+            except Exception as exc:
+                pending.touch(mode=0o600)
+                return {
+                    "renewed": res.get("renewed", False),
+                    "crlNumber": version,
+                    "failure": type(exc).__name__,
+                    "loaded": False,
+                    "error": "数据库已保存，strongSwan 加载未确认，请检查服务后重试刷新 CRL",
+                }
+        return res
+
+
+def transaction(q, home):
+    path = home / "state.json"
+    now = dt.datetime.now(dt.timezone.utc).replace(microsecond=0)
+    op = q["op"]
+    name = (
+        q.get("name", "")
+        if op in ("issue", "revoke", "delete", "renew", "export")
+        else ""
+    )
+    result = {"ok": True}
+    if op in ("preview", "import", "restore", "preview_restore"):
+        require(not path.exists(), "仅允许导入到空目录")
+        raw = Path(q["source"]).read_bytes()
+        if op in ("restore", "preview_restore"):
+            raw = AESGCM(base64.b64decode(q["password"], validate=True)).decrypt(
+                raw[:12], raw[12:], b"ike-pki-v1"
+            )
+        db = json.loads(raw)
+        if op in ("preview", "import"):
+            db["events"] = []
+        result = validate(db, now, op in ("restore", "preview_restore"))
+        digest = hashes.Hash(SHA)
+        digest.update(raw)
+        result["digest"] = digest.finalize().hex()
+        if op in ("preview", "preview_restore"):
+            return result
+        if op == "import" or "digest" in q:
+            require(q["digest"] == result["digest"], "预览后文件已变化")
+        if op == "import":
+            db["events"] = []
+        elif crl_of(db).next_update_utc <= now:
+            refresh(db, now)
+    elif op == "init":
+        require(not path.exists(), "已初始化，禁止覆盖")
+        host = q["host"]
+        checkhost(host)
+        db = dict(
+            host=host, clients={}, ca=generate(CA, now, until(now, 120)), events=[]
+        )
+        db["server"] = generate(host, now, until(now, 60), pair(db["ca"]), True)
+        refresh(db, now)
+    else:
+        if op == "list" and not path.exists():
+            return dict(initialized=False, clients=[])
+        require(path.exists(), "请先初始化或离线导入")
+        db = json.loads(path.read_bytes())
+        if op == "list":
+            return inventory(db, now)
+        if op == "backup":
+            key = secrets.token_bytes(32)
+            nonce = secrets.token_bytes(12)
+            data = nonce + AESGCM(key).encrypt(nonce, path.read_bytes(), b"ike-pki-v1")
+            return dict(
+                file="ike-pki.enc", archive=True, password=b64(key), data=b64(data)
+            )
+        if op == "server":
+            host = q["host"]
+            checkhost(host)
+            key, ca = pair(db["ca"])
+            end = until(now, q["months"])
+            require(valid(ca, now) and end <= ca.not_valid_after_utc, "超过 CA 有效期")
+            require(
+                q["serial"] == format(pair(db["server"])[1].serial_number, "X"),
+                "服务器证书已变化",
+            )
+            db["server"] = generate(host, now, end, (key, ca), True)
+            db["host"] = host
+            name = host
+        elif op == "refresh":
+            if crl_of(db).next_update_utc > now + 2 * DAY:
+                return result
+            refresh(db, now)
+            result["renewed"] = True
+        else:
+            require(re.fullmatch(NAME, name), "设备名无效")
+            clients = db["clients"]
+            key, ca = pair(db["ca"])
+            if op == "issue":
+                require(name not in clients, "设备名已使用")
+                end = until(now, q["months"])
+                require(
+                    valid(ca, now) and end <= ca.not_valid_after_utc, "超过 CA 有效期"
+                )
+                clients[name] = generate(name, now, end, (key, ca))
+            require(name in clients, "设备不存在")
+            k, c = pair(clients[name])
+            require(
+                op == "issue" or q["serial"] == format(c.serial_number, "X"),
+                "序列号不符",
+            )
+            revoked = (
+                crl_of(db).get_revoked_certificate_by_serial_number(c.serial_number)
+                is not None
+            )
+            if op == "renew":
+                require(not revoked, "已吊销设备不能续签")
+                end = until(now, q["months"])
+                require(
+                    valid(ca, now) and end <= ca.not_valid_after_utc, "超过 CA 有效期"
+                )
+                refresh(db, now, c.serial_number)
+                clients[name] = generate(name, now, end, (key, ca))
+                k, c = pair(clients[name])
+                result = export(db["host"], name, q["format"], ca, k, c)
+            elif op == "revoke":
+                if not revoked:
+                    refresh(db, now, c.serial_number)
+                result = dict(revoked=True)
+            elif op == "delete":
+                require(revoked, "请先吊销")
+                del clients[name]
+            else:
+                require(
+                    op in ("issue", "export")
+                    and k
+                    and valid(c, now)
+                    and valid(ca, now)
+                    and not revoked,
+                    "不可导出",
+                )
+                result = export(db["host"], name, q["format"], ca, k, c)
+                if op == "export":
+                    return result
+    db["events"] = (db.get("events", []) + [f"{now.isoformat()} {op} {name}"])[-100:]
+    if home == HOME and op in (
+        "init",
+        "restore",
+        "import",
+        "revoke",
+        "refresh",
+        "renew",
+        "server",
+    ):
+        check_version(db)
+        # Survive a killed publisher after the state commit.
+        Path("/var/run/ike-pki.pending").touch(mode=0o600)
+    atomic(path, json.dumps(db).encode())
+    return result
+
+
+def audit(q, result):
+    op = q.get("op")
+    if op == "list" and "error" not in result:
+        return
+    if op not in (
+        "list",
+        "apply",
+        "inspect",
+        "init",
+        "issue",
+        "server",
+        "renew",
+        "export",
+        "revoke",
+        "delete",
+        "backup",
+        "refresh",
+        "preview",
+        "restore",
+        "import",
+    ):
+        op = "unknown"
+    failed = "error" in result
+    fields = [f"op={op}", "result=" + ("failed" if failed else "ok")]
+    name = q.get("name")
+    if (
+        op in ("issue", "renew", "export", "revoke", "delete")
+        and isinstance(name, str)
+        and re.fullmatch(NAME, name)
+    ):
+        fields.append("device=" + name)
+    if result.get("renewed"):
+        fields.append("renewed=yes")
+    if "loaded" in result:
+        fields.append("loaded=" + ("yes" if result["loaded"] else "no"))
+    if "crlNumber" in result:
+        fields.append("crl=" + str(result["crlNumber"]))
+    if failed:
+        fields.append("reason=" + result.get("failure", "invalid"))
+    syslog.openlog("ike-pki", syslog.LOG_PID, syslog.LOG_DAEMON)
+    syslog.syslog(syslog.LOG_ERR if failed else syslog.LOG_NOTICE, " ".join(fields))
+
+
+if __name__ == "__main__":
+    os.umask(0o077)
+    q = {}
+    try:
+        q = json.load(sys.stdin)
+        result = handle(q)
+    except Exception as e:
+        result = {
+            "error": str(e)
+            if type(e) == ValueError
+            else "PKI 操作失败，请核对数据和存储状态",
+            "failure": type(e).__name__,
+        }
+    try:
+        audit(q if isinstance(q, dict) else {}, result)
+    except Exception:
+        pass
+    result.pop("failure", None)
+    print(json.dumps(result, ensure_ascii=False))
+    if "error" in result:
+        sys.exit(1)

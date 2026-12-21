@@ -1,0 +1,669 @@
+#!/usr/bin/python3
+"""Local IKEv1 compatibility profiles. Secrets only enter through stdin."""
+
+import fcntl
+import ipaddress
+import json
+import os
+import re
+import subprocess
+import sys
+import syslog
+import tempfile
+import time
+from pathlib import Path
+
+HOME = Path("/etc/ike-manager")
+STATE = HOME / "compat.json"
+RUN = Path("/var/run/ike-compat")
+CONF = Path("/etc/swanctl/conf.d/ike-compat.conf")
+RULES = Path("/usr/share/nftables.d/chain-pre")
+METHODS = {
+    "status": {},
+    "releasePort": {},
+    "configure": dict(
+        l2tp=False, xauth=False, psk="", address="", dns="", lpool="", xpool="", out=""
+    ),
+    "user": dict(name="", password="", l2tp=False, xauth=False),
+    "remove": dict(name=""),
+}
+
+
+def enabled(c):
+    return c.get("v2", False) or c["l2tp"] or c["xauth"]
+
+
+EMPTY = dict(
+    v2=False,
+    pool="10.218.12.0/24",
+    host="",
+    l2tp=False,
+    xauth=False,
+    psk="",
+    address="",
+    dns="",
+    lpool="10.218.10.0/24",
+    xpool="10.218.11.0/24",
+    out="",
+    users={},
+)
+
+
+class Problem(Exception):
+    pass
+
+
+def require(ok, reason):
+    if not ok:
+        raise Problem(reason)
+
+
+def run(*cmd):
+    p = subprocess.run(cmd, stdin=subprocess.DEVNULL, capture_output=True, timeout=18)
+    require(not p.returncode, "执行失败 " + Path(cmd[0]).name + " " + cmd[1])
+    return p.stdout.decode(errors="replace")
+
+
+def put(path, data):
+    if not data:
+        path.unlink(missing_ok=True)
+        return
+    if (
+        path.exists()
+        and path.read_bytes() == data.encode()
+        and path.stat().st_mode & 0o077 == 0
+    ):
+        return
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.NamedTemporaryFile(dir=path.parent, delete=False) as f:
+        try:
+            f.write(data.encode())
+            f.flush()
+            os.fsync(f.fileno())
+            os.replace(f.name, path)
+        finally:
+            Path(f.name).unlink(missing_ok=True)
+
+
+def validate(c):
+    require(len(c["users"]) <= 128, "最多允许 128 名用户")
+    for k in ("address", "dns", "lpool", "xpool", "out"):
+        require(isinstance(c[k], str) and len(c[k]) <= 32, "参数过长")
+    for v in [c, *c["users"].values()]:
+        require(all(type(v[k]) is bool for k in ("l2tp", "xauth")), "权限无效")
+    for name, u in c["users"].items():
+        require(
+            re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9_.-]{0,39}", name), "用户名格式错误"
+        )
+        require(
+            re.fullmatch(r"[A-Za-z0-9_+@%.,:!=-]{12,96}", u["password"]),
+            "密码须为 12 至 96 位，限字母、数字及 _+@%.,:!=-",
+        )
+    if c["psk"] or c["l2tp"] or c["xauth"]:
+        require(
+            re.fullmatch(r"[A-Za-z0-9_+@%.,:!=-]{24,96}", c["psk"]),
+            "PSK 须为 24 至 96 位，限字母、数字及 _+@%.,:!=-",
+        )
+    require(type(c.get("v2", False)) is bool, "IKEv2 开关无效")
+    if not enabled(c):
+        return
+    if c.get("v2"):
+        require(
+            len(c["host"]) <= 253
+            and all(
+                re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9-]{0,62}", label)
+                for label in c["host"].split(".")
+            ),
+            "服务器域名无效",
+        )
+    for k in ("address", "dns"):
+        try:
+            a = ipaddress.IPv4Address(c[k])
+        except ValueError:
+            raise Problem("监听地址和 DNS 必须填写 IPv4")
+        require(
+            not (a.is_unspecified or a.is_multicast or a.is_loopback or a.is_reserved),
+            "请输入单播 IPv4",
+        )
+    require(
+        c["address"] in re.findall(r"inet ([0-9.]+)/", run("ip", "-4", "addr", "show")),
+        "监听地址必须是本机 IPv4",
+    )
+    if c["out"]:
+        require(
+            re.fullmatch(r"[a-zA-Z0-9_.-]{1,15}", c["out"])
+            and (Path("/sys/class/net") / c["out"]).exists()
+            and c["out"] not in (".", "..", "lo"),
+            "出口设备无效",
+        )
+    try:
+        nets = [
+            ipaddress.IPv4Network(c[k])
+            for k in (("lpool", "xpool", "pool") if c.get("v2") else ("lpool", "xpool"))
+        ]
+    except ValueError:
+        raise Problem("请输入有效的私有 /24 网段")
+    require(
+        not any(n.overlaps(o) for i, n in enumerate(nets) for o in nets[:i]),
+        "地址池重叠",
+    )
+    routes = run("ip", "-4", "route", "show").splitlines()
+    pools = run("swanctl", "--list-pools", "--raw")
+    for name, base, size in re.findall(
+        r"([^\s{}]+) \{base=([0-9.]+) size=(\d+)", pools
+    ):
+        if name in ("im-xpool", "im-v2pool"):
+            continue
+        first = int(ipaddress.IPv4Address(base))
+        last = first + int(size) - 1
+        for net in nets:
+            require(
+                last < int(net.network_address) or first > int(net.broadcast_address),
+                "与现有 IPsec 地址池重叠",
+            )
+    for net in nets:
+        require(
+            net.prefixlen == 24
+            and any(
+                net.subnet_of(ipaddress.ip_network(n))
+                for n in ("10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16")
+            ),
+            "请使用私有 /24 网段",
+        )
+        for line in routes:
+            if re.match(r"^\d+[.].*/\d+ ", line):
+                require(
+                    not net.overlaps(ipaddress.ip_network(line.split()[0])),
+                    "地址池与现有路由重叠",
+                )
+    for k in ("l2tp", "xauth"):
+        if c[k]:
+            require(
+                any(u[k] for u in c["users"].values()),
+                "请先添加授权用户，移除最后一名用户前请先关闭协议",
+            )
+
+
+def swan(c):
+    if not enabled(c):
+        return ""
+    addr = c["address"]
+    s = "connections {\n"
+    if c.get("v2"):
+        s += f""" im-v2 {{
+  version = 2
+  local_addrs = {addr}
+  pools = im-v2pool
+  proposals = aes256gcm16-prfsha256-ecp256,aes256-sha256-modp2048
+  fragmentation = yes
+  mobike = yes
+  dpd_delay = 30s
+  local {{
+   auth = pubkey
+   id = @{c["host"]}
+   certs = /etc/swanctl/x509/ike-manager.pem
+  }}
+  remote {{
+   auth = pubkey
+   cacerts = /etc/swanctl/x509ca/ike-manager.pem
+   revocation = strict
+  }}
+  children {{
+   im-net {{
+    reqid = 27103
+    local_ts = 0.0.0.0/0
+    remote_ts = dynamic
+    esp_proposals = aes256gcm16,aes256-sha256
+    dpd_action = clear
+   }}
+  }}
+ }}
+"""
+    for t in ("l2tp", "xauth"):
+        if not c.get(t):
+            continue
+        l = t == "l2tp"
+        s += f""" im-{t} {{
+  version = 1
+  local_addrs = {addr}
+  proposals = aes256-sha256-ecp256,aes128-sha256-ecp256,aes256-sha256-modp2048,aes128-sha256-modp2048,aes256-sha1-modp2048,aes128-sha1-modp2048,aes256-sha1-modp1024,aes128-sha1-modp1024
+  dpd_delay = 30s
+  dpd_timeout = 120s
+  reauth_time = 0
+  local {{
+   auth = psk
+   id = {addr}
+  }}
+  remote {{
+   auth = psk
+  }}
+"""
+        if not l:
+            s += """  remote-xauth {
+   auth = xauth-generic
+  }
+  pools = im-xpool
+  pull = yes
+"""
+        s += f"""  children {{
+   im-{t} {{
+    reqid = {27101 if l else 27102}
+    mode = {"transport" if l else "tunnel"}
+    local_ts = {"dynamic[udp/1701]" if l else "0.0.0.0/0"}
+    remote_ts = {"dynamic[udp]" if l else "dynamic"}
+    esp_proposals = aes256gcm16-ecp256,aes128gcm16-ecp256,aes256-sha256-ecp256,aes128-sha256-ecp256,aes256-sha256,aes128-sha256,aes256-sha1,aes128-sha1
+    dpd_action = clear
+   }}
+  }}
+ }}
+"""
+    s += "}\n"
+    if c.get("v2"):
+        s += f"""pools {{
+ im-v2pool {{
+  addrs = {c["pool"]}
+  dns = {c["dns"]}
+ }}
+}}
+"""
+    if not (c["l2tp"] or c["xauth"]):
+        return s
+    if c["xauth"]:
+        s += f"""pools {{
+ im-xpool {{
+  addrs = {c["xpool"]}
+  dns = {c["dns"]}
+ }}
+}}
+"""
+    s += f"""secrets {{
+ ike-im {{
+  id = {addr}
+  secret = 0x{c["psk"].encode().hex()}
+ }}
+"""
+    if c["xauth"]:
+        for name, u in c["users"].items():
+            if u["xauth"]:
+                s += f""" xauth-im-{name.encode().hex()} {{
+  id = {name}
+  secret = 0x{u["password"].encode().hex()}
+ }}
+"""
+    return s + "}\n"
+
+
+def ppp(c):
+    if not c["l2tp"]:
+        return {}
+    net = ipaddress.ip_network(c["lpool"])
+    secrets = "".join(
+        f'"{n}" im-lns "{u["password"]}" *\n'
+        for n, u in c["users"].items()
+        if u["l2tp"]
+    )
+    return {
+        "chap": secrets,
+        "options": f"""name im-lns
+chap-secrets {RUN}/chap
+auth
+require-mschap-v2
+refuse-pap
+refuse-chap
+refuse-mschap
+refuse-eap
+noccp
+noipdefault
+nodefaultroute
+noipv6
+ms-dns {c["dns"]}
+mtu 1360
+mru 1360
+lcp-echo-interval 30
+lcp-echo-failure 4
+""",
+        "lns.conf": f"""[global]
+listen-addr = {c["address"]}
+port = 1701
+[lns default]
+ip range = {net[10]}-{net[240]}
+local ip = {net[1]}
+require authentication = yes
+refuse pap = yes
+name = im-lns
+pppoptfile = {RUN}/options
+length bit = yes
+""",
+    }
+
+
+def firewall(c):
+    rules = dict(input="", output="", forward="", srcnat="")
+    a = c["address"]
+    if enabled(c):
+        rules["input"] += (
+            f"ip daddr {a} udp dport {{ 500, 4500 }} accept\nip daddr {a} ip protocol esp accept\n"
+        )
+    if c["l2tp"]:
+        rules["input"] += (
+            f"ip daddr {a} udp dport 1701 ipsec in reqid 27101 counter accept\nudp dport 1701 counter drop\n"
+        )
+        rules["output"] = (
+            f"ip saddr {a} udp sport 1701 ipsec out reqid 27101 counter accept\nip saddr {a} udp sport 1701 counter drop\n"
+        )
+    for t, pool, match in [
+        ("l2tp", c["lpool"], 'iifname "ppp*"'),
+        ("xauth", c["xpool"], "ipsec in reqid 27102"),
+        ("v2", c.get("pool"), "ipsec in reqid 27103"),
+    ]:
+        if not c.get(t):
+            continue
+        src = f"ip saddr {pool} {match}"
+        rules["input"] += f"{src} icmp type echo-request accept\n"
+        if c["dns"] == a:
+            rules["input"] += f"{src} meta l4proto {{ udp, tcp }} th dport 53 accept\n"
+        if c["out"]:
+            out = c["out"]
+            rules["forward"] += f'{src} oifname "{out}" counter accept\n'
+            rules["srcnat"] += f'ip saddr {pool} oifname "{out}" masquerade\n'
+        rules["input"] += f"{src} counter drop\n"
+        rules["forward"] += f"{src} counter drop\n"
+    return rules
+
+
+def must_disconnect(c, old, t):
+    if t == "v2":
+        return old.get("v2") and (
+            not c.get("v2") or any(old[k] != c[k] for k in ("address", "pool", "host"))
+        )
+    return old[t] and (
+        not c[t]
+        or old["psk"] != c["psk"]
+        or old["address"] != c["address"]
+        or old["lpool" if t == "l2tp" else "xpool"]
+        != c["lpool" if t == "l2tp" else "xpool"]
+        or any(
+            u[t]
+            and (
+                not c["users"].get(n, {}).get(t)
+                or c["users"][n]["password"] != u["password"]
+            )
+            for n, u in old["users"].items()
+        )
+    )
+
+
+def deploy(c, old):
+    files = ppp(c)
+    changed = must_disconnect(c, old, "l2tp") or any(
+        files.get(k) != ppp(old).get(k) for k in ("lns.conf", "options")
+    )
+    if changed or not files:
+        subprocess.run(["/etc/init.d/ike-lns", "stop"], capture_output=True, timeout=10)
+    for k in ("chap", "options", "lns.conf"):
+        put(RUN / k, files.get(k))
+    for chain, rules in firewall(c).items():
+        put(RULES / chain / "60-ike-compat.nft", rules)
+    run("fw4", "check")
+    run("fw4", "reload")
+    if files:
+        require(
+            "ipsec in reqid 27101"
+            in run("nft", "list", "chain", "inet", "fw4", "input"),
+            "L2TP 防火墙未就绪",
+        )
+        require(
+            "ipsec out reqid 27101"
+            in run("nft", "list", "chain", "inet", "fw4", "output"),
+            "L2TP 出站保护未就绪",
+        )
+    put(CONF, swan(c))
+    for cmd in ("--load-creds", "--load-pools", "--load-conns"):
+        run("swanctl", cmd, *(["--noprompt"] if cmd == "--load-creds" else []))
+    conns = run("swanctl", "--list-conns")
+    for t in ("l2tp", "xauth", "v2"):
+        require(("im-" + t + ":" in conns) == c.get(t, False), "连接加载不一致")
+        if must_disconnect(c, old, t):
+            # Revoke access for every affected SA without touching other profiles.
+            for ident in re.findall(
+                r"^im-" + t + r": #(\d+),", run("swanctl", "--list-sas"), re.M
+            ):
+                subprocess.run(
+                    [
+                        "swanctl",
+                        "--terminate",
+                        "--ike-id",
+                        ident,
+                        "--force",
+                        "--timeout",
+                        "2",
+                    ],
+                    capture_output=True,
+                    timeout=5,
+                )
+            require(
+                not re.search(r"^im-" + t + r": #", run("swanctl", "--list-sas"), re.M),
+                "兼容会话尚未断开",
+            )
+    if files:
+        if (
+            changed
+            or subprocess.call(
+                ["/etc/init.d/ike-lns", "running"], stdout=subprocess.DEVNULL
+            )
+            != 0
+        ):
+            run("/etc/init.d/ike-lns", "start")
+
+        time.sleep(0.3)
+        require(
+            c["address"] + ":1701" in run("netstat", "-lnu"),
+            "L2TP 未监听，请检查已有进程",
+        )
+
+
+def live():
+    def attempt(*cmd):
+        try:
+            return run(*cmd)
+        except Exception:
+            return ""
+
+    conns = attempt("swanctl", "--list-conns")
+    sas = attempt("swanctl", "--list-sas")
+    log = attempt("logread")
+    lines = [
+        line
+        for line in log.splitlines()
+        if re.search(
+            r"ike-compat(?:\[\d+\])?:|pppd\[\d+\]: (?:Peer .* authenticated|Peer .* failed CHAP authentication|.*authentication failed)|ipsec: .*?(?:XAuth|IKE_SA im-)",
+            line,
+        )
+    ]
+    return dict(
+        l2tpUp="im-l2tp:" in conns
+        and "running" in attempt("/etc/init.d/ike-lns", "status").split(),
+        xauthUp="im-xauth:" in conns,
+        sessions=len(re.findall(r"^im-(?:xauth|l2tp): #\d+, ESTABLISHED", sas, re.M)),
+        log="\n".join(lines[-30:]),
+    )
+
+
+def stock_idle():
+    # Only the unused stock OpenWrt service is eligible for explicit handoff.
+    try:
+        sections = [
+            x.strip()
+            for x in Path("/etc/xl2tpd/xl2tpd.conf").read_text().splitlines()
+            if x.strip().startswith("[")
+        ]
+        uci = run("uci", "-q", "show", "xl2tp")
+        net = run("uci", "-q", "show", "network")
+        return (
+            sections == ["[global]"]
+            and "xl2tp.globals.use_legacy_config='1'" in uci
+            and not re.search(r"=(?:lac|lns|secret)$", uci, re.M)
+            and ".proto='l2tp'" not in net
+            and subprocess.call(
+                ["/etc/init.d/xl2tpd", "enabled"], stdout=subprocess.DEVNULL
+            )
+            == 0
+        )
+    except Exception:
+        return False
+
+
+def resolve(c):
+    target = c.get("listen", c["address"])
+    if not enabled(c):
+        return
+    if (
+        re.fullmatch(r"[a-zA-Z0-9_.-]{1,15}", target)
+        and target not in (".", "..")
+        and (Path("/sys/class/net") / target).is_dir()
+    ):
+        ips = re.findall(
+            r"inet ([0-9.]+)/", run("ip", "-4", "addr", "show", "dev", target)
+        )
+        require(len(ips) == 1, "监听设备必须有且仅有一个 IPv4 地址")
+        c["address"] = ips[0]
+    else:
+        c["address"] = target
+
+
+def main(op, q):
+    HOME.mkdir(mode=0o700, exist_ok=True)
+    RUN.mkdir(mode=0o700, exist_ok=True)
+    with (HOME / "lock").open("a") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        old = json.loads(STATE.read_bytes()) if STATE.exists() else EMPTY
+        if op == "releasePort":
+            require(
+                not old["l2tp"] and stock_idle(),
+                "检测到现有配置或系统服务未启用，未更改",
+            )
+            run("/etc/init.d/xl2tpd", "stop")
+            run("/etc/init.d/xl2tpd", "disable")
+            return {"ok": True}
+        if op == "status":
+            return {
+                **{
+                    k: old[k]
+                    for k in (
+                        "address",
+                        "dns",
+                        "out",
+                        "lpool",
+                        "xpool",
+                        "xauth",
+                        "l2tp",
+                    )
+                },
+                **live(),
+                "listen": old.get("listen", old["address"]),
+                "stockIdle": not old["l2tp"] and stock_idle(),
+                "hasPsk": bool(old["psk"]),
+                "users": [
+                    dict(name=n, l2tp=u["l2tp"], xauth=u["xauth"])
+                    for n, u in old["users"].items()
+                ],
+            }
+        c = json.loads(json.dumps(old))
+        if op == "configure":
+            c["listen"] = q["address"]
+            for k in METHODS[op]:
+                if k != "psk" or q.get(k):
+                    c[k] = q[k]
+        elif op == "user":
+            name = q["name"]
+            c["users"][name] = dict(
+                password=q.get("password")
+                or old["users"].get(name, {}).get("password", ""),
+                l2tp=q["l2tp"],
+                xauth=q["xauth"],
+            )
+        elif op == "remove":
+            require(q["name"] in c["users"], "用户不存在")
+            del c["users"][q["name"]]
+        else:
+            require(op in ("boot", "rebind"), "未知操作")
+        if op == "boot" and not enabled(old):
+            return {"ok": True}
+        if op == "rebind" and (
+            not enabled(c) or c.get("listen", c["address"]) == c["address"]
+        ):
+            return {"ok": True}
+        resolve(c)
+        if op == "rebind" and c["address"] == old["address"]:
+            return {"ok": True}
+        validate(c)
+        if c["l2tp"] and not old["l2tp"]:
+            require(
+                not re.search(r":1701\s", run("netstat", "-lnu")),
+                "UDP 1701 已占用，请先检查其他 L2TP 服务",
+            )
+            require(
+                subprocess.call(
+                    ["/etc/init.d/xl2tpd", "enabled"], stdout=subprocess.DEVNULL
+                )
+                != 0,
+                "请先检查并停用独立 xl2tpd 自启，避免重启后端口冲突",
+            )
+        if op not in ("boot", "rebind") and enabled(c):
+            run("/etc/init.d/ike-compat", "enable")
+        if enabled(c) or enabled(old):
+            try:
+                deploy(c, old)
+                if c != old:
+                    put(STATE, json.dumps(c))
+            except Exception:
+                deploy(old, c)
+                raise
+        elif c != old:
+            put(STATE, json.dumps(c))
+        return {"ok": True}
+
+
+if __name__ == "__main__":
+    os.umask(0o077)
+    if sys.argv[1:] == ["list"]:
+        print(json.dumps(METHODS))
+        sys.exit()
+    op = sys.argv[-1]
+    try:
+        q = (
+            {}
+            if sys.argv[1:] in (["boot"], ["rebind"])
+            else json.loads(sys.stdin.readline())
+        )
+        require(
+            sys.argv[1:] in (["boot"], ["rebind"])
+            or (sys.argv[1] == "call" and op in METHODS),
+            "参数错误",
+        )
+        res = main(op, q)
+    except Problem as e:
+        res = {"error": str(e)}
+    except Exception as e:
+        res = {"error": "应用失败，请检查参数与服务 " + type(e).__name__}
+    if op != "status":
+        syslog.openlog("ike-compat")
+        name = (
+            q.get("name", "")
+            if op in ("user", "remove") and isinstance(locals().get("q"), dict)
+            else ""
+        )
+        suffix = (
+            (" user=" + name)
+            if isinstance(name, str)
+            and re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9_.-]{0,39}", name)
+            else ""
+        )
+        syslog.syslog(
+            "op="
+            + (op if op in METHODS or op in ("boot", "rebind") else "invalid")
+            + " result="
+            + ("failed" if "error" in res else "ok")
+            + suffix
+        )
+    print(json.dumps(res, ensure_ascii=False))
