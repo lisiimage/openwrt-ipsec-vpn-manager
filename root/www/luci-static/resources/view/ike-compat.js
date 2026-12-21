@@ -1,5 +1,5 @@
 'use strict';
-'require view';
+'require baseclass';
 'require rpc';
 'require ui';
 'require poll';
@@ -41,7 +41,7 @@ function secret(label,hint) {
     }),btn('显示 / 隐藏',()=>{f.input.type=f.input.type==='text'?'password':'text';})));
     return f;
 }
-return view.extend({
+return baseclass.extend({
     handleSave:null,handleSaveApply:null,handleReset:null,
     load(){return api.status();},
     render(state){
@@ -91,7 +91,7 @@ return view.extend({
                 E('h3',{},[txt('在线设备')]),!ok?E('p',{},[txt('会话状态不可用，请刷新。')]):rows.length?table:E('p',{},[txt('当前没有已登录的兼容协议用户。')]));
         }
         async function refresh(){
-            if(busy||document.hidden||!root.isConnected)return;
+            if(busy||document.hidden||!root.isConnected||root.closest('[hidden]'))return;
             const seq=++revision;
             try{const s=await api.status();if(seq===revision)update(s);}
             catch(e){if(seq===revision)update({error:true,logError:true});}
@@ -105,6 +105,7 @@ return view.extend({
                 close();
                 state=await api.status();
                 draw();
+                root.dispatchEvent(new CustomEvent('ike-changed',{bubbles:true}));
                 ui.addNotification(null,E('p',{},[txt('配置已应用')]),'info');
             }catch(e){warn(e);}finally{busy=false;}
         }
@@ -149,6 +150,7 @@ return view.extend({
         draw();
         poll.add(async()=>{if(polling)return;polling=true;try{await refresh();}finally{polling=false;}},5);
         document.addEventListener('visibilitychange',refresh);
+        root.addEventListener('ike-show',refresh);
         return root;
     }
 });

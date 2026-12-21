@@ -22,6 +22,8 @@ wget -O /tmp/ipsec-install.sh https://github.com/lisiimage/openwrt-ipsec-vpn-man
 
 ### 2. 在 LuCI 初始化
 
+从 3.3.0-r2 开始，统一入口为 **VPN → IPsec VPN 管理**。在页内切换 **初始化向导**、**IKEv2 管理** 和 **兼容接入**，无需重新加载页面。切换时保留未提交的输入，刷新或应用配置前请先保存其他标签中的修改。以下旧版菜单名称对应同名功能。
+
 1. 从可信内网通过 HTTPS 登录 LuCI，进入 **VPN → IPsec Setup / 初始化向导**。已有加密备份请直接恢复，旧 NSS 用户先做[离线迁移](docs/migration.md)。新建 CA 后，原客户端不会自动信任新证书。
 2. 启用 IKEv2 后只需选择一种服务器身份。**域名**适用于 DDNS，例如 `vpn.example.com`，只填主机名。公网 IP 变化时更新 DNS，身份不变，无需换证。**固定公网 IPv4** 直接填写长期不变的公网地址，证书使用 IP 类型的 SAN，无需 DDNS。上游有 NAT 时填写外部可达地址。变更身份请在 IKEv2 管理页换发服务器证书并更新客户端地址和远程标识。
 3. 在 **VPN 客户端访问权限** 中独立勾选 **互联网** 和 **家庭局域网**。新安装默认全选，三种协议共用。两项都取消后可以建立隧道，但无法通过隧道访问网络。升级或恢复旧版备份时继续使用原出口规则，请重新核对两项权限并点击 **核对配置 → 确认应用** 切换至新规则。
@@ -67,6 +69,8 @@ wget -O /tmp/ipsec-install.sh https://github.com/lisiimage/openwrt-ipsec-vpn-man
 The script checks the pinned APK SHA-256 before installing dependencies from your configured feeds. The APK is unsigned. Verify the source and review the [release checksums](https://github.com/lisiimage/openwrt-ipsec-vpn-manager/releases/tag/v3.2.1-r1). If GitHub is unreachable from the router, transfer both files to /tmp and use the local installation command below. Dependency feeds must still be reachable.
 
 ### 2. Configure and connect
+
+Starting with 3.3.0-r2, open **VPN → IPsec VPN 管理** and switch between **初始化向导** (Setup), **IKEv2 管理** (IKEv2) and **兼容接入** (L2TP/XAuth). Switching tabs preserves unsaved inputs. Save edits before reloading or applying settings in another tab. The older menu names below refer to the same features.
 
 1. Sign in over HTTPS from a trusted LAN. Open **VPN → IPsec Setup**. Restore existing backups before initialization. For NSS, follow the [offline migration guide](docs/migration.md). A new CA changes the client trust chain.
 2. Choose one IKEv2 identity. **Domain** supports DDNS. Enter only a hostname such as `vpn.example.com`. Update DNS when the public IP changes and keep the same certificate. **Static public IPv4** uses an IP subject alternative name and needs no DNS record. Behind NAT enter the reachable external address. If the identity changes, replace the server certificate under IKEv2 and update the address and remote ID on clients.

@@ -9,7 +9,7 @@ function E(t,attrs={},children=[]){
  for(const [k,v] of Object.entries(attrs)) if(k==='click')n.addEventListener(k,v);else n.setAttribute(k,v);
  n.append(...children);return n
 }
-const L={hasViewPermission:()=>true}, view={extend:x=>x}, rpc={declare:()=>async()=>({})},
+const L={hasViewPermission:()=>true}, baseclass={extend:x=>x}, rpc={declare:()=>async()=>({})},
  ui={showModal:(t,n)=>document.body.append(...n)}, poll={add:()=>{}};
 const app=(function(){"""+js+"""
 })();

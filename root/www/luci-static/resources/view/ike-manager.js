@@ -1,5 +1,5 @@
 'use strict';
-'require view';
+'require baseclass';
 'require rpc';
 'require ui';
 'require poll';
@@ -45,7 +45,7 @@ function check(result) {
     if(!result || result.error) throw Error(result?.error||'无响应');
     return result;
 }
-return view.extend({
+return baseclass.extend({
     handleSave:null, handleSaveApply:null, handleReset:null,
     load() { return Promise.all([api.status(),api.list().catch(()=>({error:'签发端不可达'}))]); },
     render(data) {
@@ -82,6 +82,7 @@ return view.extend({
                         ui.showModal(res.archive?'保存恢复密钥':'下载客户端配置',controls);
                     } else ui.addNotification(null,el('p',res.loaded?'已核验活动 CRL #'+res.crlNumber+(res.revoked?'，已有会话请单独断开。':'。'):'操作已完成。'),'info');
                     await refresh();
+                    root.dispatchEvent(new CustomEvent('ike-changed',{bubbles:true}));
                 } catch(e){ warn(e); await refresh().catch(warn); }
                 finally {busy=false;go.disabled=false;}
             },danger?'cbi-button-negative':'cbi-button-positive');
@@ -172,7 +173,7 @@ return view.extend({
         draw();
         let polling=false;
         const tick=async()=>{
-            if(busy||polling||document.hidden||!root.isConnected)return;
+            if(busy||polling||document.hidden||!root.isConnected||root.closest('[hidden]'))return;
             polling=true;
             try{await refresh(false);}
             catch(e){state.rows=null;draw();banner.replaceChildren(text('状态刷新失败，请检查登录状态。'));}
@@ -180,6 +181,7 @@ return view.extend({
         };
         poll.add(tick,5);
         document.addEventListener('visibilitychange',tick);
+        root.addEventListener('ike-show',tick);
         return root;
     }
 });

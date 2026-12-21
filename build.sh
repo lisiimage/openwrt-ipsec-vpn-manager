@@ -1,7 +1,7 @@
 #!/bin/sh
 set -eu
 cd "$(dirname "$0")"
-version=${1:-3.3.0-r1}
+version=${1:-3.3.0-r2}
 case "$version" in *[!0-9.r-]*) exit 1;; esac
 mkdir -p dist
 stage=$(mktemp -d)

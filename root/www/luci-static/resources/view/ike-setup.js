@@ -1,5 +1,5 @@
 'use strict';
-'require view';
+'require baseclass';
 'require rpc';
 'require ui';
 
@@ -88,7 +88,7 @@ async function preview(file,key){
         ]);
     }catch(e){await calls.discard(token);throw e;}
 }
-return view.extend({
+return baseclass.extend({
     handleSave:null,handleSaveApply:null,handleReset:null,
     load(){return calls.status();},
     render(d){
