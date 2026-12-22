@@ -89,7 +89,74 @@ def put(path, data):
             Path(f.name).unlink(missing_ok=True)
 
 
+DEFAULTS = dict(first="", last="", extra="", legacy=False, restrict=False,
+                proxy=False, dnsPort=5333, tcpPort=5331, udpPort=5332,
+                mark=101, dnsTargets="", mss=0)
+
+
+def detected_proxy():
+    if not Path("/etc/config/homeproxy").is_file():
+        return {}
+    keys = dict(dnsPort="dns_port", tcpPort="redirect_port", udpPort="tproxy_port", mark="tproxy_mark")
+    try:
+        return {k: int(run("uci", "-q", "get", "homeproxy.infra." + option).strip(), 0)
+                for k, option in keys.items()}
+    except (OSError, ValueError, Problem):
+        return {}
+
+
+def profile(c):
+    raw = c.get("profile", {})
+    require(isinstance(raw, dict) and raw.keys() <= DEFAULTS.keys(), "未知高级设置")
+    p = {**DEFAULTS, **raw}
+    for key, default in DEFAULTS.items():
+        require(type(p[key]) is type(default), "高级设置类型错误")
+    ports = [p[k] for k in ("dnsPort", "tcpPort", "udpPort")]
+    require(len(set(ports)) == 3 and all(1024 <= n <= 65535 and n not in (1701,4500) for n in ports),
+            "代理端口须不同，使用 1024–65535，避开 VPN 端口")
+    require(0 < p["mark"] <= 0xffffffff, "UDP mark 无效")
+    require(not p["mss"] or 536 <= p["mss"] <= 1460, "MSS 须为 0 或 536–1460")
+    try:
+        if p["first"] or p["last"]:
+            n = ipaddress.IPv4Network(c["pool"])
+            require(n.prefixlen == 24 and n.network_address < ipaddress.IPv4Address(p["first"])
+                    <= ipaddress.IPv4Address(p["last"]) < n.broadcast_address, "范围须在 IKEv2 /24 内且按升序")
+        targets = p["dnsTargets"].split()
+        require(len(targets) <= 8, "最多 8 个额外 DNS 地址")
+        for addr in targets + ([p["extra"]] if p["extra"] else []):
+            a = ipaddress.IPv4Address(addr)
+            require(not (a.is_loopback or a.is_multicast or a.is_unspecified or a.is_reserved), "请使用单播 IPv4")
+    except ValueError:
+        raise Problem("请核对起止地址、额外监听地址和 DNS 地址")
+    if c.get("v2") and p["proxy"]:
+        access = c.get("access") or {}
+        require(access.get("internet") and access.get("home"), "HomeProxy 需要同时允许互联网和家庭局域网")
+    return p
+
+
+def tunnel_rules(rules, c, src):
+    p = profile(c)
+    if p["mss"]:
+        rules["mangle_prerouting"] += (
+            f'{src} tcp flags syn tcp option maxseg size > {p["mss"]} counter tcp option maxseg size set {p["mss"]}\n')
+    if p["proxy"]:
+        rules["srcnat"] += "ipsec out reqid 27103 counter return\n"
+        targets = ", ".join(sorted({c["dns"], *p["dnsTargets"].split()}))
+        rules["dstnat"] += (
+            f'{src} ip daddr {{ {targets} }} meta l4proto {{ tcp, udp }} th dport 53 counter redirect to :{p["dnsPort"]}\n')
+        # HomeProxy owns the TProxy listener and policy routing. Do not redirect twice.
+        rules["input"] += (
+            f'{src} ct status dnat ct original proto-dst 53 meta l4proto {{ tcp, udp }} th dport {p["dnsPort"]} counter accept\n'
+            f'{src} ct status dnat tcp dport {p["tcpPort"]} counter accept\n'
+            f'{src} meta mark {p["mark"]} meta l4proto udp fib daddr type != local counter accept\n')
+    if p["restrict"]:
+        rules["input"] += f"{src} ct state {{ established, related }} accept\n"
+        if not p["proxy"] and c.get("access", {}).get("home"):
+            rules["input"] += f'{src} ip daddr {c["dns"]} meta l4proto {{ tcp, udp }} th dport 53 accept\n'
+
+
 def validate(c):
+    p = profile(c)
     require(len(c["users"]) <= 128, "最多允许 128 名用户")
     for k in ("address", "dns", "lpool", "xpool", "out"):
         require(isinstance(c[k], str) and len(c[k]) <= 32, "参数过长")
@@ -130,9 +197,14 @@ def validate(c):
             "请输入单播 IPv4",
         )
     require(
-        c["address"] in re.findall(r"inet ([0-9.]+)/", run("ip", "-4", "addr", "show")),
+        c["address"] in re.findall(r"inet ([0-9.]+)(?:/| peer )", run("ip", "-4", "addr", "show")),
         "监听地址必须是本机 IPv4",
     )
+    if c.get("v2") and p["proxy"]:
+        detected = detected_proxy()
+        require(detected and all(p[k] == v for k, v in detected.items()), "请核对 HomeProxy 的端口和 mark")
+    if c.get("v2") and p["extra"]:
+        require(p["extra"] in re.findall(r"inet ([0-9.]+)(?:/| peer )", run("ip","-4","addr","show")), "额外监听地址不在本机")
     devices = [c["out"]] if c["out"] else []
     if "access" in c:
         policy = c["access"]
@@ -204,14 +276,20 @@ def swan(c):
     addr = c["address"]
     s = "connections {\n"
     if c.get("v2"):
+        p = profile(c)
+        legacy = p["legacy"]
+        local = ",".join(dict.fromkeys(filter(None, [addr, p["extra"]])))
+        assigned = p["first"] + "-" + p["last"] if p["first"] else c["pool"]
+        lifetime = "rekey_time = 0s\n    life_time = 24h" if legacy else ""
         s += f""" im-v2 {{
   version = 2
   send_cert = always
-  local_addrs = {addr}
+  local_addrs = {local}
   pools = im-v2pool
-  proposals = aes256gcm16-prfsha256-ecp256,aes256-sha256-modp2048
+  proposals = aes256gcm16-prfsha256-ecp256,aes256-sha256-modp2048{",aes128-sha256-modp2048" if legacy else ""}
   fragmentation = yes
-  mobike = yes
+  mobike = {"no" if legacy else "yes"}
+  encap = {"yes" if legacy else "no"}
   dpd_delay = 10s
   local {{
    auth = pubkey
@@ -228,7 +306,8 @@ def swan(c):
     reqid = 27103
     local_ts = 0.0.0.0/0
     remote_ts = dynamic
-    esp_proposals = aes256gcm16,aes256-sha256
+    esp_proposals = {"aes256gcm16-ecp256,aes256gcm16,aes256-sha256,aes128-sha256" if legacy else "aes256gcm16,aes256-sha256"}
+    {lifetime}
     dpd_action = clear
    }}
   }}
@@ -276,7 +355,7 @@ def swan(c):
     if c.get("v2"):
         s += f"""pools {{
  im-v2pool {{
-  addrs = {c["pool"]}
+  addrs = {assigned}
   dns = {c["dns"]}
  }}
 }}
@@ -371,7 +450,8 @@ def client_access(rules, c, pool, src):
         rules["srcnat"] += f"ip saddr {pool} {route} masquerade\n"
 
     if policy["home"]:
-        rules["input"] += f"{src} counter accept\n"
+        if pool != c.get("pool") or not profile(c)["restrict"]:
+            rules["input"] += f"{src} counter accept\n"
         allow(lan, f"ip daddr {HOME_NETS}")
     if policy["internet"]:
         if not policy["home"]:
@@ -384,7 +464,7 @@ def client_access(rules, c, pool, src):
 
 
 def firewall(c):
-    rules = dict(input="", output="", forward="", srcnat="")
+    rules = dict(input="", output="", forward="", srcnat="", dstnat="", mangle_prerouting="")
     a = c["address"]
     ike = ""
     if enabled(c):
@@ -406,6 +486,8 @@ def firewall(c):
         if not c.get(t):
             continue
         src = f"ip saddr {pool} {match}"
+        if t == "v2":
+            tunnel_rules(rules, c, src)
         if "access" in c:
             client_access(rules, c, pool, src)
             continue
@@ -426,7 +508,7 @@ def firewall(c):
 def must_disconnect(c, old, t):
     if t == "v2":
         return old.get("v2") and (
-            not c.get("v2") or any(old[k] != c[k] for k in ("address", "pool", "host"))
+            not c.get("v2") or profile(c) != profile(old) or any(old[k] != c[k] for k in ("address", "pool", "host"))
         )
     return old[t] and (
         not c[t]
@@ -586,7 +668,7 @@ def resolve(c):
         and (Path("/sys/class/net") / target).is_dir()
     ):
         ips = re.findall(
-            r"inet ([0-9.]+)/", run("ip", "-4", "addr", "show", "dev", target)
+            r"inet ([0-9.]+)(?:/| peer )", run("ip", "-4", "addr", "show", "dev", target)
         )
         require(len(ips) == 1, "监听设备必须有且仅有一个 IPv4 地址")
         c["address"] = ips[0]

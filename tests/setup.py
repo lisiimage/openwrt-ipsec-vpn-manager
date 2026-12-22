@@ -136,6 +136,54 @@ class Archive(unittest.TestCase):
                 with self.assertRaises(C["Problem"]):
                     app["restore_data"](blob, key)
 
+    def test_pppoe(self):
+        addresses = "    inet 198.51.100.1 peer 192.0.2.99/32 scope global pppoe-wan"
+        c = dict(self.c, listen="pppoe-wan")
+        def run(*args):
+            return addresses if "addr" in args else ""
+        with patch.dict(C["resolve"].__globals__, run=run), patch.object(Path, "is_dir", return_value=True):
+            C["resolve"](c)
+            self.assertEqual(c["address"], "198.51.100.1")
+            C["validate"](c)
+            addresses = addresses.replace("100.1 ", "100.2 ")
+            C["resolve"](c)
+            self.assertEqual(c["address"], "198.51.100.2")
+            addresses += "\n    inet 192.0.2.10/24"
+            with self.assertRaises(C["Problem"]):
+                C["resolve"](c)
+
+    def test_advanced(self):
+        p = dict(first="10.218.12.9", last="10.218.12.22", proxy=True, restrict=True,
+                 legacy=True, mss=1280, extra="192.0.2.2", dnsTargets="8.8.8.8",
+                 dnsPort=6353, tcpPort=6351, udpPort=6352, mark=123)
+        c = dict(self.c, profile=p, out="wan0", access=dict(internet=True, home=True, lan="lan0"))
+        config = C["swan"](c)
+        for line in ("10.218.12.9-10.218.12.22", "198.51.100.1,192.0.2.2", "mobike = no",
+                     "encap = yes", "life_time = 24h", "revocation = strict"):
+            self.assertIn(line, config)
+        rules = C["firewall"](c)
+        self.assertIn("redirect to :6353", rules["dstnat"])
+        self.assertIn("meta mark 123", rules["input"])
+        self.assertIn("6351", rules["input"])
+        self.assertNotIn("reqid 27103 counter accept", rules["input"])
+        self.assertIn("set 1280", rules["mangle_prerouting"])
+        self.assertTrue(C["must_disconnect"](c, self.c, "v2"))
+        blob, key = app["encrypt"](self.db, c)
+        self.assertEqual(app["decrypt"](blob, key), (self.db, c))
+        self.assertFalse(app["public"](self.c)["profile"]["proxy"])
+        self.assertFalse(C["firewall"](self.c)["dstnat"])
+        self.assertFalse(C["firewall"](dict(c, v2=False))["mangle_prerouting"])
+
+    def test_invalid_profile(self):
+        for changes in (dict(first="10.218.12.1"), dict(first="10.218.12.3", last="10.218.12.1"),
+                        dict(first="10.218.12.0", last="10.218.12.255"),
+                        dict(first="10.218.12.1", last="10.218.13.1"),
+                        dict(legacy=1), dict(dnsTargets="10.0.0.1;drop"), dict(mark=-1),
+                        dict(mss=1500), dict(extra="foo"), dict(proxy=True), dict(udpPort=5333),
+                        dict(unknown=True), dict(tcpPort=4500)):
+            with self.subTest(changes=changes), self.assertRaises(C["Problem"]):
+                C["profile"](dict(self.c, profile=changes))
+
     def test_mixed_profiles(self):
         conf = C["swan"](self.c)
         for name in (

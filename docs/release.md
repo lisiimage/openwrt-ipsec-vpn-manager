@@ -1,21 +1,23 @@
-# OpenWrt IPsec VPN Manager · v3.3.0-r3
+# OpenWrt IPsec VPN Manager v3.4.0-r1
 
 ## 中文
 
-- **VPN → IPsec VPN 管理** 统一入口。初始化向导、IKEv2 管理、L2TP/Cisco IPsec管理可在同一页切换，保留未提交的输入。旧书签仍可用。
-- 三种协议均显示在线用户、连接及隧道地址、时长和双向流量。支持按会话断开。每 5 秒刷新，待确认的 IKEv2 会话不计入在线，L2TP 按已登录 PPP 会话统计。
-- 新增[中文入门指南](https://github.com/lisiimage/openwrt-ipsec-vpn-manager/blob/v3.3.0-r3/README.md#中文使用说明)，覆盖 LuCI HTTPS、向导和客户端安装。
+- 支持 PPPoE 换址、IKEv2 起止地址、额外监听地址、旧客户端兼容模式和 TCP MSS。
+- 可选 HomeProxy 联动。读取本机端口与标记，保留代理分流配置。可单独限制 VPN 客户端访问路由器本机服务。
+- 高级选项随加密备份恢复。安装器检测手工修改的连接配置生成器。修改过旧版的用户请先看[迁移说明](https://github.com/lisiimage/openwrt-ipsec-vpn-manager/blob/v3.4.0-r1/docs/upgrade.md)。
+- [中文图文指南](https://github.com/lisiimage/openwrt-ipsec-vpn-manager/blob/v3.4.0-r1/README.md#中文使用说明)
 
-先备份。升级会重启 rpcd，L2TP 用户可能需要重连。HTTP 仅可查看。已在 OpenWrt 25.12.7 x86_64 测试。APK 未签名，脚本内置 SHA-256。请在路由器终端运行下方命令。
+升级前下载备份，单独保管恢复密钥。请在维护窗口操作。APK 未签名，安装脚本固定校验 SHA-256。
 
 ## English
 
-- **VPN → IPsec VPN 管理** combines Setup, IKEv2 and L2TP/Cisco IPsec in one tabbed page. Switching preserves drafts. Old bookmarks still work.
-- All three protocols display identities, peer and tunnel addresses, duration and traffic in both directions. Disconnect individual sessions. The page refreshes every five seconds, excludes pending IKEv2 sessions and counts authenticated PPP calls for L2TP.
-- The [English guide](https://github.com/lisiimage/openwrt-ipsec-vpn-manager/blob/v3.3.0-r3/README.md#english-guide) covers HTTPS, setup and client installation.
+- PPPoE rebinding, custom IKEv2 lease range, secondary listener, legacy clients and TCP MSS.
+- Optional HomeProxy integration reads local ports and mark without modifying proxy policy. Router access can be restricted independently.
+- Encrypted backups preserve the new options. Locally edited renderers trigger an installer check. Review the [migration guide](https://github.com/lisiimage/openwrt-ipsec-vpn-manager/blob/v3.4.0-r1/docs/upgrade.md) before upgrading a patched router.
+- [Illustrated guide](https://github.com/lisiimage/openwrt-ipsec-vpn-manager/blob/v3.4.0-r1/README.md#english-guide)
 
-Back up first. Upgrading restarts rpcd and may disconnect L2TP clients. HTTP is view-only. Tested on OpenWrt 25.12.7 x86_64. The APK is unsigned. The installer pins its SHA-256. Run this command on the router.
+Save a backup and its recovery key separately. Schedule downtime. The APK is unsigned and the installer checks its pinned SHA-256.
 
 ```sh
-wget -O /tmp/ipsec-install.sh https://github.com/lisiimage/openwrt-ipsec-vpn-manager/releases/download/v3.3.0-r3/install.sh && sh /tmp/ipsec-install.sh
+wget -O /tmp/ipsec-install.sh https://github.com/lisiimage/openwrt-ipsec-vpn-manager/releases/download/v3.4.0-r1/install.sh && sh /tmp/ipsec-install.sh
 ```

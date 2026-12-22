@@ -5,7 +5,7 @@
 
 const calls={};
 for(const [method,params] of Object.entries({
-    status:[],save:['host','address','out','dns','pool','lpool','xpool','v2','xauth','l2tp','psk','name','password','internet','home','lan'],
+    status:[],save:['host','address','out','dns','pool','lpool','xpool','v2','xauth','l2tp','psk','name','password','internet','home','lan','profile'],
     backup:[],begin:[],append:['token','data','offset'],read:['token','offset'],
     preview:['token','key'],restore:['token','key','digest'],discard:['token']
 })) {
@@ -40,12 +40,16 @@ function secret(title,input){
 }
 const close=()=>ui.hideModal();
 function summary(d){
+    const p=d.profile||{};
     return [
         label('p',(d.host||'—')+' · '+(d.listen||d.address||'—')+' · DNS '+(d.dns||'—')),
         label('p',d.access?
             'Internet / 互联网 '+(d.access.internet?d.out:'OFF')+' · Home LAN / 家庭局域网 '+(d.access.home?d.access.lan:'OFF'):
             'Legacy egress / 原转发出口 '+(d.out||'OFF')),
-        label('p',['v2','l2tp','xauth'].map((k,i)=>['IKEv2','L2TP','XAuth'][i]+' '+(d[k]?['pool','lpool','xpool'].map(x=>d[x])[i]:'OFF')).join(' · '))
+        label('p',['v2','l2tp','xauth'].map((k,i)=>['IKEv2','L2TP','XAuth'][i]+' '+(d[k]?['pool','lpool','xpool'].map(x=>d[x])[i]:'OFF')).join(' · ')),
+        label('p', [p.first?p.first+' – '+p.last:'',p.extra?'IPv4 + '+p.extra:'',
+            p.legacy?'Legacy / 旧客户端':'',p.restrict?'Restricted / 限制本机访问':'',
+            p.mss?'MSS '+p.mss:'',p.proxy?'HomeProxy DNS/TCP/UDP '+[p.dnsPort,p.tcpPort,p.udpPort].join('/')+' · mark '+p.mark+' '+p.dnsTargets:''].filter(Boolean).join(' · '))
     ];
 }
 async function backup(){
@@ -149,10 +153,46 @@ return baseclass.extend({
         const pool=field(d.pool),lp=field(d.lpool),xp=field(d.xpool),psk=field('',d.hasPsk?'Keep / 留空保留':'24+','password');
 
         const name=field(),password=field('','12+','password');
-        advanced.append(label('summary','Advanced / 高级设置 · 接口、DNS 和地址池'),
+        advanced.append(label('summary','Advanced / 高级设置 · 接口、地址池、IKEv2 与 HomeProxy'),
             row(item('Listen / 监听接口',addr),item('Internet interface / 互联网出口',out),item('LAN interface / 家庭局域网接口',lan),item('DNS',dns)),
             label('p','One device can serve both networks. 单网卡可共用同一接口。DNS 可修改。'),
             row(item('IKEv2 /24',pool),item('L2TP /24',lp),item('XAuth /24',xp)));
+        const opt=d.profile||{}, controls={};
+        function setting(key,title,hint=''){
+            const input=controls[key]=field(opt[key]??'',hint);
+            input.style.width='12rem';
+            return item(title,input);
+        }
+        function flag(key,title){
+            return toggle(title,controls[key]=check(!!opt[key]));
+        }
+        advanced.append(label('h4','IKEv2 · Client compatibility / 客户端兼容性'),
+            row(setting('first','First / 起始 IPv4','10.218.12.10'),setting('last','Last / 结束 IPv4','10.218.12.250'),
+                setting('extra','Also listen on / 额外本机 IPv4'),setting('mss','TCP MSS · 0 = Off / 关闭')),
+            label('p','Leave both endpoints blank for the full pool. 起止地址均留空时使用整个地址池。PPPoE 换址请选监听设备。'),
+            row(flag('legacy','Legacy clients / 旧客户端兼容'),flag('restrict','Restrict router services / 限制访问路由器本机服务')),
+            label('p','Legacy: UDP encapsulation, MOBIKE off, AES-128 fallback, CHILD SA 24h. 兼容模式强制 UDP 封装，关闭漫游，兼容 AES-128。'));
+        advanced.append(label('p','Restrict keeps DNS and proxy traffic available. 限制本机服务时仍允许 DNS 和代理流量，家庭局域网设备访问权限另设。'));
+        const hp=E('div',{},[
+            label('p','Use Redirect TCP + TProxy UDP. 需已启用 HomeProxy 和两项访问权限。这里只匹配端口与标记，不更改代理设置。'),
+            row(setting('dnsPort','DNS'),setting('tcpPort','TCP Redirect'),setting('udpPort','UDP TProxy'),setting('mark','UDP mark')),
+            row(setting('dnsTargets','Extra DNS / 额外 DNS（空格分隔）'),
+                button('Read HomeProxy / 读取配置',()=>{
+                    if(!d.detected?.dnsPort)throw Error('HomeProxy settings unavailable / 未识别到 HomeProxy 配置');
+                    for(const [k,val] of Object.entries(d.detected))controls[k].value=val;
+                }))
+        ]);
+        advanced.append(row(flag('proxy','IKEv2 · HomeProxy / 代理联动')),hp);
+        controls.proxy.onchange=()=>{hp.style.display=controls.proxy.checked?'':'none';};
+        controls.proxy.onchange();
+        function options(){
+            const profile={};
+            for(const [key,input] of Object.entries(controls)){
+                const value=input.value.trim();
+                profile[key]=input.type==='checkbox'?input.checked:typeof opt[key]==='number'?Number(value):value;
+            }
+            return profile;
+        }
         if(!addr.value||!dns.value||(internet.checked&&!out.value)||(home.checked&&!lan.value))advanced.open=true;
         root.append(label('h3','1 · Protocols / 协议'),row(toggle('IKEv2',v),toggle('L2TP/IPsec',l),toggle('Cisco XAuth',x)),
             label('p','IKEv1 is optional. 兼容协议使用共享 PSK，直接填写 IP 即可接入。旧 CA 迁移请先在 IKEv2 页面离线导入。'),
@@ -178,13 +218,18 @@ return baseclass.extend({
                 throw Error('Check interfaces and DNS / 请在高级设置选择所需接口并填写 DNS');
             }
             const access={internet:internet.checked,home:home.checked,lan:lan.value};
+            const profile=options();
+            if(profile.proxy&&v.checked&&(!access.internet||!access.home))
+                throw Error('HomeProxy requires Internet and LAN access / 请同时开启两项访问权限或关闭联动');
+            if(!profile.first!==!profile.last)
+                throw Error('Enter both IPv4 endpoints / 请同时填写起止地址');
             const flags=[v.checked,x.checked,l.checked];
             const credentials=auth.hidden?['','','']:[psk.value,name.value.trim(),password.value];
             ui.showModal('Confirm / 确认配置',[
-                ...summary({access,host:h,address:a,out:o,dns:r,pool:p,lpool:b,xpool:c,v2:v.checked,xauth:x.checked,l2tp:l.checked}),
+                ...summary({profile,access,host:h,address:a,out:o,dns:r,pool:p,lpool:b,xpool:c,v2:v.checked,xauth:x.checked,l2tp:l.checked}),
                 label('p','Changes may disconnect VPN clients. 应用后可能断开受影响的 VPN 会话。'),
                 row(button('Cancel / 取消',close),button('Apply / 确认应用',async()=>{
-                    await calls.save(...values,...flags,...credentials,access.internet,access.home,access.lan);location.reload();
+                    await calls.save(...values,...flags,...credentials,access.internet,access.home,access.lan,JSON.stringify(profile));location.reload();
                 },true))
             ]);
         },true)),label('p','Next, issue client certificates under IKEv2. 初始化后可前往 IKEv2 页面签发客户端证书。'));

@@ -43,6 +43,7 @@ METHODS = {
         psk="",
         name="",
         password="",
+        profile="",
     ),
     "backup": {},
     "begin": {},
@@ -87,7 +88,7 @@ def public(c):
             "dns",
             "out",
         )
-    } | {"access": c.get("access"), "hasPsk": bool(c["psk"]), "accounts": len(c["users"])}
+    } | {"profile": C["profile"](c), "access": c.get("access"), "hasPsk": bool(c["psk"]), "accounts": len(c["users"])}
 
 
 def encrypt(db, c):
@@ -118,7 +119,7 @@ def decrypt(blob, key):
 
 
 def check_config(c, db):
-    require(set(c) <= set(C["EMPTY"]) | {"listen", "access"}, "配置字段无效")
+    require(set(c) <= set(C["EMPTY"]) | {"listen", "access", "profile"}, "配置字段无效")
     require(not c.get("v2") or (db and c["host"] == db["host"]), "服务器身份不匹配")
     C["resolve"](c)
     C["validate"](c)
@@ -204,6 +205,9 @@ def configure(q):
     require(all(k in q for k in ("internet", "home", "lan")), "请刷新向导后重试")
     c["access"] = dict(internet=q["internet"], home=q["home"], lan=q["lan"])
     c["listen"] = c["address"] = q["address"]
+    if q.get("profile"):
+        require(len(q["profile"]) < 2048, "高级设置过长")
+        c["profile"] = json.loads(q["profile"])
     if q.get("psk"):
         c["psk"] = q["psk"]
     if q.get("name"):
@@ -288,6 +292,7 @@ def manage(op, q):
         return dict(
             **public(config()),
             network=network_defaults(),
+            detected=C["detected_proxy"](),
             initialized=STATE.exists(),
             configured=CONFIG.exists(),
             host=db.get("host", ""),
