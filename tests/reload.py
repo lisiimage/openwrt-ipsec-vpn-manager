@@ -7,7 +7,7 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-app = runpy.run_path("root/usr/libexec/rpcd/ike.compat")
+app = runpy.run_path("root/usr/libexec/ike-manager/compat.py")
 
 
 class Reload(unittest.TestCase):

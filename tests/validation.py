@@ -6,7 +6,8 @@ import subprocess
 import unittest
 from unittest.mock import patch
 
-app = runpy.run_path("root/usr/libexec/rpcd/ike.compat")
+helper = Path("root/usr/libexec/ike-manager/compat.py")
+app = runpy.run_path(str(helper) if helper.exists() else "root/usr/libexec/rpcd/ike.compat")
 USER = dict(password="S" * 12, xauth=True, l2tp=True)
 CFG = dict(app["EMPTY"], l2tp=True, xauth=True, v2=True, host="vpn.example.test",
            address="192.0.2.1", dns="192.0.2.53", out="wan0", users={"Demo": USER},

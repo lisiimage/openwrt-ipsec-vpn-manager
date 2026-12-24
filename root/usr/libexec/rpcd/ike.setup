@@ -53,7 +53,7 @@ METHODS = {
     "restore": dict(token="", key="", digest=""),
     "discard": dict(token=""),
 }
-C = runpy.run_path(str(BASE / "libexec/rpcd/ike.compat"))
+C = runpy.run_path(str(BASE / "libexec/ike-manager/compat.py"))
 
 
 def pki():

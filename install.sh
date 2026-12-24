@@ -149,7 +149,9 @@ fi
 if [ -s "$tmp/config" ]; then
     python3 - "$tmp/config" <<'PY'
 import json,runpy,sys
-m=runpy.run_path("/usr/libexec/rpcd/ike.compat")
+from pathlib import Path
+helper=Path("/usr/libexec/ike-manager/compat.py")
+m=runpy.run_path(str(helper) if helper.exists() else "/usr/libexec/rpcd/ike.compat")
 c=json.load(open(sys.argv[1]))
 m["resolve"](c)
 m["validate"](c)

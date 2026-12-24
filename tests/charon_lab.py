@@ -35,7 +35,7 @@ def isolate():
 
 
 def exercise(tmp):
-    app = runpy.run_path("root/usr/libexec/rpcd/ike.compat")
+    app = runpy.run_path("root/usr/libexec/ike-manager/compat.py")
     pki = runpy.run_path("root/usr/sbin/ike-pki")
     home = tmp / "state"
     pki["handle"](dict(op="init", host="vpn.example.test"), home)

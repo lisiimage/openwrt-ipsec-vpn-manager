@@ -3,11 +3,13 @@ import hashlib
 import itertools
 import json
 import runpy
+from pathlib import Path
 import unittest
 import subprocess
 from unittest.mock import patch
 
-app = runpy.run_path("root/usr/libexec/rpcd/ike.compat")
+helper = Path("root/usr/libexec/ike-manager/compat.py")
+app = runpy.run_path(str(helper) if helper.exists() else "root/usr/libexec/rpcd/ike.compat")
 
 
 def cases():

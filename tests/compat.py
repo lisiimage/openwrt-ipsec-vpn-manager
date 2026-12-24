@@ -8,7 +8,7 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-m = runpy.run_path("root/usr/libexec/rpcd/ike.compat")
+m = runpy.run_path("root/usr/libexec/ike-manager/compat.py")
 
 
 class LogTests(unittest.TestCase):
