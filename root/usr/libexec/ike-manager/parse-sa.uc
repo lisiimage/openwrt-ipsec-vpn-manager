@@ -1,4 +1,5 @@
 'use strict';
+import { rows, paths } from './ppp.uc';
 import { stdin } from 'fs';
 
 // Pure parser. PPP process ownership must still be verified by the caller.
@@ -56,4 +57,7 @@ function parse(raw, group) {
 let raw = stdin.read(4194305);
 if (length(raw) > 4194304 || index(['v2','compat'], ARGV[0]) < 0)
     die('Invalid session input');
-print(sprintf('%J', parse(raw || '', ARGV[0])));
+let result = parse(raw || '', ARGV[0]);
+if (ARGV[1] == 'live' && ARGV[0] == 'compat' && length(result.peers))
+    for (let row in rows(paths, result.peers)) push(result.rows, row);
+print(sprintf('%J', result));

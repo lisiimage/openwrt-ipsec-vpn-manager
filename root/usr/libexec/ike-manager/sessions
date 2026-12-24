@@ -1,6 +1,5 @@
 #!/usr/bin/python3
 """Live, managed sessions only. Never use a log entry as proof of a login."""
-import ipaddress
 import json
 import os
 from pathlib import Path
@@ -8,66 +7,12 @@ import re
 import signal
 import subprocess
 import sys
-import tempfile
 import time
 
-RUN = Path("/var/run/ike-compat")
-PROC = Path("/proc")
-NET = Path("/sys/class/net")
-
-
-
-def ppp_start(pid):
-    proc = PROC / str(pid)
-    args = (proc / "cmdline").read_bytes().split(b"\0")
-    stat = (proc / "stat").read_text().split()
-    if (pid <= 1 or (proc / "exe").resolve().name != "pppd"
-            or stat[3] != (RUN / "pid").read_text().strip()
-            or b"pppol2tp_lns_mode" not in args or bytes(RUN / "options") not in args):
-        raise ValueError("not managed")
-    return stat[21]
-
-
-def ppp_up(args):
-    iface, _, _, _, vip, peer = args
-    if not re.fullmatch(r"ppp[0-9]+", iface):
-        raise ValueError("invalid interface")
-    pid = int(os.environ["PPPD_PID"])
-    data = dict(pid=pid, start=ppp_start(pid), name=os.environ["PEERNAME"],
-                ip=str(ipaddress.IPv4Address(vip)), peer=str(ipaddress.IPv4Address(peer)),
-                since=time.monotonic())
-    with tempfile.NamedTemporaryFile(dir=RUN, mode="w", delete=False) as f:
-        json.dump(data, f)
-    os.replace(f.name, RUN / (iface + ".json"))
-
-
-def ppp_rows(peers):
-    for path in RUN.glob("ppp*.json"):
-        try:
-            iface = path.stem
-            d = json.loads(path.read_text())
-            pid = d["pid"]
-            if d["peer"] not in peers or ppp_start(pid) != d["start"]:
-                continue
-            if not int((NET / iface / "flags").read_text(), 16) & 1:
-                continue
-            stats = NET / iface / "statistics"
-            yield dict(kind="l2tp", name=d["name"], peer=d["peer"], ip=d["ip"],
-                       token=f'p-{pid}-{d["start"]}', age=int(time.monotonic()-d["since"]),
-                       rx=int((stats / "rx_bytes").read_text()),
-                       tx=int((stats / "tx_bytes").read_text()), pending=False)
-        except (OSError, ValueError, KeyError, IndexError):
-            continue  # PPP exited during enumeration.
-
-
 def parse(raw, group):
-    proc = subprocess.run(["ucode", str(Path(__file__).with_name("parse-sa.uc")), group],
+    proc = subprocess.run(["ucode", str(Path(__file__).with_name("parse-sa.uc")), group, "live"],
                           input=raw.encode(), capture_output=True, check=True, timeout=4)
-    result = json.loads(proc.stdout)
-    rows = result["rows"]
-    if group == "compat" and result["peers"]:
-        rows.extend(ppp_rows(set(result["peers"])))
-    return rows
+    return json.loads(proc.stdout)["rows"]
 
 
 def read(group):
@@ -103,7 +48,8 @@ def disconnect(group, token):
 
 if __name__ == "__main__":
     if len(sys.argv) == 7:
-        ppp_up(sys.argv[1:])
+        # Existing pppd options may still point to the old hook.
+        os.execv(str(Path(__file__).with_name("ppp-up.uc")), sys.argv)
     elif len(sys.argv) in (2, 3) and sys.argv[1] in ("v2", "compat"):
         group = sys.argv[1]
         try:

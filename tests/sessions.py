@@ -1,4 +1,6 @@
+import json
 import runpy
+import subprocess
 import unittest
 from unittest.mock import patch
 
@@ -33,8 +35,10 @@ class Sessions(unittest.TestCase):
 
     def test_transport_without_ppp(self):
         raw = X.replace("im-xauth", "im-l2tp").replace("27102", "27101")
-        with patch.dict(s["parse"].__globals__, ppp_rows=lambda peers: []):
-            self.assertFalse(s["parse"](raw, "compat"))
+        result = subprocess.check_output(
+            ["ucode", "root/usr/libexec/ike-manager/parse-sa.uc", "compat"],
+            input=raw.encode(), timeout=4)
+        self.assertFalse(json.loads(result)["rows"])
 
     def test_stale(self):
         with patch.dict(s["disconnect"].__globals__, read=lambda group: s["parse"](V2, group)):

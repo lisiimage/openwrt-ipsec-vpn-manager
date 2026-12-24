@@ -414,7 +414,7 @@ mtu 1360
 mru 1360
 lcp-echo-interval 10
 lcp-echo-failure 3
-ip-up-script /usr/libexec/ike-manager/sessions
+ip-up-script /usr/libexec/ike-manager/ppp-up.uc
 """,
         "lns.conf": f"""[global]
 listen-addr = {c["address"]}
