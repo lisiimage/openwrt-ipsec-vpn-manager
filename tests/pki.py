@@ -53,7 +53,7 @@ class Lab(unittest.TestCase):
         data = self.call("issue", name="Phone", format="sswan", months=12)
         remote = json.loads(base64.b64decode(data["data"]))["remote"]
         self.assertEqual((remote["addr"], remote["id"]), (ip, ip))
-        self.assertIn("id = " + ip + "\n", runpy.run_path("root/usr/libexec/ike-manager/compat.py")["swan"](
+        self.assertIn("id = " + ip + "\n", runpy.run_path("tests/compat_support.py")["swan"](
             dict(v2=True, l2tp=False, xauth=False, address="10.0.0.1",
                  host=ip, pool="10.1.0.0/24", dns="10.0.0.1", users={}, psk="")))
 

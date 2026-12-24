@@ -489,7 +489,7 @@ def handle(q, home=HOME):
         if q["op"] in ("inspect", "apply"):
             q = staged(q["op"], q.get("digest"))
         if home == HOME and q["op"] in ("backup", "preview_restore", "restore"):
-            setup = runpy.run_path("/usr/libexec/rpcd/ike.setup")
+            setup = runpy.run_path("/usr/libexec/ike-manager/archive.py")
             if q["op"] == "backup":
                 blob, key = setup["backup"]()
                 return dict(
@@ -515,7 +515,7 @@ def handle(q, home=HOME):
             "import",
         )
         if home == HOME and q["op"] == "server" and (home / "compat.json").exists():
-            setup = runpy.run_path("/usr/libexec/rpcd/ike.setup")
+            setup = runpy.run_path("/usr/libexec/ike-manager/archive.py")
             with tempfile.TemporaryDirectory(dir=home) as work:
                 tmp = Path(work)
                 atomic(tmp / "state.json", (home / "state.json").read_bytes())

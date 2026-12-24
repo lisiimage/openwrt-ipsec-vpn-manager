@@ -1,0 +1,108 @@
+"""Setup RPC tests. Replace all state paths and service commands before invoking."""
+import base64
+import json
+import os
+from pathlib import Path
+import shutil
+import subprocess
+import unittest
+import rpc
+
+
+class Wizard(unittest.TestCase):
+    def setUp(self):
+        rpc.RPC.setUp(self)
+        self.setup = self.rpc.with_name("ike.setup")
+        shutil.copy(rpc.BASE / "rpcd/ike.setup", self.setup)
+        # archive.py locates ike-pki relative to the installed usr directory.
+        for name in ("transfers.uc", "archive.py", "compat.py"):
+            path = self.lib / name
+            text = path.read_text()
+            for old, new in [("/etc/ike-manager", "home"), ("/var/run/ike-transfers", "cache"),
+                             ("/var/run/ike-compat", "run"), ("/etc/swanctl", "swan"),
+                             ("/etc/init.d", "bin"), ("/usr/share/nftables.d/chain-pre", "rules")]:
+                text = text.replace(old, str(self.lab / new))
+            if name == "archive.py":
+                text = text.replace('BASE = Path(__file__).resolve().parents[2]',
+                                    'BASE = Path(' + repr(str(self.lab / "usr")) + ')')
+                (self.lab / "usr/sbin").mkdir(parents=True)
+                (self.lab / "usr/libexec").symlink_to(self.lab, target_is_directory=True)
+                shutil.copy(rpc.BASE.parent / "sbin/ike-pki", self.lab / "usr/sbin/ike-pki")
+            path.write_text(text)
+        self.cache = self.lab / "cache"
+
+    def call(self, op, **data):
+        args = [self.setup, "list"] if op == "list" else [self.setup, "call", op]
+        p = subprocess.run(args, env=self.env, input=json.dumps(data), capture_output=True,
+                           text=True, timeout=15, check=True)
+        return json.loads(p.stdout)
+
+    def test_contract_and_status(self):
+        self.assertEqual(set(self.call("list")), {"status","save","backup","begin","append",
+                                                 "read","preview","restore","discard"})
+        result = self.call("status")
+        self.assertFalse(result["configured"])
+        self.assertFalse(result["initialized"])
+        self.assertIn("error", self.call("retire"))
+        self.assertIn("error", self.call("backup"))
+
+    def test_chunk_boundaries(self):
+        token = self.call("begin")["token"]
+        self.assertEqual(len(token), 48)
+        path = self.cache / token
+        self.assertEqual(path.stat().st_mode & 0o777, 0o600)
+        data = os.urandom(12288)
+        encoded = base64.b64encode(data).decode()
+        self.assertEqual(self.call("append", token=token, data=encoded, offset=0), {"ok": True})
+        self.assertEqual(self.call("read", token=token, offset=0)["data"], encoded)
+        for offset, value in [(0, encoded), (12288, "***"), (12288, ""), (12288, encoded + "AAAA")]:
+            self.assertIn("error", self.call("append", token=token, data=value, offset=offset))
+        self.assertEqual(path.read_bytes(), data)
+        self.assertIn("error", self.call("read", token="../bad", offset=0))
+        self.assertEqual(self.call("discard", token=token), {"ok": True})
+        self.assertIn("error", self.call("read", token=token, offset=0))
+
+    def test_quota(self):
+        tokens = [self.call("begin")["token"] for _ in range(8)]
+        self.assertIn("error", self.call("begin"))
+        os.utime(self.cache / tokens[0], (1, 1))
+        self.assertIn("token", self.call("begin"))
+        self.assertFalse((self.cache / tokens[0]).exists())
+        target = self.cache / tokens[1]
+        with target.open("wb") as f:
+            f.truncate(16777216)
+        self.assertIn("error", self.call("append", token=tokens[1], data="YQ==", offset=16777216))
+        target.unlink()
+        target.symlink_to(self.home / "lock")
+        self.assertIn("error", self.call("discard", token=tokens[1]))
+        self.assertTrue(target.is_symlink())
+
+    def test_backup_and_restore(self):
+        cfg = dict(self.cfg, v2=False, host="", out="", lan="", home=False, internet=False,
+                   pool="10.218.12.0/24", name="Lab", password=rpc.SECRET, profile="")
+        self.assertEqual(self.call("save", **cfg), {"ok": True})
+        saved = json.loads(self.state.read_text())
+        status = self.call("status")
+        self.assertEqual(status["accounts"], 1)
+        self.assertNotIn(rpc.SECRET, json.dumps(status))
+        archive = self.call("backup")
+        self.assertIn("password", archive)
+        token = archive["token"]
+        raw = self.call("read", token=token, offset=0)["data"]
+        self.assertNotIn(rpc.SECRET.encode(), base64.b64decode(raw))
+        self.assertIn("error", self.call("preview", token=token, key=archive["password"]))
+        self.state.unlink()
+        self.assertIn("error", self.call("preview", token=token, key="wrong"))
+        preview = self.call("preview", token=token, key=archive["password"])
+        self.assertIn("digest", preview)
+        self.assertIn("error", self.call("restore", token=token, key=archive["password"], digest="bad"))
+        self.assertFalse(self.state.exists())
+        answer = self.call("restore", token=token, key=archive["password"], digest=preview["digest"])
+        self.assertTrue(answer["ok"])
+        self.assertEqual(json.loads(self.state.read_text()), saved)
+        self.assertFalse((self.cache / token).exists())
+        self.assertNotIn(archive["password"], (self.lab / "trace").read_text())
+
+
+if __name__ == "__main__":
+    unittest.main()

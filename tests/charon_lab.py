@@ -35,7 +35,7 @@ def isolate():
 
 
 def exercise(tmp):
-    app = runpy.run_path("root/usr/libexec/ike-manager/compat.py")
+    app = runpy.run_path("tests/compat_support.py")
     pki = runpy.run_path("root/usr/sbin/ike-pki")
     home = tmp / "state"
     pki["handle"](dict(op="init", host="vpn.example.test"), home)
@@ -58,7 +58,7 @@ def exercise(tmp):
         old = new
 
 
-def main():
+def main(exercise=exercise):
     os.umask(0o077)
     isolate()
     for name in ("conf.d", "private", "x509", "x509ca", "x509crl", "rsa",

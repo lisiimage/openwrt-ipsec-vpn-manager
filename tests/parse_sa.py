@@ -40,7 +40,7 @@ class Parser(unittest.TestCase):
             parse(" " * 4194305, "v2")
 
     def test_compat_cli(self):
-        compat = runpy.run_path("root/usr/libexec/ike-manager/compat.py")
+        compat = runpy.run_path("tests/compat_support.py")
         with tempfile.TemporaryDirectory() as d, patch.dict(os.environ, PATH=d, LAB=d):
             lab = Path(d)
             for name in ("ucode", "cat", "cp"):

@@ -14,3 +14,4 @@ python3 tests/reload.py
 python3 tests/validation.py
 python3 tests/lifecycle.py
 python3 tests/rpc.py
+python3 tests/wizard.py

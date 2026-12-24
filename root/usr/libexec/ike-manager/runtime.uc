@@ -10,7 +10,7 @@ export function message(e) {
 }
 
 // argv is always passed positionally. Neither secrets nor JSON enter shell text.
-export function command(args, timeout, input) {
+export function command(args, timeout, input, archive) {
     let out = fs.mkstemp(), src = input == null ? null : fs.mkstemp();
     require(out && (input == null || src), '无法创建临时文件');
     if (src) {
@@ -18,7 +18,7 @@ export function command(args, timeout, input) {
         require(src.write(raw) == length(raw) && src.flush() && src.seek(0), '无法写入请求');
     }
     let redirect = src ? '/proc/self/fd/' + src.fileno() : '/dev/null';
-    let script = 'ulimit -f 8193 || exit 1; exec "$@" 2>/dev/null <' + redirect +
+    let script = 'ulimit -f ' + (archive ? '65536' : '8193') + ' || exit 1; exec "$@" 2>/dev/null <' + redirect +
                  ' >/proc/self/fd/' + out.fileno();
     let rc = system(['/bin/sh', '-c', script, 'ike', ...args], timeout || 18000);
     if (src) src.close();
@@ -34,8 +34,8 @@ export function run(args, timeout) {
     return r.data;
 }
 
-export function request(args, input, timeout) {
-    let r = command(args, timeout, input);
+export function request(args, input, timeout, archive) {
+    let r = command(args, timeout, input, archive);
     let reply = json(r.data);
     require(type(reply) == 'object', '服务响应无效');
     require(!reply.error, reply.error);

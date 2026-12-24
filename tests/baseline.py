@@ -5,7 +5,7 @@ import tempfile
 import time
 from pathlib import Path
 
-setup = runpy.run_path("root/usr/libexec/rpcd/ike.setup")
+setup = runpy.run_path("root/usr/libexec/ike-manager/archive.py")
 pki = setup["pki"]()
 metrics = {}
 

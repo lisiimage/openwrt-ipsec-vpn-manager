@@ -15,7 +15,7 @@ ADDRESS = "192.0.2.1"
 def main():
     os.umask(0o077)
     isolate()
-    app = runpy.run_path("root/usr/libexec/ike-manager/compat.py")
+    app = runpy.run_path("tests/compat_support.py")
     cfg = dict(app["EMPTY"], address=ADDRESS, l2tp=True, dns="192.0.2.53",
                users={"Lab": dict(l2tp=True, xauth=False, password="X" * 16)}, psk="Y" * 32)
     d = app["RUN"]

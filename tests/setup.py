@@ -9,8 +9,8 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-app = runpy.run_path("root/usr/libexec/rpcd/ike.setup")
-C = app["C"]
+app = runpy.run_path("root/usr/libexec/ike-manager/archive.py")
+C = runpy.run_path("tests/compat_support.py", init_globals={"adapter": app["C"]})
 P = app["pki"]()
 
 
@@ -53,7 +53,7 @@ class Archive(unittest.TestCase):
         def run(cmd, *args):
             return addresses if cmd == "ip" else json.dumps(dict(interface=[lan, wan]))
 
-        with patch.dict(C, run=run):
+        with patch.dict(app["C"], run=run):
             info = app["network_defaults"]()
             self.assertEqual((info["wan"], info["resolver"]), ("pppoe-wan", "192.0.2.2"))
             addresses += "    inet 192.0.2.3/32\n"
@@ -66,7 +66,7 @@ class Archive(unittest.TestCase):
             if cmd == "ip":
                 return "1: eth0: <UP>\n    inet 10.0.0.1/24\n"
             return json.dumps(dict(interface=[dict(interface="lan", up=True, l3_device="eth0")]))
-        with patch.dict(C, run=run):
+        with patch.dict(app["C"], run=run):
             info = app["network_defaults"]()
             self.assertEqual((info["wan"], info["lan"]), ("eth0", "eth0"))
 
@@ -82,7 +82,7 @@ class Archive(unittest.TestCase):
         self.assertEqual((info["wan"], info["lan"], info["resolver"]), ("", "", "192.0.2.2"))
 
     def test_network_missing(self):
-        with patch.dict(C, run=lambda *args: "{}"):
+        with patch.dict(app["C"], run=lambda *args: "{}"):
             self.assertEqual(app["network_defaults"](), dict(devices=[], wan="", lan="", resolver=""))
         for line in ("", "inet 0.0.0.0/24", "inet 127.0.0.1/8", "inet 999.0.0.1/24"):
             self.assertIsNone(C["network_info"]("resolve", line)["address"])
@@ -190,7 +190,7 @@ class Archive(unittest.TestCase):
             root = Path(d)
             state = root / "compat.json"
             state.write_text(json.dumps(cfg))
-            with patch.dict(C["main"].__globals__, HOME=root, RUN=root, STATE=state,
+            with patch.dict(C["resolve"].__globals__, run=run), patch.dict(C["main"].__globals__, HOME=root, RUN=root, STATE=state,
                             run=run, deploy=deploy), patch.object(Path, "is_dir", return_value=True):
                 C["main"]("rebind", {})
                 self.assertFalse(calls)

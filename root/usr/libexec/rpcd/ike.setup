@@ -1,352 +1,87 @@
-#!/usr/bin/python3
-"""Root-only configuration and archive transactions shared by the LuCI wizard."""
+#!/usr/bin/ucode
+'use strict';
+import * as fs from 'fs';
+import { acquire, read, run, request, command, require, message } from '../ike-manager/runtime.uc';
+import { home, state, config, profile, detected } from '../ike-manager/compat.uc';
+import { transfer, prepare } from '../ike-manager/transfers.uc';
 
-import base64
-import datetime as dt
-import fcntl
-import hashlib
-import json
-import os
-import re
-import runpy
-import secrets
-import sys
-import syslog
-import tempfile
-import time
-from pathlib import Path
+const lib = fs.dirname(sourcepath()) + '/../ike-manager';
+const methods = {
+    status:{}, save:{host:'', address:'', out:'', internet:false, home:false, lan:'', dns:'',
+                     pool:'', lpool:'', xpool:'', v2:false, xauth:false, l2tp:false,
+                     psk:'', name:'', password:'', profile:''},
+    backup:{}, begin:{}, append:{token:'', data:'', offset:0}, read:{token:'', offset:0},
+    preview:{token:'', key:''}, restore:{token:'', key:'', digest:''}, discard:{token:''}
+};
 
-BASE = Path(__file__).resolve().parents[2]
-HOME = Path("/etc/ike-manager")
-STATE = HOME / "state.json"
-CONFIG = HOME / "compat.json"
-CACHE = Path("/var/run/ike-transfers")
-HEADER = b"IPSEC-MANAGER\x00\x02"
-LIMIT = 16 * 1024 * 1024
-CHUNK = 12288
-METHODS = {
-    "status": {},
-    "save": dict(
-        host="",
-        address="",
-        out="",
-        internet=False,
-        home=False,
-        lan="",
-        dns="",
-        pool="",
-        lpool="",
-        xpool="",
-        v2=False,
-        xauth=False,
-        l2tp=False,
-        psk="",
-        name="",
-        password="",
-        profile="",
-    ),
-    "backup": {},
-    "begin": {},
-    "append": dict(token="", data="", offset=0),
-    "read": dict(token="", offset=0),
-    "preview": dict(token="", key=""),
-    "restore": dict(token="", key="", digest=""),
-    "discard": dict(token=""),
+function network() {
+    try {
+        let interfaces = [];
+        let raw = json(run(['ubus','call','network.interface','dump'], 4000));
+        for (let i in raw.interface)
+            push(interfaces, {interface:i.interface, l3_device:i.l3_device, up:i.up, 'dns-server':i['dns-server']});
+        let addresses = run(['ip','-4','addr','show'], 4000);
+        return request(['ucode', lib + '/network.uc', 'defaults'], {interfaces, addresses}, 4000);
+    } catch (e) { return {devices:[], wan:'', lan:'', resolver:''}; }
 }
-C = runpy.run_path(str(BASE / "libexec/ike-manager/compat.py"))
 
+function status() {
+    let c = config(), raw = read(home + '/state.json', 16777216);
+    let result = {profile:profile(c), access:c.access, hasPsk:!!c.psk, accounts:length(keys(c.users)),
+                  network:network(), detected:detected(), initialized:raw != null,
+                  configured:!!fs.lstat(state), host:raw ? json(raw).host : ''};
+    for (let key in ['v2','l2tp','xauth','listen','address','pool','lpool','xpool','dns','out'])
+        result[key] = c[key] ?? '';
+    return result;
+}
 
-def pki():
-    return runpy.run_path(str(BASE / "sbin/ike-pki"))
+function candidate(q) {
+    let c = config();
+    for (let key in ['v2','xauth','l2tp','out','dns','pool','lpool','xpool']) c[key] = q[key];
+    require('internet' in q && 'home' in q && 'lan' in q, '请刷新向导后重试');
+    c.access = {internet:q.internet, home:q.home, lan:q.lan};
+    c.listen = c.address = q.address;
+    if (q.profile) {
+        require(type(q.profile) == 'string' && length(q.profile) < 2048, '高级设置过长');
+        c.profile = json(q.profile);
+    }
+    if (q.psk) c.psk = q.psk;
+    if (q.name) {
+        require(type(q.name) == 'string' && !(q.name in c.users), '用户已存在，请在兼容协议管理页编辑');
+        c.users[q.name] = {password:q.password, xauth:c.xauth, l2tp:c.l2tp};
+    }
+    return {config:c, host:q.host};
+}
 
+function main(op, q) {
+    if (op == 'status') return status();
+    if (index(['begin','read','append','discard'], op) >= 0) return transfer(op, q);
+    if (op == 'save') q = candidate(q);
+    else if (op != 'retire') prepare();
+    return request(['/usr/bin/python3', lib + '/archive.py'], {op, args:q}, 480000, true);
+}
 
-def require(ok, reason):
-    if not ok:
-        raise C["Problem"](reason)
-
-
-def load(f, default):
-    return json.loads(f.read_bytes()) if f.exists() else default
-
-
-def config():
-    return {**C["EMPTY"], **load(CONFIG, {})}
-
-
-def public(c):
-    return {
-        k: c.get(k, "")
-        for k in (
-            "v2",
-            "l2tp",
-            "xauth",
-            "listen",
-            "address",
-            "pool",
-            "lpool",
-            "xpool",
-            "dns",
-            "out",
-        )
-    } | {"profile": C["profile"](c), "access": c.get("access"), "hasPsk": bool(c["psk"]), "accounts": len(c["users"])}
-
-
-def encrypt(db, c):
-    from cryptography.hazmat.primitives.ciphers.aead import AESGCM
-
-    raw = json.dumps(dict(pki=db, config=c), ensure_ascii=False).encode()
-    require(len(raw) + len(HEADER) + 28 <= LIMIT, "归档超出 16 MiB")
-    key = secrets.token_bytes(32)
-    iv = secrets.token_bytes(12)
-    return HEADER + iv + AESGCM(key).encrypt(iv, raw, HEADER), base64.b64encode(
-        key
-    ).decode()
-
-
-def decrypt(blob, key):
-    from cryptography.hazmat.primitives.ciphers.aead import AESGCM
-
-    try:
-        aes = AESGCM(base64.b64decode(key.strip(), validate=True))
-        if blob.startswith(HEADER):
-            raw = blob[len(HEADER) :]
-            obj = json.loads(aes.decrypt(raw[:12], raw[12:], HEADER))
-            return obj["pki"], obj["config"]
-        db = json.loads(aes.decrypt(blob[:12], blob[12:], b"ike-pki-v1"))
-        return db, dict(C["EMPTY"])
-    except Exception:
-        raise C["Problem"]("恢复密钥不匹配或文件已损坏") from None
-
-
-def check_config(c, db):
-    require(set(c) <= set(C["EMPTY"]) | {"listen", "access", "profile"}, "配置字段无效")
-    require(not c.get("v2") or (db and c["host"] == db["host"]), "服务器身份不匹配")
-    C["resolve"](c)
-    C["validate"](c)
-    if c["l2tp"] and not config()["l2tp"]:
-        require(
-            not re.search(r":1701\s", C["run"]("netstat", "-lnu")),
-            "UDP 1701 已占用，请先检查系统 xl2tpd",
-        )
-        require(not C["stock_idle"](), "请先在“L2TP/Cisco IPsec管理”页释放系统 L2TP 端口")
-
-
-def backup():
-    require(STATE.exists() or CONFIG.exists(), "没有可备份的配置")
-    return encrypt(load(STATE, None), config())
-
-
-def restore_data(blob, key, digest=None):
-    require(
-        not STATE.exists() and not CONFIG.exists(), "仅可恢复到空实例，禁止覆盖现有配置"
-    )
-    db, c = decrypt(blob, key)
-    p = pki()
-    now = dt.datetime.now(dt.timezone.utc).replace(microsecond=0)
-    metadata = {}
-    if db:
-        inv = p["validate"](db, now, True)
-        metadata = {k: inv[k] for k in ("host", "fingerprint", "crlNumber")}
-        metadata["clients"] = len(inv["clients"])
-        metadata["serverExpiry"] = inv["serverExpiry"]
-        metadata["revoked"] = len(p["crl_of"](db))
-        p["check_version"](db)
-        if p["crl_of"](db).next_update_utc <= now:
-            p["refresh"](db, now)
-    check_config(c, db)
-    expected = hashlib.sha256(blob).hexdigest()
-    if digest is not None:
-        require(secrets.compare_digest(digest, expected), "预览后备份文件已变化")
-        activate(db, c)
-    return dict(ok=True, digest=expected, **metadata, **public(c))
-
-
-def activate(db, c):
-    # The caller holds the same lock used by certificate and account mutations.
-    old = config()
-    p = pki()
-    C["RUN"].mkdir(mode=0o700, exist_ok=True)
-    files = [
-        STATE,
-        CONFIG,
-        C["CONF"],
-        *(C["RULES"] / chain / "60-ike-compat.nft" for chain in C["firewall"](c)),
-        *(C["RUN"] / name for name in ("chap", "options", "lns.conf")),
-    ]
-    for kind in ("private", "x509", "x509ca", "x509crl"):
-        files.append(Path("/etc/swanctl") / kind / "ike-manager.pem")
-    previous = {f: f.read_bytes() if f.exists() else None for f in files}
-    try:
-        if db:
-            p["publish"](db)
-            p["atomic"](STATE, json.dumps(db).encode())
-        if C["enabled"](c) or C["enabled"](old):
-            C["run"]("/etc/init.d/ike-compat", "enable")
-            C["deploy"](c, old)
-        p["atomic"](CONFIG, json.dumps(c).encode())
-    except Exception:
-        for f, raw in previous.items():
-            if raw is None:
-                f.unlink(missing_ok=True)
-            else:
-                p["atomic"](f, raw)
-        try:
-            C["deploy"](old, c)
-        except Exception:
-            raise C["Problem"]("已恢复原文件，服务回滚未确认，请检查 fw4 和 swanctl")
-        raise
-
-
-def configure(q):
-    db = load(STATE, None)
-    c = config()
-    for k in ("v2", "xauth", "l2tp", "out", "dns", "pool", "lpool", "xpool"):
-        c[k] = q[k]
-    require(all(k in q for k in ("internet", "home", "lan")), "请刷新向导后重试")
-    c["access"] = dict(internet=q["internet"], home=q["home"], lan=q["lan"])
-    c["listen"] = c["address"] = q["address"]
-    if q.get("profile"):
-        require(len(q["profile"]) < 2048, "高级设置过长")
-        c["profile"] = json.loads(q["profile"])
-    if q.get("psk"):
-        c["psk"] = q["psk"]
-    if q.get("name"):
-        require(q["name"] not in c["users"], "用户已存在，请在“L2TP/Cisco IPsec管理”页编辑")
-        c["users"][q["name"]] = dict(
-            password=q["password"], xauth=c["xauth"], l2tp=c["l2tp"]
-        )
-    if db:
-        require(q["host"] == db["host"], "更换服务器地址请使用服务器换证功能")
-    elif q.get("host"):
-        with tempfile.TemporaryDirectory(dir=HOME) as d:
-            p = pki()
-            p["transaction"](dict(op="init", host=q["host"]), Path(d))
-            db = load(Path(d) / "state.json", None)
-    c["host"] = db["host"] if db else ""
-    require(
-        db or c["xauth"] or c["l2tp"] or CONFIG.exists(), "请选择协议或填写服务器地址"
-    )
-    check_config(c, db)
-    activate(db, c)
-    return {"ok": True}
-
-
-def transfer(token):
-    require(re.fullmatch("[a-f0-9]{48}", token), "传输标识无效")
-    f = CACHE / token
-    require(f.is_file() and not f.is_symlink(), "传输已过期")
-    return f
-
-
-def network_defaults():
-    try:
-        interfaces = json.loads(C["run"]("ubus", "call", "network.interface", "dump"))["interface"]
-        addresses = C["run"]("ip", "-4", "addr", "show")
-        return C["network_info"]("defaults", addresses, interfaces)
-    except (ValueError, KeyError, TypeError, AttributeError, OSError, C["Problem"]):
-        return dict(devices=[], wan="", lan="", resolver="")
-
-
-def manage(op, q):
-    if op == "status":
-        db = load(STATE, {})
-        return dict(
-            **public(config()),
-            network=network_defaults(),
-            detected=C["detected_proxy"](),
-            initialized=STATE.exists(),
-            configured=CONFIG.exists(),
-            host=db.get("host", ""),
-        )
-    if op == "save":
-        return configure(q)
-    CACHE.mkdir(mode=0o700, exist_ok=True)
-    require(not CACHE.is_symlink() and CACHE.stat().st_uid == 0, "传输目录不安全")
-    CACHE.chmod(0o700)
-    for f in CACHE.iterdir():
-        if f.stat().st_mtime < time.time() - 900:
-            f.unlink()
-    if op in ("backup", "begin"):
-        require(len(list(CACHE.iterdir())) < 8, "临时文件过多，稍后再试")
-        blob, key = backup() if op == "backup" else (b"", "")
-        token = secrets.token_hex(24)
-        with (CACHE / token).open("xb") as f:
-            f.write(blob)
-        return dict(token=token, password=key, size=len(blob))
-    f = transfer(q["token"])
-    if op == "discard":
-        f.unlink()
-        return dict(ok=True)
-    if op == "read":
-        require(0 <= q["offset"] < f.stat().st_size, "读取位置无效")
-        with f.open("rb") as r:
-            r.seek(q["offset"])
-            return dict(data=base64.b64encode(r.read(CHUNK)).decode())
-    if op == "append":
-        block = base64.b64decode(q["data"], validate=True)
-        require(
-            0 < len(block) <= CHUNK
-            and f.stat().st_size == q["offset"]
-            and q["offset"] + len(block) <= LIMIT,
-            "文件过大或上传顺序错误",
-        )
-        with f.open("ab") as w:
-            w.write(block)
-        return dict(ok=True)
-    if op in ("preview", "restore"):
-        res = restore_data(
-            f.read_bytes(), q["key"], q["digest"] if op == "restore" else None
-        )
-        if op == "restore":
-            f.unlink()
-        return res
-    raise C["Problem"]("未知操作")
-
-
-def retire():
-    old = config()
-    if C["enabled"](old) or C["CONF"].exists():
-        C["deploy"](dict(C["EMPTY"]), old)
-    for kind in ("private", "x509", "x509ca", "x509crl"):
-        (Path("/etc/swanctl") / kind / "ike-manager.pem").unlink(missing_ok=True)
-    C["run"]("swanctl", "--load-creds", "--noprompt")
-    if CACHE.exists():
-        for f in CACHE.iterdir():
-            f.unlink()
-    return dict(ok=True)
-
-
-if __name__ == "__main__":
-    os.umask(0o077)
-    if sys.argv[1:] == ["list"]:
-        print(json.dumps(METHODS))
-        sys.exit()
-    op = sys.argv[-1]
-    cli = sys.argv[1:] == ["retire"]
-    try:
-        require(cli or (sys.argv[1] == "call" and op in METHODS), "参数错误")
-        HOME.mkdir(mode=0o700, exist_ok=True)
-        with (HOME / "lock").open("a") as lock:
-            fcntl.flock(lock, fcntl.LOCK_EX)
-            result = (
-                retire()
-                if cli
-                else manage(op, json.loads(sys.stdin.readline() or "{}"))
-            )
-    except Exception as e:
-        result = {
-            "error": str(e)
-            if isinstance(e, C["Problem"]) or type(e) == ValueError
-            else "操作失败，请检查配置与依赖 " + type(e).__name__
-        }
-    if op not in ("status", "read", "append", "discard", "begin"):
-        syslog.openlog("ike-setup")
-        syslog.syslog(
-            "op="
-            + (op if op in METHODS or cli else "invalid")
-            + " result="
-            + ("failed" if "error" in result else "ok")
-        )
-    print(json.dumps(result, ensure_ascii=False))
-    if cli and "error" in result:
-        sys.exit(1)
+if (length(ARGV) == 1 && ARGV[0] == 'list') {
+    print(sprintf('%J', methods));
+    exit(0);
+}
+let cli = length(ARGV) == 1 && ARGV[0] == 'retire';
+let op = cli ? 'retire' : ARGV[1], result, lock;
+try {
+    require(cli || (ARGV[0] == 'call' && length(ARGV) == 2 && op in methods), '参数错误');
+    let raw = cli ? '{}' : (fs.stdin.read('line') || '{}');
+    require(length(raw) <= 65536, '请求过大');
+    let q = json(raw);
+    require(type(q) == 'object', '请求无效');
+    lock = acquire(home);
+    result = main(op, q);
+} catch (e) {
+    result = {error:message(e)};
+}
+if (lock) lock.close();
+if (index(['status','read','append','discard','begin'], op) < 0) {
+    let audit = 'op=' + (cli || op in methods ? op : 'invalid') + ' result=' + (result.error ? 'failed' : 'ok');
+    try { command(['logger','-t','ike-setup',audit], 2000); } catch (ignored) {}
+}
+print(sprintf('%J', result));
+if (cli && result.error) exit(1);

@@ -1,0 +1,260 @@
+#!/usr/bin/python3
+"""Root-only configuration and archive transactions shared by the LuCI wizard."""
+
+import base64
+import datetime as dt
+import subprocess
+import hashlib
+import json
+import os
+import re
+import runpy
+import secrets
+import sys
+import tempfile
+from pathlib import Path
+
+BASE = Path(__file__).resolve().parents[2]
+HOME = Path("/etc/ike-manager")
+STATE = HOME / "state.json"
+CONFIG = HOME / "compat.json"
+CACHE = Path("/var/run/ike-transfers")
+HEADER = b"IPSEC-MANAGER\x00\x02"
+LIMIT = 16 * 1024 * 1024
+C = runpy.run_path(str(BASE / "libexec/ike-manager/compat.py"))
+
+
+def pki():
+    return runpy.run_path(str(BASE / "sbin/ike-pki"))
+
+
+def require(ok, reason):
+    if not ok:
+        raise C["Problem"](reason)
+
+
+def load(f, default):
+    return json.loads(f.read_bytes()) if f.exists() else default
+
+
+def config():
+    return {**C["EMPTY"], **load(CONFIG, {})}
+
+
+def public(c):
+    return {
+        k: c.get(k, "")
+        for k in (
+            "v2",
+            "l2tp",
+            "xauth",
+            "listen",
+            "address",
+            "pool",
+            "lpool",
+            "xpool",
+            "dns",
+            "out",
+        )
+    } | {"profile": C["profile"](c), "access": c.get("access"), "hasPsk": bool(c["psk"]), "accounts": len(c["users"])}
+
+
+def encrypt(db, c):
+    from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+
+    raw = json.dumps(dict(pki=db, config=c), ensure_ascii=False).encode()
+    require(len(raw) + len(HEADER) + 28 <= LIMIT, "归档超出 16 MiB")
+    key = secrets.token_bytes(32)
+    iv = secrets.token_bytes(12)
+    return HEADER + iv + AESGCM(key).encrypt(iv, raw, HEADER), base64.b64encode(
+        key
+    ).decode()
+
+
+def decrypt(blob, key):
+    from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+
+    try:
+        aes = AESGCM(base64.b64decode(key.strip(), validate=True))
+        if blob.startswith(HEADER):
+            raw = blob[len(HEADER) :]
+            obj = json.loads(aes.decrypt(raw[:12], raw[12:], HEADER))
+            return obj["pki"], obj["config"]
+        db = json.loads(aes.decrypt(blob[:12], blob[12:], b"ike-pki-v1"))
+        return db, dict(C["EMPTY"])
+    except Exception:
+        raise C["Problem"]("恢复密钥不匹配或文件已损坏") from None
+
+
+def bridge(op, c, old=None):
+    try:
+        proc = subprocess.run(["ucode", str(BASE / "libexec/ike-manager/bridge.uc"), op],
+                              input=json.dumps(dict(config=c, old=old)).encode(),
+                              capture_output=True, timeout=200)
+        result = json.loads(proc.stdout)
+    except (ValueError, OSError, subprocess.SubprocessError):
+        raise C["Problem"]("无法确认网络配置结果") from None
+    require(isinstance(result, dict), "网络配置响应无效")
+    require(proc.returncode == 0 and not result.get("error"), result.get("error", "无法应用网络配置"))
+    return result
+
+
+def check_config(c, db):
+    require(set(c) <= set(C["EMPTY"]) | {"listen", "access", "profile"}, "配置字段无效")
+    require(not c.get("v2") or (db and c["host"] == db["host"]), "服务器身份不匹配")
+    result = bridge("check", c)
+    c["address"] = result["address"]
+    if c["l2tp"] and not config()["l2tp"]:
+        require(
+            not re.search(r":1701\s", C["run"]("netstat", "-lnu")),
+            "UDP 1701 已占用，请先检查系统 xl2tpd",
+        )
+        require(not result["stockIdle"], "请先在“L2TP/Cisco IPsec管理”页释放系统 L2TP 端口")
+
+
+def backup():
+    require(STATE.exists() or CONFIG.exists(), "没有可备份的配置")
+    return encrypt(load(STATE, None), config())
+
+
+def restore_data(blob, key, digest=None):
+    require(
+        not STATE.exists() and not CONFIG.exists(), "仅可恢复到空实例，禁止覆盖现有配置"
+    )
+    db, c = decrypt(blob, key)
+    p = pki()
+    now = dt.datetime.now(dt.timezone.utc).replace(microsecond=0)
+    metadata = {}
+    if db:
+        inv = p["validate"](db, now, True)
+        metadata = {k: inv[k] for k in ("host", "fingerprint", "crlNumber")}
+        metadata["clients"] = len(inv["clients"])
+        metadata["serverExpiry"] = inv["serverExpiry"]
+        metadata["revoked"] = len(p["crl_of"](db))
+        p["check_version"](db)
+        if p["crl_of"](db).next_update_utc <= now:
+            p["refresh"](db, now)
+    check_config(c, db)
+    expected = hashlib.sha256(blob).hexdigest()
+    if digest is not None:
+        require(secrets.compare_digest(digest, expected), "预览后备份文件已变化")
+        activate(db, c)
+    return dict(ok=True, digest=expected, **metadata, **public(c))
+
+
+def activate(db, c):
+    # The caller holds the same lock used by certificate and account mutations.
+    old = config()
+    p = pki()
+    C["RUN"].mkdir(mode=0o700, exist_ok=True)
+    files = [
+        STATE,
+        CONFIG,
+        C["CONF"],
+        *(C["RULES"] / chain / "60-ike-compat.nft" for chain in ("input", "output", "forward", "srcnat", "dstnat", "mangle_prerouting")),
+        *(C["RUN"] / name for name in ("chap", "options", "lns.conf")),
+    ]
+    for kind in ("private", "x509", "x509ca", "x509crl"):
+        files.append(Path("/etc/swanctl") / kind / "ike-manager.pem")
+    previous = {f: f.read_bytes() if f.exists() else None for f in files}
+    try:
+        if db:
+            p["publish"](db)
+            p["atomic"](STATE, json.dumps(db).encode())
+        if C["enabled"](c) or C["enabled"](old):
+            C["run"]("/etc/init.d/ike-compat", "enable")
+            bridge("apply", c, old)
+        p["atomic"](CONFIG, json.dumps(c).encode())
+    except Exception:
+        for f, raw in previous.items():
+            if raw is None:
+                f.unlink(missing_ok=True)
+            else:
+                p["atomic"](f, raw)
+        try:
+            bridge("apply", old, c)
+        except Exception:
+            raise C["Problem"]("已恢复原文件，服务回滚未确认，请检查 fw4 和 swanctl")
+        raise
+
+
+def configure(q):
+    db = load(STATE, None)
+    c = q["config"]
+    if db:
+        require(q["host"] == db["host"], "更换服务器地址请使用服务器换证功能")
+    elif q.get("host"):
+        with tempfile.TemporaryDirectory(dir=HOME) as d:
+            p = pki()
+            p["transaction"](dict(op="init", host=q["host"]), Path(d))
+            db = load(Path(d) / "state.json", None)
+    c["host"] = db["host"] if db else ""
+    require(
+        db or c["xauth"] or c["l2tp"] or CONFIG.exists(), "请选择协议或填写服务器地址"
+    )
+    check_config(c, db)
+    activate(db, c)
+    return {"ok": True}
+
+
+def transfer(token):
+    require(re.fullmatch("[a-f0-9]{48}", token), "传输标识无效")
+    f = CACHE / token
+    require(f.is_file() and not f.is_symlink(), "传输已过期")
+    return f
+
+
+def network_defaults():
+    try:
+        interfaces = json.loads(C["run"]("ubus", "call", "network.interface", "dump"))["interface"]
+        addresses = C["run"]("ip", "-4", "addr", "show")
+        return C["network_info"]("defaults", addresses, interfaces)
+    except (ValueError, KeyError, TypeError, AttributeError, OSError, C["Problem"]):
+        return dict(devices=[], wan="", lan="", resolver="")
+
+
+def manage(op, q):
+    if op == "save":
+        return configure(q)
+    if op == "retire":
+        return retire()
+    if op == "backup":
+        require(len(list(CACHE.iterdir())) < 8, "临时文件过多，稍后再试")
+        blob, key = backup()
+        token = secrets.token_hex(24)
+        with (CACHE / token).open("xb") as f:
+            f.write(blob)
+        return dict(token=token, password=key, size=len(blob))
+    require(op in ("preview", "restore"), "未知操作")
+    f = transfer(q["token"])
+    res = restore_data(f.read_bytes(), q["key"], q["digest"] if op == "restore" else None)
+    if op == "restore":
+        f.unlink()
+    return res
+
+
+def retire():
+    old = config()
+    if C["enabled"](old) or C["CONF"].exists():
+        bridge("apply", dict(C["EMPTY"]), old)
+    for kind in ("private", "x509", "x509ca", "x509crl"):
+        (Path("/etc/swanctl") / kind / "ike-manager.pem").unlink(missing_ok=True)
+    C["run"]("swanctl", "--load-creds", "--noprompt")
+    if CACHE.exists():
+        for f in CACHE.iterdir():
+            f.unlink()
+    return dict(ok=True)
+
+
+if __name__ == "__main__":
+    # Called exclusively by the locked setup RPC; no second flock here.
+    os.umask(0o077)
+    try:
+        request = json.load(sys.stdin)
+        result = manage(request["op"], request["args"])
+    except (C["Problem"], ValueError) as exc:
+        result = {"error": str(exc) if isinstance(exc, C["Problem"]) or type(exc) == ValueError
+                  else "请求无效"}
+    except Exception:
+        result = {"error": "操作失败，请检查配置与依赖"}
+    print(json.dumps(result, ensure_ascii=False))

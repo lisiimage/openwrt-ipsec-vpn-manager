@@ -9,7 +9,7 @@ import subprocess
 from unittest.mock import patch
 
 helper = Path("root/usr/libexec/ike-manager/compat.py")
-app = runpy.run_path(str(helper) if helper.exists() else "root/usr/libexec/rpcd/ike.compat")
+app = runpy.run_path("tests/compat_support.py" if helper.exists() else "root/usr/libexec/rpcd/ike.compat")
 
 
 def cases():
