@@ -16,7 +16,7 @@ class NativePPP(unittest.TestCase):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         lab = Path(tmp.name)
-        for name in ("sessions", "parse-sa.uc", "ppp-up.uc"):
+        for name in ("sessions", "sa.uc", "parse-sa.uc", "ppp-up.uc"):
             shutil.copy(SRC / name, lab / name)
         helper = lab / "ppp-disconnect"
         shutil.copy("dist/test-ppp-disconnect", helper)
@@ -71,6 +71,16 @@ class NativePPP(unittest.TestCase):
         self.assertEqual(first.wait(3), -signal.SIGTERM)
         self.assertIsNone(other.poll())
         self.assertEqual(json.loads(invoke(lab / "sessions", "compat").stdout)["rows"][0]["token"], second)
+
+        # An installed but broken native binary must never trigger fallback.
+        shutil.copy(SRC / "ppp-fallback.py", lab / "ppp-fallback.py")
+        helper.chmod(0o600)
+        self.assertIn("error", json.loads(invoke(lab / "sessions", "compat", second).stdout))
+        self.assertIsNone(other.poll())
+        helper.unlink()
+        result = invoke(lab / "sessions", "compat", second)
+        self.assertEqual(json.loads(result.stdout), {"ok": True}, result.stderr)
+        self.assertEqual(other.wait(3), -signal.SIGTERM)
 
 
 if __name__ == "__main__":

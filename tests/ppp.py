@@ -23,7 +23,7 @@ class PPP(unittest.TestCase):
         self.proc.mkdir(parents=True)
         self.net = lab / "net/ppp7"
         (self.net / "statistics").mkdir(parents=True)
-        for name in ("sessions", "parse-sa.uc", "ppp-up.uc"):
+        for name in ("sessions", "sa.uc", "parse-sa.uc", "ppp-up.uc"):
             shutil.copy(SRC / name, lab / name)
         module = (SRC / "ppp.uc").read_text()
         for original, target in [("/proc", "proc"), ("/sys/class/net", "net"),

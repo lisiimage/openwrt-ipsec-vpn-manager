@@ -1,75 +1,78 @@
-#!/usr/bin/python3
-"""Live, managed sessions only. Never use a log entry as proof of a login."""
-import json
-import os
-from pathlib import Path
-import re
-import signal
-import subprocess
-import sys
-import time
+#!/usr/bin/ucode
+'use strict';
+import { dirname, mkstemp, lstat } from 'fs';
+import { record, paths } from './ppp.uc';
+import { inventory } from './sa.uc';
 
-NATIVE = Path(__file__).with_name("ppp-disconnect")
+const dir = dirname(sourcepath());
+const native = dir + '/ppp-disconnect';
+const limit = 4194304;
 
-def parse(raw, group):
-    proc = subprocess.run(["ucode", str(Path(__file__).with_name("parse-sa.uc")), group, "live"],
-                          input=raw.encode(), capture_output=True, check=True, timeout=4)
-    return json.loads(proc.stdout)["rows"]
+function millis() {
+    let t = clock(true);
+    return t[0] * 1000 + int(t[1] / 1000000);
+}
 
+function list(group, timeout) {
+    // The anonymous descriptor survives exec. Only its number enters the shell.
+    let f = mkstemp();
+    if (!f || timeout < 1) die('Session query unavailable');
+    let cmd = 'ulimit -f 8193 || exit 1; exec swanctl --list-sas 2>/dev/null >/proc/self/fd/' + f.fileno();
+    let status = system(['/bin/sh', '-c', cmd], timeout);
+    if (status !== 0 || !f.seek(0)) {
+        f.close();
+        die('Session query failed');
+    }
+    let raw = f.read(limit + 1);
+    f.close();
+    if (length(raw) > limit) die('Session response too large');
+    return inventory(raw || '', group).rows;
+}
 
-def read(group):
-    raw = subprocess.check_output(["swanctl", "--list-sas"], stderr=subprocess.DEVNULL, timeout=4)
-    return parse(raw.decode(errors="replace"), group)
+function present(group, token, timeout) {
+    for (let row in list(group, timeout))
+        if (row.token === token) return true;
+    return false;
+}
 
+function disconnect(group, token) {
+    let ike = match(token, /^i-([0-9]+)-[0-9a-f]{16}$/);
+    if (!ike && (group != 'compat' || !match(token, /^p-[0-9]+-[0-9]+$/)))
+        return {error:'会话标识无效'};
+    if (!present(group, token, 4000))
+        return {error:'会话已结束或已更换，请刷新'};
+    if (ike) {
+        let cmd = 'exec swanctl --terminate --ike-id "$1" --timeout 2 --force >/dev/null 2>&1';
+        system(['/bin/sh', '-c', cmd, 'terminate', ike[1]], 5000);
+    } else {
+        let args = lstat(native) ? [native, token] :
+                   ['/usr/bin/python3', dir + '/ppp-fallback.py', token];
+        if (system(args, 7000) !== 0)
+            return {error:'会话已更换或无法安全断开'};
+    }
+    let deadline = millis() + 3000;
+    for (let i = 0; i < 10 && millis() < deadline; i++) {
+        if (!present(group, token, deadline - millis())) return {ok:true};
+        sleep(150);
+    }
+    return {error:'断开未确认，请刷新'};
+}
 
-def disconnect(group, token):
-    if not re.fullmatch(r"(?:p-\d+-\d+|i-\d+-[0-9a-f]{16})", token):
-        return {"error": "会话标识无效"}
-    present = lambda: any(s["token"] == token for s in read(group))
-    if not present():
-        return {"error": "会话已结束或已更换，请刷新"}
-    kind, ident, _ = token.split("-")
-    if kind == "p" and NATIVE.exists():
-        # Transitional noarch builds without the native helper retain pidfd below.
-        result = subprocess.run([str(NATIVE), token], timeout=14, stdin=subprocess.DEVNULL)
-        if result.returncode:
-            return {"error": "会话已更换或无法安全断开"}
-    elif kind == "p":
-        # A PPP call may share its IPsec transport. Pin the process before rechecking.
-        fd = os.pidfd_open(int(ident))
-        try:
-            if not present():
-                return {"error": "会话已结束"}
-            signal.pidfd_send_signal(fd, signal.SIGTERM)
-        finally:
-            os.close(fd)
-    else:
-        subprocess.run(["swanctl", "--terminate", "--ike-id", ident, "--timeout", "2", "--force"],
-                       capture_output=True, timeout=5)
-    for _ in range(10):
-        if not present():
-            return {"ok": True}
-        time.sleep(.15)
-    return {"error": "断开未确认，请刷新"}
-
-
-if __name__ == "__main__":
-    if len(sys.argv) == 3 and sys.argv[1] == "verify-ppp":
-        token = sys.argv[2]
-        if not re.fullmatch(r"p-[0-9]+-[0-9]+", token):
-            sys.exit(2)
-        try:
-            sys.exit(0 if any(row["kind"] == "l2tp" and row["token"] == token
-                              for row in read("compat")) else 1)
-        except (OSError, ValueError, subprocess.SubprocessError):
-            sys.exit(1)
-    elif len(sys.argv) == 7:
-        # Existing pppd options may still point to the old hook.
-        os.execv(str(Path(__file__).with_name("ppp-up.uc")), sys.argv)
-    elif len(sys.argv) in (2, 3) and sys.argv[1] in ("v2", "compat"):
-        group = sys.argv[1]
-        try:
-            result = disconnect(group, sys.argv[2]) if len(sys.argv) == 3 else dict(rows=read(group))
-        except (OSError, ValueError, subprocess.SubprocessError):
-            result = {"error": "无法核实会话状态"}
-        print(json.dumps(result))
+if (length(ARGV) == 6) {
+    // PPP options generated by v3 still point to this executable.
+    record(paths, ARGV, getenv('PPPD_PID'), getenv('PEERNAME'));
+    exit(0);
+}
+if (ARGV[0] == 'verify-ppp') {
+    if (length(ARGV) != 2 || !match(ARGV[1], /^p-[0-9]+-[0-9]+$/)) exit(2);
+    try { exit(present('compat', ARGV[1], 4000) ? 0 : 1); }
+    catch (e) { exit(1); }
+}
+try {
+    let group = ARGV[0];
+    if (index(['v2', 'compat'], group) < 0 || length(ARGV) > 2) die('Invalid arguments');
+    let result = length(ARGV) == 2 ? disconnect(group, ARGV[1]) : {rows:list(group, 4000)};
+    print(sprintf('%J', result));
+} catch (e) {
+    print('{"error":"无法核实会话状态"}');
+}

@@ -30,7 +30,11 @@ Listing returns a JSON object with rows. Failure returns an error, never an
 empty success. Disconnect returns ok or error. Never infer identity from a name.
 The ucode PPP hook writes private runtime files atomically. Older pppd
 configurations may still invoke sessions, which forwards the callback.
-The controller uses ppp-disconnect when installed alongside sessions. It pins
+The ucode controller runs swanctl with a four-second listing timeout and
+a private anonymous output file. The shared sa.uc module parses at most
+4 MiB per response. Disconnect requires a current inventory match and
+confirmation that the same token has disappeared. A failed query returns
+an error. The controller uses ppp-disconnect when installed alongside sessions. It pins
 the PID with pidfd_open before calling the fixed sessions verify-ppp entry point
 and only signals the pinned process after a successful live inventory check.
 Failure never falls back to a numeric PID signal. Transitional noarch builds
@@ -53,7 +57,7 @@ python3 tests/native_ppp.py
 The relative verifier is for the temporary test directory only. Never install
 the test binary. The test uses disposable child processes and synthetic SAs.
 
-parse-sa.uc accepts v2 or compat and reads at most 4 MiB of swanctl output
+The offline parser entry point parse-sa.uc accepts v2 or compat and reads at most 4 MiB of swanctl output
 plus one byte to detect overflow. It emits rows and distinct L2TP peer addresses.
 An IPsec transport alone does not establish that a PPP user is online.
 The test-only Python reference preserves v3 parser behavior on synthetic inputs.
