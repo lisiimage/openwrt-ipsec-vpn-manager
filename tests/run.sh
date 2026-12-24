@@ -5,3 +5,4 @@ python3 tests/pki.py
 python3 tests/compat.py
 python3 tests/setup.py
 python3 tests/sessions.py
+python3 tests/parse_sa.py

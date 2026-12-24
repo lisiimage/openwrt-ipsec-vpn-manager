@@ -1,0 +1,45 @@
+# v4 development checks
+
+The development branch is based on 3.4.0-r1. Keep the installed release unchanged
+while running these checks from a separate checkout on an OpenWrt test guest.
+Run `sh tests/run.sh` with ucode, Python 3.11+ and cryptography 46 installed.
+Run `python3 tests/baseline.py` for a synthetic CA, two clients, one revocation
+and an encrypted backup round trip. It prints measurements only. Never commit
+keys, profiles, live session dumps or backup files.
+
+## Reference measurements
+
+One x86_64 OpenWrt 25.12.7 run with Python cryptography 46.0.6:
+
+| Measurement | v3.4.0-r1 |
+| --- | ---: |
+| Installed package reported by apk, excluding dependencies | 119 KiB |
+| Python baseline process peak RSS | 24,972 KiB |
+| Initialize test identity | 1,306 ms |
+| Issue PKCS#12, two samples | 425 / 529 ms |
+| Mean local ike.manager status RPC, five calls | 107 ms |
+
+These samples exclude browser rendering. Measure clean firmware storage deltas
+and full page timings separately before making performance claims.
+
+## Session boundary
+
+The manager calls sessions v2 and the compatibility RPC calls sessions compat.
+An optional second argument identifies a single live session to disconnect.
+Listing returns a JSON object with rows. Failure returns an error, never an
+empty success. Disconnect returns ok or error. Never infer identity from a name.
+The PPP hook still owns runtime files and uses pidfd for disconnect.
+
+parse-sa.uc accepts v2 or compat and reads at most 4 MiB of swanctl output
+plus one byte to detect overflow. It emits rows and distinct L2TP peer addresses.
+An IPsec transport alone does not establish that a PPP user is online.
+The test-only Python reference preserves v3 parser behavior on synthetic inputs.
+Only the expected child name and reqid contribute to the new counters.
+
+## Remaining gates
+
+- Migrate PPP and network operations with rollback tests in an isolated network.
+- Separate setup transactions from PKI callbacks and verify interrupted writes.
+- Check both archive formats against the new crypto implementation, including
+  revoked devices, before replacing any signing or recovery path.
+- Verify SDK builds, upgrades and client connections before release.

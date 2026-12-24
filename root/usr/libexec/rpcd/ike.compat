@@ -8,7 +8,6 @@ import os
 import re
 import subprocess
 import sys
-import runpy
 import syslog
 import tempfile
 import time
@@ -19,7 +18,7 @@ STATE = HOME / "compat.json"
 RUN = Path("/var/run/ike-compat")
 CONF = Path("/etc/swanctl/conf.d/ike-compat.conf")
 RULES = Path("/usr/share/nftables.d/chain-pre")
-SESSIONS = runpy.run_path(str(Path(__file__).resolve().parents[1] / "ike-manager/sessions"))
+SESSIONS = Path(__file__).resolve().parents[1] / "ike-manager/sessions"
 METHODS = {
     "disconnect": dict(token=""),
     "status": {},
@@ -598,6 +597,18 @@ def deploy(c, old):
         )
 
 
+def session_request(*args):
+    try:
+        raw = subprocess.check_output([str(SESSIONS), "compat", *args],
+                                      stdin=subprocess.DEVNULL, timeout=20)
+        result = json.loads(raw)
+        if isinstance(result, dict):
+            return result
+    except (ValueError, OSError, subprocess.SubprocessError):
+        pass
+    return {"error": "无法核实会话状态"}
+
+
 def live():
     def attempt(*cmd):
         try:
@@ -606,10 +617,7 @@ def live():
             return ""
 
     conns = attempt("swanctl", "--list-conns")
-    try:
-        rows = SESSIONS["parse"](run("swanctl", "--list-sas"), "compat")
-    except (Problem, OSError, subprocess.SubprocessError):
-        rows = None
+    rows = session_request().get("rows")
     try:
         log = run("logread")
         log_error = False
@@ -683,7 +691,10 @@ def main(op, q):
         fcntl.flock(lock, fcntl.LOCK_EX)
         old = json.loads(STATE.read_bytes()) if STATE.exists() else EMPTY
         if op == "disconnect":
-            return SESSIONS["disconnect"]("compat", q.get("token", ""))
+            token = q.get("token")
+            require(isinstance(token, str) and re.fullmatch(
+                r"(?:p-[0-9]+-[0-9]+|i-[0-9]+-[0-9a-f]{16})", token), "会话标识无效")
+            return session_request(token)
         if op == "releasePort":
             require(
                 not old["l2tp"] and stock_idle(),
