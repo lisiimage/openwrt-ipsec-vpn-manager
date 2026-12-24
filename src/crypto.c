@@ -97,6 +97,16 @@ static void issue(int ca, int server, int ip)
     EVP_PKEY *signer = ca ? key : read_key();
     X509 *parent = ca ? x : read_cert();
     CHECK(X509_check_private_key(parent, signer) == 1);
+    if (!ca) {
+        ASN1_TIME *at = ASN1_TIME_set(NULL, start);
+        ASN1_TIME *until = ASN1_TIME_set(NULL, end);
+        CHECK(at && until);
+        int before = ASN1_TIME_compare(at, X509_get0_notBefore(parent));
+        int after = ASN1_TIME_compare(until, X509_get0_notAfter(parent));
+        CHECK(before >= 0 && (after == 0 || after == -1));
+        ASN1_TIME_free(at);
+        ASN1_TIME_free(until);
+    }
     CHECK(X509_set_issuer_name(x, X509_get_subject_name(parent)));
     BIGNUM *serial = BN_new();
     CHECK(serial && BN_rand(serial, 159, BN_RAND_TOP_ONE, BN_RAND_BOTTOM_ANY));
@@ -218,6 +228,103 @@ static void bundle(int apple)
     EVP_PKEY_free(key);
 }
 
+/* The caller pairs these records with client names in request order.
+ * Only OpenSSL-derived numbers, timestamps and flags are serialized here. */
+static void timestamp(const ASN1_TIME *value, int full)
+{
+    struct tm tm;
+    char date[40];
+    CHECK(value && ASN1_TIME_to_tm(value, &tm));
+    CHECK(strftime(date, sizeof(date), full ? "%Y-%m-%d %H:%M:%S+00:00" : "%Y-%m-%d", &tm));
+    CHECK(BIO_puts(out, date) > 0);
+}
+
+static void integer(const ASN1_INTEGER *value, int hex)
+{
+    BIGNUM *bn = ASN1_INTEGER_to_BN(value, NULL);
+    CHECK(bn && !BN_is_negative(bn));
+    char *s = hex ? BN_bn2hex(bn) : BN_bn2dec(bn);
+    CHECK(s);
+    CHECK(BIO_puts(out, s + (hex && s[0] == '0' && s[1])) > 0);
+    OPENSSL_free(s);
+    BN_free(bn);
+}
+
+static int expired(X509 *cert, const ASN1_TIME *now)
+{
+    int a = ASN1_TIME_compare(X509_get0_notBefore(cert), now);
+    int b = ASN1_TIME_compare(X509_get0_notAfter(cert), now);
+    CHECK(a != -2 && b != -2);
+    return a > 0 || b < 0;
+}
+
+static void check_pair(X509 *cert)
+{
+    CHECK(pos < len);
+    if (!request[pos]) {
+        pos++;
+        return;
+    }
+    EVP_PKEY *key = read_key();
+    CHECK(X509_check_private_key(cert, key) == 1);
+    EVP_PKEY_free(key);
+}
+
+static void inventory(void)
+{
+    ASN1_TIME *now = ASN1_TIME_set(NULL, time(NULL));
+    X509 *ca = read_cert();
+    X509 *server = read_cert();
+    check_pair(ca);
+    check_pair(server);
+    BIO *b = BIO_new_mem_buf(field(), -1);
+    CHECK(now && b);
+    X509_CRL *crl = PEM_read_bio_X509_CRL(b, NULL, NULL, NULL);
+    BIO_free(b);
+    CHECK(crl && !X509_NAME_cmp(X509_CRL_get_issuer(crl), X509_get_subject_name(ca)));
+    CHECK(X509_CRL_verify(crl, X509_get0_pubkey(ca)) == 1);
+    unsigned char hash[EVP_MAX_MD_SIZE];
+    unsigned int n;
+    CHECK(X509_digest(ca, EVP_sha256(), hash, &n) && n == 32);
+    CHECK(BIO_puts(out, "{\"fingerprint\":\"") > 0);
+    for (unsigned int i = 0; i < n; i++)
+        CHECK(BIO_printf(out, "%02x", (unsigned)hash[i]) == 2);
+    CHECK(BIO_printf(out, "\",\"caExpired\":%s,\"caExpiry\":\"", expired(ca, now) ? "true" : "false") > 0);
+    timestamp(X509_get0_notAfter(ca), 0);
+    CHECK(BIO_puts(out, "\",\"serverSerial\":\"") > 0);
+    integer(X509_get0_serialNumber(server), 1);
+    CHECK(BIO_puts(out, "\",\"serverExpiry\":\"") > 0);
+    timestamp(X509_get0_notAfter(server), 0);
+    CHECK(BIO_puts(out, "\",\"nextUpdate\":\"") > 0);
+    timestamp(X509_CRL_get0_nextUpdate(crl), 1);
+    CHECK(BIO_puts(out, "\",\"crlNumber\":") > 0);
+    int critical = -1;
+    ASN1_INTEGER *number = X509_CRL_get_ext_d2i(crl, NID_crl_number, &critical, NULL);
+    if (number) integer(number, 0);
+    else CHECK(critical == -1 && BIO_puts(out, "0") > 0);
+    ASN1_INTEGER_free(number);
+    CHECK(BIO_puts(out, ",\"clients\":[") > 0);
+    int first = 1;
+    while (pos < len) {
+        X509 *leaf = read_cert();
+        const ASN1_INTEGER *sn = X509_get0_serialNumber(leaf);
+        int revoked = X509_CRL_get0_by_serial(crl, NULL, sn);
+        CHECK(BIO_puts(out, first ? "{\"serial\":\"" : ",{\"serial\":\"") > 0);
+        first = 0;
+        integer(sn, 1);
+        CHECK(BIO_puts(out, "\",\"expires\":\"") > 0);
+        timestamp(X509_get0_notAfter(leaf), 0);
+        CHECK(BIO_printf(out, "\",\"expired\":%s,\"revoked\":%s}",
+                         expired(leaf, now) ? "true" : "false", revoked ? "true" : "false") > 0);
+        X509_free(leaf);
+    }
+    CHECK(BIO_puts(out, "]}") > 0);
+    X509_CRL_free(crl);
+    X509_free(server);
+    X509_free(ca);
+    ASN1_TIME_free(now);
+}
+
 int main(int argc, char **argv)
 {
     CHECK(argc == 2);
@@ -229,6 +336,7 @@ int main(int argc, char **argv)
     else if (!strcmp(argv[1], "server")) issue(0, 1, 0);
     else if (!strcmp(argv[1], "ipv4")) issue(0, 1, 1);
     else if (!strcmp(argv[1], "client")) issue(0, 0, 0);
+    else if (!strcmp(argv[1], "inventory")) inventory();
     else if (!strcmp(argv[1], "crl")) refresh();
     else if (!strcmp(argv[1], "p12")) bundle(0);
     else if (!strcmp(argv[1], "apple")) bundle(1);

@@ -152,9 +152,24 @@ new number, previous CRL and optional decimal serial (empty fields allowed
 for the last two). Bundle requests take a key, leaf, CA, name and password.
 The apple operation preserves the existing mobileconfig import settings.
 
+The inventory operation reads the CA and server certificates, their keys
+(empty fields for absent keys), the CRL and zero or more client certificates.
+It checks key matches and the CRL signature. The reply contains metadata in
+request order. Device names and exportability are added by ucode.
+
+Use the matching 4.0.0_pre2 core with this checkout. The pre1 binary lacks
+inventory support. With the helper installed, ike.manager handles list, issue,
+export and delete in ucode. It locks state across the entire transaction and
+commits a newly issued identity only after its requested export succeeds.
+The RPC tests compare inventory with the Python reader and open all three
+profile formats using temporary identities. Python remains required on the
+router for initialization, renewal, revocation, CA and server operations,
+migration, credential publication and recovery involving a CA.
+
 On a disposable OpenWrt guest with the prerequisites for charon_lab.py, run
 
 ```sh
+python3 tests/pki_rpc.py
 TEST_NATIVE_PKI=1 TEST_NATIVE_ARCHIVE=1 python3 tests/restore_lab.py
 ```
 

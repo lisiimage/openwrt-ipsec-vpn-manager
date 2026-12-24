@@ -67,7 +67,8 @@ subprocess.run(args + ['-f','-'], input=script + '}\\n', text=True, check=True)
     pki = runpy.run_path(str(root / "sbin/ike-pki"))
 
     def rpc(op, **args):
-        argv = [setup, "retire"] if op == "retire" else [setup, "call", op]
+        endpoint = setup.with_name("ike.manager") if op in ("issue", "list") else setup
+        argv = [setup, "retire"] if op == "retire" else [endpoint, "call", op]
         response = subprocess.run(argv, input=json.dumps(args), text=True,
                                   capture_output=True, timeout=45, check=True)
         answer = json.loads(response.stdout)
@@ -76,7 +77,10 @@ subprocess.run(args + ['-f','-'], input=script + '}\\n', text=True, check=True)
         return answer
 
     def inventory():
-        return pki["handle"](dict(op="list"))
+        expected = pki["handle"](dict(op="list"))
+        if os.environ.get("TEST_NATIVE_PKI") == "1" and rpc("list") != expected:
+            raise RuntimeError("native inventory mismatch")
+        return expected
 
     options = dict(host="vpn.example.test", address="192.0.2.1", dns="192.0.2.53",
                    pool="10.218.12.0/24", lpool="10.218.10.0/24", xpool="10.218.11.0/24",
@@ -87,7 +91,10 @@ subprocess.run(args + ['-f','-'], input=script + '}\\n', text=True, check=True)
     ca = inventory()["fingerprint"]
     rpc("save", **options)
     for name in ("Keep", "Revoke"):
-        pki["handle"](dict(op="issue", name=name, months=12, format="p12"))
+        if os.environ.get("TEST_NATIVE_PKI") == "1":
+            rpc("issue", name=name, months=12, format="p12")
+        else:
+            pki["handle"](dict(op="issue", name=name, months=12, format="p12"))
     serial = next(c["serial"] for c in inventory()["clients"] if c["name"] == "Revoke")
     result = pki["handle"](dict(op="revoke", name="Revoke", serial=serial))
     if not result.get("loaded"):
