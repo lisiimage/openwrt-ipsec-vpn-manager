@@ -239,51 +239,12 @@ def transfer(token):
 
 
 def network_defaults():
-    # Only return interface names, local IPv4s and the selected resolver.
-    import ipaddress
-
-    def usable(value):
-        try:
-            ip = ipaddress.IPv4Address(value)
-            return not (ip.is_loopback or ip.is_unspecified or ip.is_multicast
-                        or ip.is_reserved or ip.is_link_local)
-        except ValueError:
-            return False
-
-    result = dict(devices=[], wan="", lan="", resolver="")
     try:
         interfaces = json.loads(C["run"]("ubus", "call", "network.interface", "dump"))["interface"]
         addresses = C["run"]("ip", "-4", "addr", "show")
-    except (ValueError, KeyError, OSError, C["Problem"]):
-        return result
-    devices = {}
-    dev = ""
-    for line in addresses.splitlines():
-        if line and not line[0].isspace():
-            match = re.match(r"^\d+: ([A-Za-z0-9_.-]+)[:@]", line)
-            dev = match[1] if match and "UP" in line.split(">")[0] else ""
-        elif dev and line.strip().startswith("inet "):
-            ip = line.split()[1].split("/")[0]
-            if usable(ip):
-                devices.setdefault(dev, []).append(ip)
-    for name, ips in devices.items():
-        names = [i["interface"] for i in interfaces if i.get("l3_device") == name and i.get("up")]
-        result["devices"].append(dict(device=name, names=names, ips=ips))
-        if "wan" in names and len(ips) == 1:
-            result["wan"] = name
-        if "lan" in names:
-            result["lan"] = name
-    if len(devices) == 1 and not result["wan"]:
-        only = next(iter(devices))
-        if len(devices[only]) == 1 and not only.startswith(("tun", "wg", "ppp", "docker")):
-            result["lan"] = result["wan"] = only
-    for interface in sorted(interfaces, key=lambda i: i.get("interface") != "wan"):
-        if interface.get("up"):
-            for ip in interface.get("dns-server", []):
-                if usable(ip):
-                    result["resolver"] = ip
-                    return result
-    return result
+        return C["network_info"]("defaults", addresses, interfaces)
+    except (ValueError, KeyError, TypeError, AttributeError, OSError, C["Problem"]):
+        return dict(devices=[], wan="", lan="", resolver="")
 
 
 def manage(op, q):

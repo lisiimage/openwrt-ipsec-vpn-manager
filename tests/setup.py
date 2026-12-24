@@ -70,6 +70,23 @@ class Archive(unittest.TestCase):
             info = app["network_defaults"]()
             self.assertEqual((info["wan"], info["lan"]), ("eth0", "eth0"))
 
+    def test_network_filter(self):
+        addresses = ("1: eth0: <BROADCAST,LOWER_UP>\n    inet 192.0.2.50/24\n"
+                     "2: wg0: <UP,LOWER_UP>\n    inet 10.0.0.1/24\n"
+                     "3: lo: <UP>\n    inet 127.0.0.1/8\n")
+        info = C["network_info"]("defaults", addresses, [
+            {"interface": "wan", "l3_device": "eth0", "up": False, "dns-server": ["192.0.2.5"]},
+            {"interface": "vpn", "l3_device": "wg0", "up": True,
+             "dns-server": ["169.254.0.1", "224.0.0.1", "::1", "192.0.2.2"]}])
+        self.assertEqual(info["devices"], [dict(device="wg0", names=["vpn"], ips=["10.0.0.1"])])
+        self.assertEqual((info["wan"], info["lan"], info["resolver"]), ("", "", "192.0.2.2"))
+
+    def test_network_missing(self):
+        with patch.dict(C, run=lambda *args: "{}"):
+            self.assertEqual(app["network_defaults"](), dict(devices=[], wan="", lan="", resolver=""))
+        for line in ("", "inet 0.0.0.0/24", "inet 127.0.0.1/8", "inet 999.0.0.1/24"):
+            self.assertIsNone(C["network_info"]("resolve", line)["address"])
+
     def test_access_rules(self):
         for lan in ("wan0", "lan0"):
             for internet in (True, False):
@@ -153,6 +170,41 @@ class Archive(unittest.TestCase):
             addresses += "\n    inet 192.0.2.10/24"
             with self.assertRaises(C["Problem"]):
                 C["resolve"](c)
+
+    def test_rebind_transaction(self):
+        cfg = dict(self.c, listen="pppoe-wan")
+        address = cfg["address"]
+        calls = []
+
+        def run(*args):
+            if "addr" in args:
+                return f"    inet {address} peer 192.0.2.99/32 scope global pppoe-wan"
+            return ""
+
+        def deploy(new, old):
+            calls.append((new["address"], old["address"]))
+            if new["address"] == "198.51.100.3":
+                raise C["Problem"]("reload failed")
+
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            state = root / "compat.json"
+            state.write_text(json.dumps(cfg))
+            with patch.dict(C["main"].__globals__, HOME=root, RUN=root, STATE=state,
+                            run=run, deploy=deploy), patch.object(Path, "is_dir", return_value=True):
+                C["main"]("rebind", {})
+                self.assertFalse(calls)
+                address = "198.51.100.2"
+                C["main"]("rebind", {})
+                C["main"]("rebind", {})
+                self.assertEqual(calls, [(address, cfg["address"])])
+                self.assertEqual(json.loads(state.read_text())["address"], address)
+                saved = state.read_bytes()
+                address = "198.51.100.3"
+                with self.assertRaisesRegex(C["Problem"], "reload failed"):
+                    C["main"]("rebind", {})
+                self.assertEqual(calls[-2:], [(address, "198.51.100.2"), ("198.51.100.2", address)])
+                self.assertEqual(state.read_bytes(), saved)
 
     def test_advanced(self):
         p = dict(first="10.218.12.9", last="10.218.12.22", proxy=True, restrict=True,

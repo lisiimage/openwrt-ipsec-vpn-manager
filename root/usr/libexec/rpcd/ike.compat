@@ -619,6 +619,21 @@ def stock_idle():
         return False
 
 
+def network_info(op, addresses, interfaces=None):
+    data = dict(addresses=addresses)
+    if interfaces is not None:
+        # Do not forward unrelated ubus data or credentials to the renderer.
+        fields = ("interface", "l3_device", "up", "dns-server")
+        data["interfaces"] = [{k: item.get(k) for k in fields} for item in interfaces]
+    try:
+        reply = subprocess.run(["ucode", str(SESSIONS.with_name("network.uc")), op],
+                               input=json.dumps(data).encode(), capture_output=True,
+                               check=True, timeout=3)
+        return json.loads(reply.stdout)
+    except (OSError, ValueError, subprocess.SubprocessError) as exc:
+        raise Problem("无法读取网络状态") from exc
+
+
 def resolve(c):
     target = c.get("listen", c["address"])
     if not enabled(c):
@@ -628,11 +643,10 @@ def resolve(c):
         and target not in (".", "..")
         and (Path("/sys/class/net") / target).is_dir()
     ):
-        ips = re.findall(
-            r"inet ([0-9.]+)(?:/| peer )", run("ip", "-4", "addr", "show", "dev", target)
-        )
-        require(len(ips) == 1, "监听设备必须有且仅有一个 IPv4 地址")
-        c["address"] = ips[0]
+        snapshot = run("ip", "-4", "addr", "show", "dev", target)
+        ip = network_info("resolve", snapshot)["address"]
+        require(ip, "监听设备必须有且仅有一个有效 IPv4 地址")
+        c["address"] = ip
     else:
         c["address"] = target
 
