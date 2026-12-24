@@ -451,6 +451,36 @@ def must_disconnect(c, old, t):
     )
 
 
+def apply_rules(rendered):
+    # Called under the shared configuration lock. Preserve the actual include
+    # files, even on first boot when no previous config can regenerate them.
+    pending = {RULES / chain / "60-ike-compat.nft": rules for chain, rules in rendered.items()}
+    previous = {path: path.read_text() if path.exists() else None for path in pending}
+    reload_started = False
+    try:
+        for path, rules in pending.items():
+            put(path, rules)
+        run("fw4", "check")
+        reload_started = True
+        run("fw4", "reload")
+    except Exception:
+        failed = False
+        for path, rules in previous.items():
+            try:
+                put(path, rules)
+            except OSError:
+                failed = True
+        if failed:
+            raise Problem("防火墙文件未完全恢复，请检查规则目录")
+        if reload_started:
+            try:
+                run("fw4", "check")
+                run("fw4", "reload")
+            except Exception as exc:
+                raise Problem("已恢复防火墙文件，运行中规则回滚未确认") from exc
+        raise
+
+
 def deploy(c, old):
     rendered = firewall(c)
     files = ppp(c)
@@ -463,10 +493,7 @@ def deploy(c, old):
         subprocess.run(["/etc/init.d/ike-lns", "stop"], capture_output=True, timeout=10)
     for k in ("chap", "options", "lns.conf"):
         put(RUN / k, files.get(k))
-    for chain, rules in rendered.items():
-        put(RULES / chain / "60-ike-compat.nft", rules)
-    run("fw4", "check")
-    run("fw4", "reload")
+    apply_rules(rendered)
     if files:
         require(
             "ipsec in reqid 27101"
@@ -703,7 +730,10 @@ def main(op, q):
                 if c != old:
                     put(STATE, json.dumps(c))
             except Exception:
-                deploy(old, c)
+                try:
+                    deploy(old, c)
+                except Exception as exc:
+                    raise Problem("配置应用失败，服务回滚未确认，请检查 fw4 和 swanctl") from exc
                 raise
         elif c != old:
             put(STATE, json.dumps(c))

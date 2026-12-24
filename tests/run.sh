@@ -8,3 +8,4 @@ python3 tests/sessions.py
 python3 tests/parse_sa.py
 python3 tests/ppp.py
 python3 tests/firewall.py
+python3 tests/rollback.py
