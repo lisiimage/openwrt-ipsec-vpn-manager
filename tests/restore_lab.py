@@ -13,13 +13,15 @@ from nft_check import CHAINS
 def exercise(tmp):
     root = tmp / "usr"
     shutil.copytree("root/usr", root)
+    if os.environ.get("TEST_NATIVE_ARCHIVE") == "1":
+        shutil.copy("dist/ike-archive", root / "libexec/ike-manager/ike-archive")
     home = tmp / "home"
     bindir = tmp / "bin"
     bindir.mkdir()
     rules = tmp / "rules"
     rules.mkdir()
     for path in root.rglob("*"):
-        if not path.is_file() or path.suffix == ".pyc":
+        if not path.is_file() or path.suffix == ".pyc" or path.name in ("ike-archive", "ppp-disconnect"):
             continue
         text = path.read_text()
         for source, target in [("/etc/ike-manager", home), ("/usr/share/nftables.d/chain-pre", rules),

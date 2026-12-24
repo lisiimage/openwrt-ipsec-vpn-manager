@@ -21,6 +21,7 @@ CONFIG = HOME / "compat.json"
 CACHE = Path("/var/run/ike-transfers")
 HEADER = b"IPSEC-MANAGER\x00\x02"
 LIMIT = 16 * 1024 * 1024
+NATIVE = Path(__file__).with_name("ike-archive")
 C = runpy.run_path(str(BASE / "libexec/ike-manager/compat.py"))
 
 
@@ -59,11 +60,24 @@ def public(c):
     } | {"profile": C["profile"](c), "access": c.get("access"), "hasPsk": bool(c["psk"]), "accounts": len(c["users"])}
 
 
-def encrypt(db, c):
-    from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+def native(op, data):
+    # Only the mode is visible in argv. Never retry a rejected native archive.
+    return subprocess.run([NATIVE, op], input=data, capture_output=True,
+                          check=True, timeout=30).stdout
 
+
+def encrypt(db, c):
     raw = json.dumps(dict(pki=db, config=c), ensure_ascii=False).encode()
     require(len(raw) + len(HEADER) + 28 <= LIMIT, "归档超出 16 MiB")
+    if os.path.lexists(NATIVE):
+        try:
+            sealed = native("seal", raw)
+        except (OSError, subprocess.SubprocessError):
+            raise C["Problem"]("加密备份失败") from None
+        require(len(sealed) == 32 + len(HEADER) + 28 + len(raw)
+                and sealed[32:].startswith(HEADER), "备份格式无效")
+        return sealed[32:], base64.b64encode(sealed[:32]).decode()
+    from cryptography.hazmat.primitives.ciphers.aead import AESGCM
     key = secrets.token_bytes(32)
     iv = secrets.token_bytes(12)
     return HEADER + iv + AESGCM(key).encrypt(iv, raw, HEADER), base64.b64encode(
@@ -72,10 +86,18 @@ def encrypt(db, c):
 
 
 def decrypt(blob, key):
-    from cryptography.hazmat.primitives.ciphers.aead import AESGCM
-
+    require(len(blob) <= LIMIT, "归档超出 16 MiB")
     try:
-        aes = AESGCM(base64.b64decode(key.strip(), validate=True))
+        raw_key = base64.b64decode(key.strip(), validate=True)
+        if len(raw_key) != 32:
+            raise ValueError("Invalid key size")
+        if os.path.lexists(NATIVE):
+            obj = json.loads(native("open", raw_key + blob))
+            if blob.startswith(HEADER):
+                return obj["pki"], obj["config"]
+            return obj, dict(C["EMPTY"])
+        from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+        aes = AESGCM(raw_key)
         if blob.startswith(HEADER):
             raw = blob[len(HEADER) :]
             obj = json.loads(aes.decrypt(raw[:12], raw[12:], HEADER))
