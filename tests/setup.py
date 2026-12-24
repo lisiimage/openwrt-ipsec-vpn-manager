@@ -126,6 +126,8 @@ class Archive(unittest.TestCase):
                 app["restore_data"].__globals__,
                 STATE=state,
                 CONFIG=Path(tmp) / "config",
+                # Validate against the fixture's CRL directory, never the host CA.
+                pki=lambda: dict(P, check_version=lambda db: P["check_version"](db, Path(tmp))),
                 check_config=lambda c, db: None,
                 activate=lambda db, c: self.fail("unexpected write"),
             ):
