@@ -29,3 +29,4 @@ compat.json
 /.ruff_cache/
 /src/ppp-disconnect
 /src/ike-archive
+/src/ike-crypto

@@ -120,10 +120,51 @@ It uses private mounts and a network namespace, a real nftables table and
 a foreground xl2tpd. It substitutes service-control responses for procd,
 checks missing rules and an unrelated socket, and does not connect clients.
 
+## Native helpers
+
+Build with an OpenSSL 3 development sysroot for the target. Use the target
+compiler, include path and linker flags when cross-compiling. Copy only the
+resulting executables to the test guest under dist/. Never put target binaries
+in the noarch package. On a Linux development system with matching libraries:
+
+```sh
+make -C src
+mkdir -p dist
+cp src/ike-archive src/ike-crypto dist/
+python3 tests/native_archive.py
+python3 tests/native_pki.py
+```
+
+The Python adapters select the corresponding executable in
+/usr/libexec/ike-manager when installed. A failing helper aborts the operation.
+The noarch-only checkout still uses the Python implementation. Keep Python and
+cryptography installed until state validation, migration, publishing, profile
+generation and transaction management are ported.
+
+ike-archive reads raw plaintext for seal and a 32-byte key followed by the
+archive for open. Only seal prepends the generated key to its output.
+ike-crypto reads NUL-terminated text fields on stdin, up to 16 MiB per request.
+Only the operation name goes on the command line. Times are Unix seconds.
+Certificate requests take a name, current time, expiry and, for non-CA
+requests, the issuer key and certificate. Output is a PKCS#8 PEM key followed
+by a PEM certificate. CRL requests take a key, CA, current time, next update,
+new number, previous CRL and optional decimal serial (empty fields allowed
+for the last two). Bundle requests take a key, leaf, CA, name and password.
+The apple operation preserves the existing mobileconfig import settings.
+
+On a disposable OpenWrt guest with the prerequisites for charon_lab.py, run
+
+```sh
+TEST_NATIVE_PKI=1 TEST_NATIVE_ARCHIVE=1 python3 tests/restore_lab.py
+```
+
+The lab copies both helpers into a private tree and exercises setup, repeated
+save, issuance, revocation, download, retirement, upload and restore. It
+compares the restored state with the original, including the CRL. It substitutes
+service scripts and fw4 while running real charon and nft in isolation.
+
 ## Remaining gates
 
-- Migrate remaining process and network operations with rollback tests in an isolated network.
-- Separate setup transactions from PKI callbacks and verify interrupted writes.
-- Check both archive formats against the new crypto implementation, including
-  revoked devices, before replacing any signing or recovery path.
-- Verify SDK builds, upgrades and client connections before release.
+- Verify power interruption and rollback across setup and PKI writes.
+- Complete the remaining Python migration and remove runtime dependencies.
+- Verify SDK packages, upgrades, removal and client connections before release.

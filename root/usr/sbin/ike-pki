@@ -110,6 +110,23 @@ def profile(HOST, name, fmt, p12, ca):
     )
 
 
+CRYPTO = Path(__file__).resolve().parents[1] / "libexec/ike-manager/ike-crypto"
+
+
+def native(op, *fields):
+    require(all("\0" not in f for f in fields), "证书参数异常")
+    result = subprocess.run(
+        [CRYPTO, op], input=("\0".join(fields) + "\0").encode(),
+        capture_output=True, timeout=45,
+    )
+    require(result.returncode == 0 and result.stdout, "证书处理失败")
+    return result.stdout
+
+
+def private_pem(key):
+    return key.private_bytes(PEM, ser.PrivateFormat.PKCS8, ser.NoEncryption()).decode()
+
+
 def export(host, name, fmt, ca, key, leaf):
     pw = secrets.token_urlsafe(18)
     if fmt == "mobileconfig":
@@ -117,18 +134,22 @@ def export(host, name, fmt, ca, key, leaf):
             secrets.choice("ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789")
             for _ in range(26)
         )
-    enc = ser.BestAvailableEncryption(pw.encode())
-    if fmt == "mobileconfig":
-        # Compatibility with the macOS ProfilesSettingsExt PKCS#12 reader.
-        # Keep the generated password separate from the profile.
-        enc = (
-            ser.PrivateFormat.PKCS12.encryption_builder()
-            .kdf_rounds(50000)
-            .key_cert_algorithm(pkcs12.PBES.PBESv1SHA1And3KeyTripleDESCBC)
-            .hmac_hash(hashes.SHA1())
-            .build(pw.encode())
-        )
-    p12 = pkcs12.serialize_key_and_certificates(name.encode(), key, leaf, [ca], enc)
+    if CRYPTO.exists():
+        p12 = native("apple" if fmt == "mobileconfig" else "p12", private_pem(key),
+                     leaf.public_bytes(PEM).decode(), ca.public_bytes(PEM).decode(), name, pw)
+    else:
+        enc = ser.BestAvailableEncryption(pw.encode())
+        if fmt == "mobileconfig":
+            # Compatibility with the macOS ProfilesSettingsExt PKCS#12 reader.
+            # Keep the generated password separate from the profile.
+            enc = (
+                ser.PrivateFormat.PKCS12.encryption_builder()
+                .kdf_rounds(50000)
+                .key_cert_algorithm(pkcs12.PBES.PBESv1SHA1And3KeyTripleDESCBC)
+                .hmac_hash(hashes.SHA1())
+                .build(pw.encode())
+            )
+        p12 = pkcs12.serialize_key_and_certificates(name.encode(), key, leaf, [ca], enc)
     return dict(
         password=pw,
         file=name + "." + fmt,
@@ -169,6 +190,16 @@ def until(now, months):
 
 
 def generate(name, now, end, issuer=None, server=False):
+    if CRYPTO.exists():
+        op = "ca" if issuer is None else "client"
+        if server:
+            op = "ipv4" if isinstance(server_san(name), x509.IPAddress) else "server"
+        args = [name, str(int(now.timestamp())), str(int(end.timestamp()))]
+        if issuer:
+            args.extend([private_pem(issuer[0]), issuer[1].public_bytes(PEM).decode()])
+        key, marker, cert = native(op, *args).decode().partition("-----BEGIN CERTIFICATE-----")
+        require(marker and key and cert, "证书输出异常")
+        return dict(key=key, cert=marker + cert)
     key = rsa.generate_private_key(
         public_exponent=65537, key_size=3072 if issuer is None else 2048
     )
@@ -267,13 +298,20 @@ def refresh(db, now, serial=None):
     require(valid(ca, now), "CA 尚未生效或已过期")
     old = crl_of(db) if "crl" in db else None
     n = 1
-    b = x509.CertificateRevocationListBuilder().issuer_name(ca.subject)
     if old is not None:
         require(
             old.is_signature_valid(ca.public_key()) and old.last_update_utc <= now,
             "CRL 签名或系统时间异常",
         )
         n = number(old) + 1
+    if CRYPTO.exists():
+        end = min(now + 7 * DAY, ca.not_valid_after_utc)
+        db["crl"] = native("crl", private_pem(key), ca.public_bytes(PEM).decode(),
+                           str(int(now.timestamp())), str(int(end.timestamp())), str(n),
+                           db.get("crl", ""), str(serial or "")).decode()
+        return
+    b = x509.CertificateRevocationListBuilder().issuer_name(ca.subject)
+    if old is not None:
         for item in old:
             b = b.add_revoked_certificate(item)
     if serial:

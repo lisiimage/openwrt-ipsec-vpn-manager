@@ -1,0 +1,243 @@
+// SPDX-License-Identifier: MIT
+/* Single request per process. Fields are NUL-terminated text on stdin.
+ * Never prompt for credentials or emit partial results on crypto failure. */
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <errno.h>
+#include <time.h>
+#include <openssl/pem.h>
+#include <openssl/pkcs12.h>
+#include <openssl/x509v3.h>
+
+#define CHECK(x) do { if (!(x)) exit(1); } while (0)
+static unsigned char request[16 * 1024 * 1024 + 1];
+static size_t pos, len;
+static BIO *out;
+
+static char *field(void)
+{
+    char *s = (char *)request + pos;
+    char *end = memchr(s, 0, len - pos);
+    CHECK(end);
+    pos += (size_t)(end - s) + 1;
+    return s;
+}
+
+static long epoch(void)
+{
+    char *s = field(), *end;
+    errno = 0;
+    long t = strtol(s, &end, 10);
+    CHECK(!errno && !*end && t > 300 && (time_t)t == t);
+    return t;
+}
+
+static int no_password(char *buf, int size, int rwflag, void *arg)
+{
+    (void)buf; (void)size; (void)rwflag; (void)arg;
+    return 0;
+}
+
+static EVP_PKEY *read_key(void)
+{
+    BIO *b = BIO_new_mem_buf(field(), -1);
+    CHECK(b);
+    EVP_PKEY *key = PEM_read_bio_PrivateKey(b, NULL, no_password, NULL);
+    BIO_free(b);
+    CHECK(key);
+    return key;
+}
+
+static X509 *read_cert(void)
+{
+    BIO *b = BIO_new_mem_buf(field(), -1);
+    CHECK(b);
+    X509 *cert = PEM_read_bio_X509(b, NULL, NULL, NULL);
+    BIO_free(b);
+    CHECK(cert);
+    return cert;
+}
+
+static void extension(X509 *x, X509 *parent, int nid, const char *value)
+{
+    X509V3_CTX ctx;
+    X509V3_set_ctx(&ctx, parent, x, NULL, NULL, 0);
+    X509V3_set_ctx_nodb(&ctx);
+    X509_EXTENSION *ext = X509V3_EXT_conf_nid(NULL, &ctx, nid, value);
+    CHECK(ext && X509_add_ext(x, ext, -1));
+    X509_EXTENSION_free(ext);
+}
+
+/* Match AuthorityKeyIdentifier.from_issuer_public_key for imported CAs too. */
+static AUTHORITY_KEYID *authority(X509 *ca)
+{
+    unsigned char digest[EVP_MAX_MD_SIZE];
+    unsigned int n;
+    AUTHORITY_KEYID *id = AUTHORITY_KEYID_new();
+    CHECK(id && X509_pubkey_digest(ca, EVP_sha1(), digest, &n));
+    id->keyid = ASN1_OCTET_STRING_new();
+    CHECK(id->keyid && ASN1_OCTET_STRING_set(id->keyid, digest, n));
+    return id;
+}
+
+static void issue(int ca, int server, int ip)
+{
+    char *name = field();
+    time_t start = epoch();
+    time_t end = epoch();
+    CHECK(end > start && *name && strlen(name) <= 253);
+    CHECK(strspn(name, "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-_. ") == strlen(name));
+    X509 *x = X509_new();
+    EVP_PKEY *key = EVP_PKEY_Q_keygen(NULL, NULL, "RSA", (size_t)(ca ? 3072 : 2048));
+    CHECK(x && key && X509_set_version(x, 2) && X509_set_pubkey(x, key));
+    X509_NAME *subject = X509_get_subject_name(x);
+    CHECK(subject && X509_NAME_add_entry_by_NID(subject, NID_commonName,
+        V_ASN1_UTF8STRING, (unsigned char *)name, -1, -1, 0));
+    EVP_PKEY *signer = ca ? key : read_key();
+    X509 *parent = ca ? x : read_cert();
+    CHECK(X509_check_private_key(parent, signer) == 1);
+    CHECK(X509_set_issuer_name(x, X509_get_subject_name(parent)));
+    BIGNUM *serial = BN_new();
+    CHECK(serial && BN_rand(serial, 159, BN_RAND_TOP_ONE, BN_RAND_BOTTOM_ANY));
+    CHECK(BN_to_ASN1_INTEGER(serial, X509_get_serialNumber(x)));
+    BN_free(serial);
+    CHECK(ASN1_TIME_set(X509_getm_notBefore(x), start - 300));
+    CHECK(ASN1_TIME_set(X509_getm_notAfter(x), end));
+    extension(x, parent, NID_basic_constraints, ca ? "critical,CA:TRUE,pathlen:0" : "critical,CA:FALSE");
+    extension(x, parent, NID_key_usage, ca ? "critical,digitalSignature,keyCertSign,cRLSign" :
+                                           "critical,digitalSignature,keyEncipherment");
+    extension(x, parent, NID_subject_key_identifier, "hash");
+    AUTHORITY_KEYID *id = authority(parent);
+    CHECK(X509_add1_ext_i2d(x, NID_authority_key_identifier, id, 0, 0));
+    AUTHORITY_KEYID_free(id);
+    if (!ca) {
+        char san[260];
+        snprintf(san, sizeof(san), "%s:%s", ip ? "IP" : "DNS", name);
+        extension(x, parent, NID_subject_alt_name, san);
+        extension(x, parent, NID_ext_key_usage, server ? "serverAuth" : "clientAuth");
+    }
+    CHECK(X509_sign(x, signer, EVP_sha256()) > 0 && X509_verify(x, signer) == 1);
+    CHECK(PEM_write_bio_PKCS8PrivateKey(out, key, NULL, NULL, 0, NULL, NULL));
+    CHECK(PEM_write_bio_X509(out, x));
+    if (!ca) {
+        EVP_PKEY_free(signer);
+        X509_free(parent);
+    }
+    EVP_PKEY_free(key);
+    X509_free(x);
+}
+
+static ASN1_INTEGER *positive(char *s)
+{
+    BIGNUM *bn = NULL;
+    CHECK(*s && strlen(s) <= 48 && BN_dec2bn(&bn, s) == (int)strlen(s));
+    CHECK(!BN_is_zero(bn) && !BN_is_negative(bn) && BN_num_bits(bn) <= 159);
+    ASN1_INTEGER *value = BN_to_ASN1_INTEGER(bn, NULL);
+    BN_free(bn);
+    CHECK(value);
+    return value;
+}
+
+static void refresh(void)
+{
+    EVP_PKEY *key = read_key();
+    X509 *ca = read_cert();
+    CHECK(X509_check_private_key(ca, key) == 1);
+    time_t now = epoch();
+    time_t end = epoch();
+    CHECK(end > now && end - now <= 604800);
+    ASN1_TIME *last = ASN1_TIME_set(NULL, now);
+    ASN1_TIME *next = ASN1_TIME_set(NULL, end);
+    X509_CRL *crl = X509_CRL_new();
+    CHECK(last && next && crl && X509_CRL_set_version(crl, 1));
+    CHECK(X509_CRL_set_issuer_name(crl, X509_get_subject_name(ca)));
+    CHECK(X509_CRL_set1_lastUpdate(crl, last) && X509_CRL_set1_nextUpdate(crl, next));
+    ASN1_INTEGER *number = positive(field());
+    char *previous = field();
+    if (*previous) {
+        BIO *b = BIO_new_mem_buf(previous, -1);
+        CHECK(b);
+        X509_CRL *old = PEM_read_bio_X509_CRL(b, NULL, NULL, NULL);
+        BIO_free(b);
+        CHECK(old && X509_CRL_verify(old, key) == 1);
+        CHECK(!X509_NAME_cmp(X509_CRL_get_issuer(old), X509_get_subject_name(ca)));
+        int cmp = ASN1_TIME_compare(X509_CRL_get0_lastUpdate(old), last);
+        CHECK(cmp == -1 || cmp == 0);
+        STACK_OF(X509_REVOKED) *rows = X509_CRL_get_REVOKED(old);
+        for (int i = 0; i < sk_X509_REVOKED_num(rows); i++) {
+            X509_REVOKED *r = X509_REVOKED_dup(sk_X509_REVOKED_value(rows, i));
+            CHECK(r && X509_CRL_add0_revoked(crl, r));
+        }
+        X509_CRL_free(old);
+    }
+    char *serial = field();
+    if (*serial) {
+        ASN1_INTEGER *sn = positive(serial);
+        X509_REVOKED *r = X509_REVOKED_new();
+        CHECK(r && X509_REVOKED_set_serialNumber(r, sn));
+        CHECK(X509_REVOKED_set_revocationDate(r, last) && X509_CRL_add0_revoked(crl, r));
+        ASN1_INTEGER_free(sn);
+    }
+    AUTHORITY_KEYID *id = authority(ca);
+    CHECK(X509_CRL_add1_ext_i2d(crl, NID_crl_number, number, 0, 0));
+    CHECK(X509_CRL_add1_ext_i2d(crl, NID_authority_key_identifier, id, 0, 0));
+    CHECK(X509_CRL_sign(crl, key, EVP_sha256()) > 0 && X509_CRL_verify(crl, key) == 1);
+    CHECK(PEM_write_bio_X509_CRL(out, crl));
+    AUTHORITY_KEYID_free(id);
+    ASN1_INTEGER_free(number);
+    ASN1_TIME_free(last);
+    ASN1_TIME_free(next);
+    X509_CRL_free(crl);
+    X509_free(ca);
+    EVP_PKEY_free(key);
+}
+
+static void bundle(int apple)
+{
+    EVP_PKEY *key = read_key();
+    X509 *leaf = read_cert();
+    X509 *ca = read_cert();
+    char *name = field();
+    char *password = field();
+    CHECK(*name && *password && X509_check_private_key(leaf, key) == 1);
+    CHECK(X509_verify(leaf, X509_get0_pubkey(ca)) == 1);
+    STACK_OF(X509) *chain = sk_X509_new_null();
+    CHECK(chain && sk_X509_push(chain, ca));
+    /* Retain the existing Apple profile format for ProfilesSettingsExt. */
+    int cipher = apple ? NID_pbe_WithSHA1And3_Key_TripleDES_CBC : NID_aes_256_cbc;
+    PKCS12 *p = PKCS12_create(password, name, key, leaf, chain, cipher, cipher, 50000, 50000, 0);
+    CHECK(p);
+    if (apple)
+        CHECK(PKCS12_set_mac(p, password, -1, NULL, 0, 50000, EVP_sha1()));
+    CHECK(i2d_PKCS12_bio(out, p));
+    PKCS12_free(p);
+    sk_X509_free(chain);
+    X509_free(ca);
+    X509_free(leaf);
+    EVP_PKEY_free(key);
+}
+
+int main(int argc, char **argv)
+{
+    CHECK(argc == 2);
+    len = fread(request, 1, sizeof(request), stdin);
+    CHECK(len && len < sizeof(request) && feof(stdin) && !ferror(stdin));
+    out = BIO_new(BIO_s_mem());
+    CHECK(out);
+    if (!strcmp(argv[1], "ca")) issue(1, 0, 0);
+    else if (!strcmp(argv[1], "server")) issue(0, 1, 0);
+    else if (!strcmp(argv[1], "ipv4")) issue(0, 1, 1);
+    else if (!strcmp(argv[1], "client")) issue(0, 0, 0);
+    else if (!strcmp(argv[1], "crl")) refresh();
+    else if (!strcmp(argv[1], "p12")) bundle(0);
+    else if (!strcmp(argv[1], "apple")) bundle(1);
+    else return 1;
+    CHECK(pos == len);
+    char *data;
+    long n = BIO_get_mem_data(out, &data);
+    CHECK(n > 0 && fwrite(data, 1, n, stdout) == (size_t)n && !fflush(stdout));
+    OPENSSL_cleanse(request, len);
+    BIO_free(out);
+    return 0;
+}
