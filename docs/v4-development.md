@@ -30,8 +30,28 @@ Listing returns a JSON object with rows. Failure returns an error, never an
 empty success. Disconnect returns ok or error. Never infer identity from a name.
 The ucode PPP hook writes private runtime files atomically. Older pppd
 configurations may still invoke sessions, which forwards the callback.
-The Python controller retains pidfd for disconnect until a native helper can
-preserve process identity across the final session check.
+The controller uses ppp-disconnect when installed alongside sessions. It pins
+the PID with pidfd_open before calling the fixed sessions verify-ppp entry point
+and only signals the pinned process after a successful live inventory check.
+Failure never falls back to a numeric PID signal. Transitional noarch builds
+without the helper retain Python pidfd handling.
+
+Build the production helper with `make -C src CC="$TARGET_CC"` on a Linux
+toolchain with pidfd syscall definitions. Do not put target binaries in the
+noarch package. SDK packaging is still pending.
+
+For the optional disposable Linux guest test, compile a test binary with the
+guest toolchain and copy it to the test checkout under dist:
+
+```sh
+mkdir -p dist
+cc -Os -Wall -Wextra -Werror -DSESSION_VERIFIER='"./sessions"' \
+    src/ppp-disconnect.c -o dist/test-ppp-disconnect
+python3 tests/native_ppp.py
+```
+
+The relative verifier is for the temporary test directory only. Never install
+the test binary. The test uses disposable child processes and synthetic SAs.
 
 parse-sa.uc accepts v2 or compat and reads at most 4 MiB of swanctl output
 plus one byte to detect overflow. It emits rows and distinct L2TP peer addresses.
@@ -46,7 +66,13 @@ stopping services or writing files. The response must include exactly six chains
 tests/firewall.py compares the ordered rules against a v3.4.0-r1 digest over
 136 synthetic configurations. On a test OpenWrt guest, run
 `python3 tests/nft_check.py` for additional nft check-only validation.
-This does not test packet forwarding or rollback of a live fw4 reload.
+Run `python3 tests/netns.py` separately as root in a disposable Linux guest
+with network namespace support, Python os.setns, ip-full, nft and ping.
+It creates isolated router, client and server namespaces and substitutes a
+test table for the system fw4 backend. It checks router, LAN and simulated
+Internet reachability for four policies and again after a post-commit error.
+This exercises real nftables forwarding and recovery. A live fw4 service
+reload and real tunneled traffic remain separate integration checks.
 
 ## Remaining gates
 

@@ -9,6 +9,8 @@ import subprocess
 import sys
 import time
 
+NATIVE = Path(__file__).with_name("ppp-disconnect")
+
 def parse(raw, group):
     proc = subprocess.run(["ucode", str(Path(__file__).with_name("parse-sa.uc")), group, "live"],
                           input=raw.encode(), capture_output=True, check=True, timeout=4)
@@ -27,7 +29,12 @@ def disconnect(group, token):
     if not present():
         return {"error": "会话已结束或已更换，请刷新"}
     kind, ident, _ = token.split("-")
-    if kind == "p":
+    if kind == "p" and NATIVE.exists():
+        # Transitional noarch builds without the native helper retain pidfd below.
+        result = subprocess.run([str(NATIVE), token], timeout=14, stdin=subprocess.DEVNULL)
+        if result.returncode:
+            return {"error": "会话已更换或无法安全断开"}
+    elif kind == "p":
         # A PPP call may share its IPsec transport. Pin the process before rechecking.
         fd = os.pidfd_open(int(ident))
         try:
@@ -47,7 +54,16 @@ def disconnect(group, token):
 
 
 if __name__ == "__main__":
-    if len(sys.argv) == 7:
+    if len(sys.argv) == 3 and sys.argv[1] == "verify-ppp":
+        token = sys.argv[2]
+        if not re.fullmatch(r"p-[0-9]+-[0-9]+", token):
+            sys.exit(2)
+        try:
+            sys.exit(0 if any(row["kind"] == "l2tp" and row["token"] == token
+                              for row in read("compat")) else 1)
+        except (OSError, ValueError, subprocess.SubprocessError):
+            sys.exit(1)
+    elif len(sys.argv) == 7:
         # Existing pppd options may still point to the old hook.
         os.execv(str(Path(__file__).with_name("ppp-up.uc")), sys.argv)
     elif len(sys.argv) in (2, 3) and sys.argv[1] in ("v2", "compat"):
