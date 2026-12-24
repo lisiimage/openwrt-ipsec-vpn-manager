@@ -37,7 +37,7 @@ class Config(unittest.TestCase):
             self.assertNotIn("psk", clean)
 
     def test_missing_files(self):
-        cfg = list(cases())[-1]
+        cfg = dict(list(cases())[-1], v2=False)
         result = subprocess.CompletedProcess([], 0, stdout=b'{"swan":"partial","ppp":{}}')
         with patch.object(subprocess, "run", return_value=result), self.assertRaises(app["Problem"]):
             app["service_config"](cfg)

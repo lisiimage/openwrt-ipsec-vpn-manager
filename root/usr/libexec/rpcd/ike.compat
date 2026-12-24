@@ -88,11 +88,6 @@ def put(path, data):
             Path(f.name).unlink(missing_ok=True)
 
 
-DEFAULTS = dict(first="", last="", extra="", legacy=False, restrict=False,
-                proxy=False, dnsPort=5333, tcpPort=5331, udpPort=5332,
-                mark=101, dnsTargets="", mss=0)
-
-
 def detected_proxy():
     if not Path("/etc/config/homeproxy").is_file():
         return {}
@@ -104,148 +99,42 @@ def detected_proxy():
         return {}
 
 
-def profile(c):
-    raw = c.get("profile", {})
-    require(isinstance(raw, dict) and raw.keys() <= DEFAULTS.keys(), "未知高级设置")
-    p = {**DEFAULTS, **raw}
-    for key, default in DEFAULTS.items():
-        require(type(p[key]) is type(default), "高级设置类型错误")
-    ports = [p[k] for k in ("dnsPort", "tcpPort", "udpPort")]
-    require(len(set(ports)) == 3 and all(1024 <= n <= 65535 and n not in (1701,4500) for n in ports),
-            "代理端口须不同，使用 1024–65535，避开 VPN 端口")
-    require(0 < p["mark"] <= 0xffffffff, "UDP mark 无效")
-    require(not p["mss"] or 536 <= p["mss"] <= 1460, "MSS 须为 0 或 536–1460")
+def checked_profile(op, c, facts=None):
     try:
-        if p["first"] or p["last"]:
-            n = ipaddress.IPv4Network(c["pool"])
-            require(n.prefixlen == 24 and n.network_address < ipaddress.IPv4Address(p["first"])
-                    <= ipaddress.IPv4Address(p["last"]) < n.broadcast_address, "范围须在 IKEv2 /24 内且按升序")
-        targets = p["dnsTargets"].split()
-        require(len(targets) <= 8, "最多 8 个额外 DNS 地址")
-        for addr in targets + ([p["extra"]] if p["extra"] else []):
-            a = ipaddress.IPv4Address(addr)
-            require(not (a.is_loopback or a.is_multicast or a.is_unspecified or a.is_reserved), "请使用单播 IPv4")
-    except ValueError:
-        raise Problem("请核对起止地址、额外监听地址和 DNS 地址")
-    if c.get("v2") and p["proxy"]:
-        access = c.get("access") or {}
-        require(access.get("internet") and access.get("home"), "HomeProxy 需要同时允许互联网和家庭局域网")
-    return p
+        response = subprocess.run(["ucode", str(SESSIONS.with_name("validate.uc")), op],
+                                  input=json.dumps(dict(config=c, facts=facts)).encode(),
+                                  capture_output=True, check=True, timeout=4)
+        result = json.loads(response.stdout)
+    except (OSError, ValueError, subprocess.SubprocessError):
+        raise Problem("无法执行配置校验") from None
+    require(isinstance(result, dict), "校验响应无效")
+    require(isinstance(result.get("profile"), dict), result.get("error", "配置无效"))
+    return result["profile"]
+
+
+def profile(c):
+    fields = ("profile", "v2", "pool", "access")
+    return checked_profile("profile", {k: c[k] for k in fields if k in c})
 
 
 def validate(c):
-    p = profile(c)
-    require(len(c["users"]) <= 128, "最多允许 128 名用户")
-    for k in ("address", "dns", "lpool", "xpool", "out"):
-        require(isinstance(c[k], str) and len(c[k]) <= 32, "参数过长")
-    for v in [c, *c["users"].values()]:
-        require(all(type(v[k]) is bool for k in ("l2tp", "xauth")), "权限无效")
-    for name, u in c["users"].items():
-        require(
-            re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9_.-]{0,39}", name), "用户名格式错误"
+    facts = {}
+    if enabled(c):
+        raw = run("ip", "-4", "addr", "show")
+        policy = c.get("access")
+        devices = [c.get("out"), policy.get("lan") if isinstance(policy, dict) else None]
+        advanced = c.get("profile")
+        facts = dict(
+            addresses=re.findall(r"inet ([0-9.]+)(?:/| peer )", raw),
+            devices=[dev for dev in devices if isinstance(dev, str)
+                     and re.fullmatch(r"[a-zA-Z0-9_.-]{1,15}", dev)
+                     and dev not in (".", "..") and (Path("/sys/class/net") / dev).is_dir()],
+            routes=run("ip", "-4", "route", "show"),
+            pools=run("swanctl", "--list-pools", "--raw"),
+            proxy=detected_proxy() if c.get("v2") and isinstance(advanced, dict)
+                  and advanced.get("proxy") else {},
         )
-        require(
-            re.fullmatch(r"[A-Za-z0-9_+@%.,:!=-]{12,96}", u["password"]),
-            "密码须为 12 至 96 位，限字母、数字及 _+@%.,:!=-",
-        )
-    if c["psk"] or c["l2tp"] or c["xauth"]:
-        require(
-            re.fullmatch(r"[A-Za-z0-9_+@%.,:!=-]{24,96}", c["psk"]),
-            "PSK 须为 24 至 96 位，限字母、数字及 _+@%.,:!=-",
-        )
-    require(type(c.get("v2", False)) is bool, "IKEv2 开关无效")
-    if not enabled(c):
-        return
-    if c.get("v2"):
-        require(
-            len(c["host"]) <= 253
-            and all(
-                re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9-]{0,62}", label)
-                for label in c["host"].split(".")
-            ),
-            "服务器域名无效",
-        )
-    for k in ("address", "dns"):
-        try:
-            a = ipaddress.IPv4Address(c[k])
-        except ValueError:
-            raise Problem("监听地址和 DNS 必须填写 IPv4")
-        require(
-            not (a.is_unspecified or a.is_multicast or a.is_loopback or a.is_reserved),
-            "请输入单播 IPv4",
-        )
-    require(
-        c["address"] in re.findall(r"inet ([0-9.]+)(?:/| peer )", run("ip", "-4", "addr", "show")),
-        "监听地址必须是本机 IPv4",
-    )
-    if c.get("v2") and p["proxy"]:
-        detected = detected_proxy()
-        require(detected and all(p[k] == v for k, v in detected.items()), "请核对 HomeProxy 的端口和 mark")
-    if c.get("v2") and p["extra"]:
-        require(p["extra"] in re.findall(r"inet ([0-9.]+)(?:/| peer )", run("ip","-4","addr","show")), "额外监听地址不在本机")
-    devices = [c["out"]] if c["out"] else []
-    if "access" in c:
-        policy = c["access"]
-        require(isinstance(policy, dict) and set(policy) == {"internet", "home", "lan"}
-                and type(policy["internet"]) is bool and type(policy["home"]) is bool
-                and isinstance(policy["lan"], str), "访问权限无效")
-        require(not policy["internet"] or c["out"], "请选择互联网出口")
-        require(not policy["home"] or policy["lan"], "请选择家庭局域网接口")
-        if policy["lan"]:
-            devices.append(policy["lan"])
-    for dev in devices:
-        require(
-            re.fullmatch(r"[a-zA-Z0-9_.-]{1,15}", dev)
-            and dev not in (".", "..", "lo")
-            and (Path("/sys/class/net") / dev).is_dir(),
-            "出口设备无效",
-        )
-    try:
-        nets = [
-            ipaddress.IPv4Network(c[k])
-            for k in (("lpool", "xpool", "pool") if c.get("v2") else ("lpool", "xpool"))
-        ]
-    except ValueError:
-        raise Problem("请输入有效的私有 /24 网段")
-    require(
-        not any(n.overlaps(o) for i, n in enumerate(nets) for o in nets[:i]),
-        "地址池重叠",
-    )
-    routes = run("ip", "-4", "route", "show").splitlines()
-    pools = run("swanctl", "--list-pools", "--raw")
-    for name, base, size in re.findall(
-        r"([^\s{}]+) \{base=([0-9.]+) size=(\d+)", pools
-    ):
-        if name in ("im-xpool", "im-v2pool"):
-            continue
-        first = int(ipaddress.IPv4Address(base))
-        last = first + int(size) - 1
-        for net in nets:
-            require(
-                last < int(net.network_address) or first > int(net.broadcast_address),
-                "与现有 IPsec 地址池重叠",
-            )
-    for net in nets:
-        require(
-            net.prefixlen == 24
-            and any(
-                net.subnet_of(ipaddress.ip_network(n))
-                for n in ("10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16")
-            ),
-            "请使用私有 /24 网段",
-        )
-        for line in routes:
-            if re.match(r"^\d+[.].*/\d+ ", line):
-                require(
-                    not net.overlaps(ipaddress.ip_network(line.split()[0])),
-                    "地址池与现有路由重叠",
-                )
-    for k in ("l2tp", "xauth"):
-        if c[k]:
-            require(
-                any(u[k] for u in c["users"].values()),
-                "请先添加授权用户，移除最后一名用户前请先关闭协议",
-            )
+    checked_profile("validate", c, facts)
 
 
 def service_config(c):
@@ -287,7 +176,7 @@ def ppp(c):
 def firewall(c):
     fields = ("address", "dns", "out", "pool", "lpool", "xpool", "l2tp", "xauth", "v2", "access")
     data = {key: c[key] for key in fields if key in c}
-    data["profile"] = profile(c) if c.get("v2") else DEFAULTS
+    data["profile"] = profile(c) if c.get("v2") else {"proxy": False, "restrict": False}
     if data["profile"]["proxy"]:
         data["targets"] = sorted({c["dns"], *data["profile"]["dnsTargets"].split()})
     result = subprocess.run(["ucode", str(SESSIONS.with_name("firewall.uc"))],
