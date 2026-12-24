@@ -194,5 +194,27 @@ The package alone does not provide the LuCI application. Use an isolated
 guest to test the extracted helpers in dist/ before installation. Run
 `TEST_NATIVE_ARCHIVE=1 sh tests/run.sh` as well as the native and restore tests
 above. This additionally checks a backup over 4 MiB and a failed helper.
-With ike-archive present the wizard creates backups without invoking Python.
-Preview, restore validation and activation still require the Python adapter.
+With ike-archive installed, the wizard uses ucode and OpenSSL to create
+and open archives. The digest is calculated by sha256sum on the same bytes
+submitted to OpenSSL. Restore rechecks the digest, requires an empty instance
+and keeps the upload available for retry on application failure.
+
+## Recovery and removal
+
+Configuration-only saves without a CA use the same commit and rollback
+logic as ike.compat. Configuration-only backups can be previewed and restored
+without Python when the native archive helper is installed. Archives with a
+CA still use Python to validate identities, refresh expired CRLs and publish
+credentials. The Python adapter remains necessary for certificate operations.
+The internal validatedArchive call is never exposed as a public RPC method.
+
+The CLI-only retire operation removes the managed connection, four managed
+PEM files and temporary transfers while preserving the JSON state. Failed
+credential reloads trigger restoration of the saved files and service state.
+Temporary downloads are discarded even if retirement fails.
+
+Run `TEST_NATIVE_ARCHIVE=1 python3 tests/wizard.py` to exercise the
+configuration-only path with the Python adapter removed from the fixture.
+The isolated restore lab also previews a legacy archive, checks both SHA-256
+digests, injects a firewall reload failure and retries with the same upload.
+These tests exercise process-level errors. They do not simulate power loss.

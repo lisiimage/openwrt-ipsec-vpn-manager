@@ -144,10 +144,18 @@ def restore_data(blob, key, digest=None):
         not STATE.exists() and not CONFIG.exists(), "仅可恢复到空实例，禁止覆盖现有配置"
     )
     db, c = decrypt(blob, key)
+    expected = hashlib.sha256(blob).hexdigest()
+    if digest is not None:
+        require(secrets.compare_digest(digest, expected), "预览后备份文件已变化")
+    return dict(restore_payload(db, c, digest is not None), digest=expected)
+
+
+def restore_payload(db, c, restore):
+    require(not STATE.exists() and not CONFIG.exists(), "仅可恢复到空实例，禁止覆盖现有配置")
     p = pki()
     now = dt.datetime.now(dt.timezone.utc).replace(microsecond=0)
     metadata = {}
-    if db:
+    if db is not None:
         inv = p["validate"](db, now, True)
         metadata = {k: inv[k] for k in ("host", "fingerprint", "crlNumber")}
         metadata["clients"] = len(inv["clients"])
@@ -157,11 +165,9 @@ def restore_data(blob, key, digest=None):
         if p["crl_of"](db).next_update_utc <= now:
             p["refresh"](db, now)
     check_config(c, db)
-    expected = hashlib.sha256(blob).hexdigest()
-    if digest is not None:
-        require(secrets.compare_digest(digest, expected), "预览后备份文件已变化")
+    if restore:
         activate(db, c)
-    return dict(ok=True, digest=expected, **metadata, **public(c))
+    return dict(ok=True, **metadata, **public(c))
 
 
 def activate(db, c):
@@ -179,24 +185,45 @@ def activate(db, c):
     for kind in ("private", "x509", "x509ca", "x509crl"):
         files.append(Path("/etc/swanctl") / kind / "ike-manager.pem")
     previous = {f: f.read_bytes() if f.exists() else None for f in files}
+    init = "/etc/init.d/ike-compat"
+    enable = False
+    if C["enabled"](c):
+        status = subprocess.run([init, "enabled"], stdin=subprocess.DEVNULL,
+                                capture_output=True, timeout=18).returncode
+        require(status in (0, 1), "无法确认服务自启状态")
+        enable = status == 1
+    attempted = False
     try:
         if db:
             p["publish"](db)
             p["atomic"](STATE, json.dumps(db).encode())
         if C["enabled"](c) or C["enabled"](old):
-            C["run"]("/etc/init.d/ike-compat", "enable")
+            if enable:
+                attempted = True
+                C["run"](init, "enable")
             bridge("apply", c, old)
         p["atomic"](CONFIG, json.dumps(c).encode())
     except Exception:
+        failed = False
         for f, raw in previous.items():
-            if raw is None:
-                f.unlink(missing_ok=True)
-            else:
-                p["atomic"](f, raw)
+            try:
+                if raw is None:
+                    f.unlink(missing_ok=True)
+                else:
+                    p["atomic"](f, raw)
+            except Exception:
+                failed = True
         try:
             bridge("apply", old, c)
         except Exception:
-            raise C["Problem"]("已恢复原文件，服务回滚未确认，请检查 fw4 和 swanctl")
+            failed = True
+        if attempted:
+            try:
+                C["run"](init, "disable")
+            except Exception:
+                failed = True
+        if failed:
+            raise C["Problem"]("回滚未确认，请检查配置、自启状态、fw4 和 swanctl")
         raise
 
 
@@ -236,10 +263,10 @@ def network_defaults():
 
 
 def manage(op, q):
+    if op == "validatedArchive":
+        return restore_payload(q["db"], q["config"], q["restore"])
     if op == "save":
         return configure(q)
-    if op == "retire":
-        return retire()
     if op == "backup":
         require(len(list(CACHE.iterdir())) < 8, "临时文件过多，稍后再试")
         blob, key = backup()
@@ -253,19 +280,6 @@ def manage(op, q):
     if op == "restore":
         f.unlink()
     return res
-
-
-def retire():
-    old = config()
-    if C["enabled"](old) or C["CONF"].exists():
-        bridge("apply", dict(C["EMPTY"]), old)
-    for kind in ("private", "x509", "x509ca", "x509crl"):
-        (Path("/etc/swanctl") / kind / "ike-manager.pem").unlink(missing_ok=True)
-    C["run"]("swanctl", "--load-creds", "--noprompt")
-    if CACHE.exists():
-        for f in CACHE.iterdir():
-            f.unlink()
-    return dict(ok=True)
 
 
 if __name__ == "__main__":

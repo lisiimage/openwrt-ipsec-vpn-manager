@@ -194,6 +194,33 @@ export function deploy(next, prior) {
     if (c.l2tp) lns('start', c.address);
 }
 
+// CLI removal only. Keep the protected JSON state for a later reinstall.
+export function retire() {
+    let old = config(), active = enabled(old) || !!fs.lstat(conf);
+    let saved = {};
+    for (let kind in ['private','x509','x509ca','x509crl']) {
+        let path = '/etc/swanctl/' + kind + '/ike-manager.pem';
+        saved[path] = read(path, 16777216);
+    }
+    try {
+        if (active) deploy(empty(), old);
+        for (let path in keys(saved)) put(path, null);
+        run(['swanctl','--load-creds','--noprompt']);
+    } catch (e) {
+        let failed = false;
+        for (let path, raw in saved) {
+            try { put(path, raw); } catch (ignored) { failed = true; }
+        }
+        try {
+            if (active) deploy(old, empty());
+            else run(['swanctl','--load-creds','--noprompt']);
+        } catch (ignored) { failed = true; }
+        require(!failed, '卸载清理失败，服务回滚未确认');
+        die(e.message);
+    }
+    return {ok:true};
+}
+
 function session(token) {
     let args = [lib + '/sessions', 'compat'];
     if (token != null) push(args, token);
@@ -226,6 +253,31 @@ function status(c) {
                 push(lines, line);
     result.log = join('\n', slice(lines, -30));
     return result;
+}
+
+export function commitConfig(c, old, autostart) {
+    let active = enabled(c) || enabled(old);
+    let change = sprintf('%J', c) !== sprintf('%J', old);
+    let enable = autostart && enabled(c);
+    let wasEnabled = enable && command(['/etc/init.d/ike-compat','enabled']).rc === 0;
+    let deployed = false;
+    try {
+        if (enable && !wasEnabled) run(['/etc/init.d/ike-compat','enable']);
+        if (active) {
+            deployed = true;
+            deploy(c, old);
+        }
+        if (change || !fs.lstat(state)) put(state, sprintf('%J', c), true);
+    } catch (e) {
+        let failed = false;
+        if (deployed) {
+            try { deploy(old, c); } catch (rollback) { failed = true; }
+        }
+        if (enable && !wasEnabled && command(['/etc/init.d/ike-compat','disable']).rc !== 0) failed = true;
+        require(!failed, '配置应用失败，服务回滚未确认，请检查 fw4 和 swanctl');
+        die(e.message);
+    }
+    return {ok:true};
 }
 
 export function main(op, q) {
@@ -270,26 +322,5 @@ export function main(op, q) {
         require(!match(run(['netstat','-lnu']), /:1701[[:space:]]/), 'UDP 1701 已占用，请先检查其他 L2TP 服务');
         require(command(['/etc/init.d/xl2tpd','enabled']).rc === 1, '请先检查并停用独立 xl2tpd 自启');
     }
-    let active = enabled(c) || enabled(old);
-    let change = sprintf('%J', c) !== sprintf('%J', old);
-    let enable = op != 'boot' && op != 'rebind' && enabled(c);
-    let wasEnabled = enable && command(['/etc/init.d/ike-compat','enabled']).rc === 0;
-    let deployed = false;
-    try {
-        if (enable && !wasEnabled) run(['/etc/init.d/ike-compat','enable']);
-        if (active) {
-            deployed = true;
-            deploy(c, old);
-        }
-        if (change) put(state, sprintf('%J', c), true);
-    } catch (e) {
-        let failed = false;
-        if (deployed) {
-            try { deploy(old, c); } catch (rollback) { failed = true; }
-        }
-        if (enable && !wasEnabled && command(['/etc/init.d/ike-compat','disable']).rc !== 0) failed = true;
-        require(!failed, '配置应用失败，服务回滚未确认，请检查 fw4 和 swanctl');
-        die(e.message);
-    }
-    return {ok:true};
+    return commitConfig(c, old, op != 'boot' && op != 'rebind');
 }

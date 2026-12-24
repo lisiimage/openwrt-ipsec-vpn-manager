@@ -2,8 +2,8 @@
 'use strict';
 import * as fs from 'fs';
 import { acquire, read, run, request, command, require, message } from '../ike-manager/runtime.uc';
-import { home, state, config, profile, detected } from '../ike-manager/compat.uc';
-import { transfer, prepare, backup } from '../ike-manager/transfers.uc';
+import { home, state, config, profile, detected, empty, resolve, validate, stockIdle, commitConfig, retire } from '../ike-manager/compat.uc';
+import { transfer, prepare, backup, unpack, clearTransfers } from '../ike-manager/transfers.uc';
 
 const lib = fs.dirname(sourcepath()) + '/../ike-manager';
 const methods = {
@@ -53,8 +53,46 @@ function candidate(q) {
     return {config:c, host:q.host};
 }
 
+function checkConfig(c) {
+    let defaults = empty();
+    for (let k in keys(c))
+        require(k in defaults || index(['listen','access','profile'], k) >= 0, '配置字段无效');
+    require(c.v2 === false && type(c.users) == 'object', '缺少服务器证书或账号配置无效');
+    resolve(c);
+    validate(c);
+    if (c.l2tp && !config().l2tp) {
+        require(!match(run(['netstat','-lnu']), /:1701[[:space:]]/), 'UDP 1701 已占用');
+        require(!stockIdle(), '请先释放系统 L2TP 端口');
+    }
+}
+
+function recover(q, restore) {
+    require(!fs.lstat(home + '/state.json') && !fs.lstat(state), '仅可恢复到空实例，禁止覆盖现有配置');
+    let data = unpack(lib + '/ike-archive', q, restore);
+    let c = data.legacy ? empty() : data.config;
+    let result;
+    if (data.pki !== null) {
+        // The adapter still validates the CA, CRL and leaf identities under our lock.
+        result = request(['/usr/bin/python3', lib + '/archive.py'],
+                         {op:'validatedArchive', args:{db:data.pki, config:c, restore}}, 480000, true);
+    } else {
+        checkConfig(c);
+        result = {ok:true, profile:profile(c), access:c.access, accounts:length(keys(c.users)), hasPsk:!!c.psk};
+        for (let k in ['v2','l2tp','xauth','listen','address','pool','lpool','xpool','dns','out'])
+            result[k] = c[k] ?? '';
+        if (restore) commitConfig(c, empty(), true);
+    }
+    result.digest = data.digest;
+    if (restore) transfer('discard', q);
+    return result;
+}
+
 function main(op, q) {
     if (op == 'status') return status();
+    if (op == 'retire') {
+        clearTransfers();
+        return retire();
+    }
     if (index(['begin','read','append','discard'], op) >= 0) return transfer(op, q);
     if (op == 'backup' && fs.lstat(lib + '/ike-archive')) {
         let raw = read(home + '/state.json', 16777216);
@@ -63,8 +101,18 @@ function main(op, q) {
         require(raw == null || type(db) == 'object', '证书状态无效');
         return backup(lib + '/ike-archive', db, config());
     }
-    if (op == 'save') q = candidate(q);
-    else if (op != 'retire') prepare();
+    if ((op == 'preview' || op == 'restore') && fs.lstat(lib + '/ike-archive'))
+        return recover(q, op == 'restore');
+    if (op == 'save') {
+        q = candidate(q);
+        if (!q.host && !fs.lstat(home + '/state.json')) {
+            let c = q.config;
+            require(c.xauth || c.l2tp || fs.lstat(state), '请选择协议或填写服务器地址');
+            c.host = '';
+            checkConfig(c);
+            return commitConfig(c, config(), true);
+        }
+    } else prepare();
     return request(['/usr/bin/python3', lib + '/archive.py'], {op, args:q}, 480000, true);
 }
 

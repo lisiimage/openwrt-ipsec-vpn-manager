@@ -1,6 +1,7 @@
 """End-to-end setup RPC with disposable identities, private charon and nftables."""
 import base64
 import json
+import hashlib
 import os
 import runpy
 import shutil
@@ -34,6 +35,14 @@ def exercise(tmp):
         path = bindir / name
         path.write_text("#!/bin/sh\nexit 0\n")
         path.chmod(0o700)
+    (bindir / "ike-compat").write_text("""#!/bin/sh
+flag="$(dirname "$0")/enabled"
+case "$1" in
+    enabled) test -f "$flag";;
+    enable) touch "$flag";;
+    disable) rm -f "$flag";;
+esac
+""")
     # The system fw4 configuration is never read or reloaded.
     fw = bindir / "fw4"
     fw.write_text("""#!/usr/bin/python3
@@ -41,6 +50,9 @@ from pathlib import Path
 import subprocess,sys
 root = Path(__file__).resolve().parents[1] / 'rules'
 script = 'delete table inet fw4\\ntable inet fw4 {\\n'
+if sys.argv[1] == "reload" and (root / "fault").exists():
+    (root / "fault").unlink()
+    sys.exit(1)
 for name, hook in %r.items():
     f = root / name / '60-ike-compat.nft'
     script += 'chain ' + name + ' { type ' + hook + '; policy accept;\\n'
@@ -95,12 +107,37 @@ subprocess.run(args + ['-f','-'], input=script + '}\\n', text=True, check=True)
     rpc("retire")
     # Only the private test state is moved aside. Retire preserves it by design.
     home.rename(tmp / "original")
-    token = rpc("begin")["token"]
-    for offset in range(0, len(data), 12288):
-        rpc("append", token=token, offset=offset, data=base64.b64encode(data[offset:offset+12288]).decode())
+    def upload(blob):
+        token = rpc("begin")["token"]
+        for offset in range(0, len(blob), 12288):
+            rpc("append", token=token, offset=offset,
+                data=base64.b64encode(blob[offset:offset+12288]).decode())
+        return token
+
+    from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+    key, iv = os.urandom(32), os.urandom(12)
+    legacy = iv + AESGCM(key).encrypt(iv, original, b"ike-pki-v1")
+    old_token = upload(legacy)
+    old = rpc("preview", token=old_token, key=base64.b64encode(key).decode())
+    if old["revoked"] != 1 or old["fingerprint"] != ca or old["digest"] != hashlib.sha256(legacy).hexdigest():
+        raise RuntimeError("legacy preview mismatch")
+    rpc("discard", token=old_token)
+    token = upload(data)
     preview = rpc("preview", token=token, key=backup["password"])
     if preview["revoked"] != 1 or preview["fingerprint"] != ca:
         raise RuntimeError("unexpected preview")
+    if preview["digest"] != hashlib.sha256(data).hexdigest():
+        raise RuntimeError("archive digest mismatch")
+    flag = bindir / "enabled"
+    flag.unlink()
+    (rules / "fault").touch()
+    try:
+        rpc("restore", token=token, key=backup["password"], digest=preview["digest"])
+    except RuntimeError:
+        if (rules / "fault").exists() or flag.exists() or (home / "state.json").exists() or (home / "compat.json").exists():
+            raise RuntimeError("failed restore left state or autostart enabled")
+    else:
+        raise RuntimeError("firewall failure was ignored")
     rpc("restore", token=token, key=backup["password"], digest=preview["digest"])
     if json.loads((home / "state.json").read_bytes()) != json.loads(original):
         raise RuntimeError("PKI changed")

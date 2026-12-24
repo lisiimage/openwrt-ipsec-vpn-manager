@@ -29,6 +29,8 @@ class Wizard(unittest.TestCase):
                 (self.lab / "usr/libexec").symlink_to(self.lab, target_is_directory=True)
                 shutil.copy(rpc.BASE.parent / "sbin/ike-pki", self.lab / "usr/sbin/ike-pki")
             path.write_text(text)
+        compat = self.lib / "compat.uc"
+        compat.write_text(compat.read_text().replace("/etc/swanctl/", str(self.lab / "swan") + "/"))
         self.cache = self.lab / "cache"
         if os.environ.get("TEST_NATIVE_ARCHIVE") == "1":
             shutil.copy("dist/ike-archive", self.lib / "ike-archive")
@@ -107,7 +109,47 @@ class Wizard(unittest.TestCase):
         plain = aes.decrypt(body[:12], body[12:], header)
         self.assertTrue(json.loads(plain)["pki"] == db)
 
+    def test_retire_rollback(self):
+        (self.lib / "archive.py").unlink()
+        token = self.call("begin")["token"]
+        path = self.lab / "swan/private/ike-manager.pem"
+        path.parent.mkdir(parents=True)
+        path.write_bytes(b"synthetic credential")
+        other = path.with_name("other.pem")
+        other.write_bytes(b"unrelated")
+        self.state.write_text(json.dumps(dict(users={})))
+        cmd = self.lab / "bin/swanctl"
+        cmd.write_text("#!/bin/sh\nif [ -f $LAB/fault ]; then /bin/rm $LAB/fault; exit 1; fi\n")
+        (self.lab / "fault").touch()
+        def retire():
+            return subprocess.run([self.setup, "retire"], env=self.env, capture_output=True, timeout=10)
+        self.assertNotEqual(retire().returncode, 0)
+        self.assertEqual(path.read_bytes(), b"synthetic credential")
+        self.assertEqual(retire().returncode, 0)
+        self.assertFalse(path.exists())
+        self.assertTrue(self.state.exists())
+        self.assertFalse((self.cache / token).exists())
+        self.assertEqual(other.read_bytes(), b"unrelated")
+
+    def test_config_rollback(self):
+        (self.lib / "archive.py").unlink()
+        cfg = dict(self.cfg, v2=False, host="", out="", lan="", home=False, internet=False,
+                   pool="10.218.12.0/24", name="Lab", password=rpc.SECRET, profile="")
+        (self.lab / "fault").touch()
+        self.assertIn("error", self.call("save", **cfg))
+        self.assertFalse(self.state.exists())
+        trace = (self.lab / "trace").read_text()
+        self.assertIn("ike-compat disable", trace)
+        self.assertNotIn(rpc.SECRET, trace)
+        self.assertEqual(self.call("save", **cfg), {"ok": True})
+        original = self.state.read_bytes()
+        (self.lab / "fault").touch()
+        self.assertIn("error", self.call("save", **dict(cfg, name="", xauth=False)))
+        self.assertEqual(self.state.read_bytes(), original)
+
     def test_backup_and_restore(self):
+        if os.environ.get("TEST_NATIVE_ARCHIVE") == "1":
+            (self.lib / "archive.py").unlink()
         cfg = dict(self.cfg, v2=False, host="", out="", lan="", home=False, internet=False,
                    pool="10.218.12.0/24", name="Lab", password=rpc.SECRET, profile="")
         self.assertEqual(self.call("save", **cfg), {"ok": True})
@@ -127,6 +169,10 @@ class Wizard(unittest.TestCase):
         self.assertIn("digest", preview)
         self.assertIn("error", self.call("restore", token=token, key=archive["password"], digest="bad"))
         self.assertFalse(self.state.exists())
+        (self.lab / "fault").touch()
+        self.assertIn("error", self.call("restore", token=token, key=archive["password"], digest=preview["digest"]))
+        self.assertFalse(self.state.exists())
+        self.assertTrue((self.cache / token).is_file())
         answer = self.call("restore", token=token, key=archive["password"], digest=preview["digest"])
         self.assertTrue(answer["ok"])
         self.assertEqual(json.loads(self.state.read_text()), saved)
