@@ -10,7 +10,6 @@ import subprocess
 import sys
 import syslog
 import tempfile
-import time
 from pathlib import Path
 
 HOME = Path("/etc/ike-manager")
@@ -255,6 +254,18 @@ def reload_services(c, old):
     require(reply.get("ok") is True, reply.get("error", "服务加载失败"))
 
 
+def lns(op, address=""):
+    try:
+        proc = subprocess.run(["ucode", str(SESSIONS.with_name("lns.uc")), op, address],
+                              stdin=subprocess.DEVNULL, capture_output=True, timeout=35)
+        result = json.loads(proc.stdout)
+    except (ValueError, OSError, subprocess.SubprocessError):
+        raise Problem("无法确认 L2TP 服务状态") from None
+    require(isinstance(result, dict), "L2TP 服务响应无效")
+    require(proc.returncode == 0 and result.get("ok") is True,
+            result.get("error", "L2TP 服务操作失败"))
+
+
 def deploy(c, old):
     rendered = firewall(c)
     conf, files = service_config(c)
@@ -265,38 +276,16 @@ def deploy(c, old):
     if files and (RUN / "lns.conf").exists():
         changed = changed or (RUN / "lns.conf").read_text() != files["lns.conf"]
     if changed or not files:
-        subprocess.run(["/etc/init.d/ike-lns", "stop"], capture_output=True, timeout=10)
+        lns("stop")
     for k in ("chap", "options", "lns.conf"):
         put(RUN / k, files.get(k))
     apply_rules(rendered)
     if files:
-        require(
-            "ipsec in reqid 27101"
-            in run("nft", "list", "chain", "inet", "fw4", "input"),
-            "L2TP 防火墙未就绪",
-        )
-        require(
-            "ipsec out reqid 27101"
-            in run("nft", "list", "chain", "inet", "fw4", "output"),
-            "L2TP 出站保护未就绪",
-        )
+        lns("guard", c["address"])
     put(CONF, conf)
     reload_services(c, old)
     if files:
-        if (
-            changed
-            or subprocess.call(
-                ["/etc/init.d/ike-lns", "running"], stdout=subprocess.DEVNULL
-            )
-            != 0
-        ):
-            run("/etc/init.d/ike-lns", "start")
-
-        time.sleep(0.3)
-        require(
-            c["address"] + ":1701" in run("netstat", "-lnu"),
-            "L2TP 未监听，请检查已有进程",
-        )
+        lns("start", c["address"])
 
 
 def session_request(*args):

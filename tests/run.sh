@@ -12,3 +12,4 @@ python3 tests/rollback.py
 python3 tests/config.py
 python3 tests/reload.py
 python3 tests/validation.py
+python3 tests/lifecycle.py

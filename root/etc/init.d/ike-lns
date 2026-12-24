@@ -3,7 +3,7 @@ USE_PROCD=1
 start_service() {
     local d=/var/run/ike-compat
     [ -s "$d/lns.conf" ] || return 1
-    nft list chain inet fw4 input | grep -q 'ipsec in reqid 27101' || return 1
+    ucode /usr/libexec/ike-manager/lns.uc guard >/dev/null || return 1
     procd_open_instance
     procd_set_param command /usr/sbin/xl2tpd -D -c "$d/lns.conf" -p "$d/pid" -C "$d/control"
     procd_set_param file "$d/lns.conf" "$d/chap" "$d/options"

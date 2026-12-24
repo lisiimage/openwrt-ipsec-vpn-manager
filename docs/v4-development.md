@@ -103,6 +103,23 @@ It starts a separate charon with private runtime and swanctl mounts, generates
 temporary credentials and verifies all eight profile combinations and their
 address pools. This does not establish client tunnels or start xl2tpd.
 
+## Validation and L2TP
+
+validate.uc handles profile, account, address-pool and route constraints.
+The controller supplies a network snapshot. The profile-only request excludes
+accounts and the PSK. Run the v4 tests/validation.py file with argument
+Validation.test_matrix from either checkout to compare the 105 common cases.
+
+lns.uc checks both managed IPsec accept rules and the matching fallback drops
+before starting the LNS. Listener readiness requires the configured address
+and UDP port 1701 on a socket owned by the managed xl2tpd process. The init
+script also runs the guard when starting independently of LuCI.
+
+Run `python3 tests/lns_lab.py` in the same disposable guest as charon_lab.py.
+It uses private mounts and a network namespace, a real nftables table and
+a foreground xl2tpd. It substitutes service-control responses for procd,
+checks missing rules and an unrelated socket, and does not connect clients.
+
 ## Remaining gates
 
 - Migrate remaining process and network operations with rollback tests in an isolated network.
