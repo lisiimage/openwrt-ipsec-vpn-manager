@@ -28,7 +28,10 @@ The manager calls sessions v2 and the compatibility RPC calls sessions compat.
 An optional second argument identifies a single live session to disconnect.
 Listing returns a JSON object with rows. Failure returns an error, never an
 empty success. Disconnect returns ok or error. Never infer identity from a name.
-The PPP hook still owns runtime files and uses pidfd for disconnect.
+The ucode PPP hook writes private runtime files atomically. Older pppd
+configurations may still invoke sessions, which forwards the callback.
+The Python controller retains pidfd for disconnect until a native helper can
+preserve process identity across the final session check.
 
 parse-sa.uc accepts v2 or compat and reads at most 4 MiB of swanctl output
 plus one byte to detect overflow. It emits rows and distinct L2TP peer addresses.
@@ -36,9 +39,18 @@ An IPsec transport alone does not establish that a PPP user is online.
 The test-only Python reference preserves v3 parser behavior on synthetic inputs.
 Only the expected child name and reqid contribute to the new counters.
 
+## Firewall validation
+
+The Python controller passes validated network fields to firewall.uc before
+stopping services or writing files. The response must include exactly six chains.
+tests/firewall.py compares the ordered rules against a v3.4.0-r1 digest over
+136 synthetic configurations. On a test OpenWrt guest, run
+`python3 tests/nft_check.py` for additional nft check-only validation.
+This does not test packet forwarding or rollback of a live fw4 reload.
+
 ## Remaining gates
 
-- Migrate PPP and network operations with rollback tests in an isolated network.
+- Migrate remaining process and network operations with rollback tests in an isolated network.
 - Separate setup transactions from PKI callbacks and verify interrupted writes.
 - Check both archive formats against the new crypto implementation, including
   revoked devices, before replacing any signing or recovery path.

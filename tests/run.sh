@@ -7,3 +7,4 @@ python3 tests/setup.py
 python3 tests/sessions.py
 python3 tests/parse_sa.py
 python3 tests/ppp.py
+python3 tests/firewall.py
