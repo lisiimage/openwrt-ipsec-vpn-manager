@@ -78,6 +78,31 @@ Internet reachability for four policies and again after a post-commit error.
 This exercises real nftables forwarding and recovery. A live fw4 service
 reload and real tunneled traffic remain separate integration checks.
 
+## Service configuration and reload
+
+The compatibility controller validates inputs and supplies only the active
+accounts to config.uc through stdin. The renderer returns the strongSwan,
+LNS and PPP files through stdout. Deployment checks the complete file set
+before stopping the LNS or overwriting any configuration.
+
+reload.uc receives only the enabled and disconnect flags for each protocol.
+It reloads credentials, pools and connections, verifies the expected profiles
+and checks affected SAs after termination. A profile-wide disconnect still
+affects all sessions on that profile, as in v3. Individual user-initiated
+disconnects use the separate session token path.
+
+The default suite includes a v3 digest over 64 synthetic configurations,
+a 128-account case and isolated swanctl command tests. The digest normalizes
+the PPP hook path. To reproduce it against the original v3 checkout, run the
+v4 tests/config.py file with argument Config.test_v3_parity from that checkout.
+
+For an optional live parser and reload test, run `python3 tests/charon_lab.py`
+as root in a disposable OpenWrt guest. It requires Linux network and mount
+namespaces, Python ctypes and the OpenWrt strongSwan installation layout.
+It starts a separate charon with private runtime and swanctl mounts, generates
+temporary credentials and verifies all eight profile combinations and their
+address pools. This does not establish client tunnels or start xl2tpd.
+
 ## Remaining gates
 
 - Migrate remaining process and network operations with rollback tests in an isolated network.

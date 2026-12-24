@@ -9,3 +9,5 @@ python3 tests/parse_sa.py
 python3 tests/ppp.py
 python3 tests/firewall.py
 python3 tests/rollback.py
+python3 tests/config.py
+python3 tests/reload.py

@@ -16,7 +16,7 @@ class NativePPP(unittest.TestCase):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         lab = Path(tmp.name)
-        for name in ("sessions", "sa.uc", "parse-sa.uc", "ppp-up.uc"):
+        for name in ("sessions", "swanctl.uc", "sa.uc", "parse-sa.uc", "ppp-up.uc"):
             shutil.copy(SRC / name, lab / name)
         helper = lab / "ppp-disconnect"
         shutil.copy("dist/test-ppp-disconnect", helper)

@@ -248,167 +248,38 @@ def validate(c):
             )
 
 
+def service_config(c):
+    fields = ("address", "dns", "lpool", "xpool", "pool", "host", "l2tp", "xauth", "v2")
+    cfg = {k: c[k] for k in fields if k in c}
+    if c["l2tp"]:
+        cfg["lpool"] = str(ipaddress.IPv4Network(c["lpool"]))
+    if c.get("v2"):
+        cfg["profile"] = profile(c)
+    if c["l2tp"] or c["xauth"]:
+        cfg["psk"] = c["psk"]
+        cfg["users"] = {name: u for name, u in c["users"].items()
+                        if (c["l2tp"] and u["l2tp"]) or (c["xauth"] and u["xauth"])}
+    try:
+        proc = subprocess.run(["ucode", str(SESSIONS.with_name("config.uc"))],
+                              input=json.dumps(dict(config=cfg, run=str(RUN))).encode(),
+                              capture_output=True, check=True, timeout=4)
+        reply = json.loads(proc.stdout)
+        files, conf = reply["ppp"], reply["swan"]
+        keys = {"chap", "options", "lns.conf"} if c["l2tp"] else set()
+        require(isinstance(conf, str) and bool(conf) == enabled(c)
+                and isinstance(files, dict) and files.keys() == keys
+                and all(isinstance(v, str) for v in files.values()), "服务配置不完整")
+        return conf, files
+    except (OSError, ValueError, KeyError, TypeError, subprocess.SubprocessError):
+        raise Problem("生成 VPN 服务配置失败") from None
+
+
 def swan(c):
-    if not enabled(c):
-        return ""
-    addr = c["address"]
-    s = "connections {\n"
-    if c.get("v2"):
-        p = profile(c)
-        legacy = p["legacy"]
-        local = ",".join(dict.fromkeys(filter(None, [addr, p["extra"]])))
-        assigned = p["first"] + "-" + p["last"] if p["first"] else c["pool"]
-        lifetime = "rekey_time = 0s\n    life_time = 24h" if legacy else ""
-        s += f""" im-v2 {{
-  version = 2
-  send_cert = always
-  local_addrs = {local}
-  pools = im-v2pool
-  proposals = aes256gcm16-prfsha256-ecp256,aes256-sha256-modp2048{",aes128-sha256-modp2048" if legacy else ""}
-  fragmentation = yes
-  mobike = {"no" if legacy else "yes"}
-  encap = {"yes" if legacy else "no"}
-  dpd_delay = 10s
-  local {{
-   auth = pubkey
-   id = {"" if c["host"].replace(".", "").isdigit() else "@"}{c["host"]}
-   certs = /etc/swanctl/x509/ike-manager.pem
-  }}
-  remote {{
-   auth = pubkey
-   cacerts = /etc/swanctl/x509ca/ike-manager.pem
-   revocation = strict
-  }}
-  children {{
-   im-net {{
-    reqid = 27103
-    local_ts = 0.0.0.0/0
-    remote_ts = dynamic
-    esp_proposals = {"aes256gcm16-ecp256,aes256gcm16,aes256-sha256,aes128-sha256" if legacy else "aes256gcm16,aes256-sha256"}
-    {lifetime}
-    dpd_action = clear
-   }}
-  }}
- }}
-"""
-    for t in ("l2tp", "xauth"):
-        if not c.get(t):
-            continue
-        l = t == "l2tp"
-        s += f""" im-{t} {{
-  version = 1
-  local_addrs = {addr}
-  proposals = aes256-sha256-ecp256,aes128-sha256-ecp256,aes256-sha256-modp2048,aes128-sha256-modp2048,aes256-sha1-modp2048,aes128-sha1-modp2048,aes256-sha1-modp1024,aes128-sha1-modp1024
-  dpd_delay = 10s
-  dpd_timeout = 35s
-  reauth_time = 0
-  local {{
-   auth = psk
-   id = {addr}
-  }}
-  remote {{
-   auth = psk
-  }}
-"""
-        if not l:
-            s += """  remote-xauth {
-   auth = xauth-generic
-  }
-  pools = im-xpool
-  pull = yes
-"""
-        s += f"""  children {{
-   im-{t} {{
-    reqid = {27101 if l else 27102}
-    mode = {"transport" if l else "tunnel"}
-    local_ts = {"dynamic[udp/1701]" if l else "0.0.0.0/0"}
-    remote_ts = {"dynamic[udp]" if l else "dynamic"}
-    esp_proposals = aes256gcm16-ecp256,aes128gcm16-ecp256,aes256-sha256-ecp256,aes128-sha256-ecp256,aes256-sha256,aes128-sha256,aes256-sha1,aes128-sha1
-    dpd_action = clear
-   }}
-  }}
- }}
-"""
-    s += "}\n"
-    if c.get("v2"):
-        s += f"""pools {{
- im-v2pool {{
-  addrs = {assigned}
-  dns = {c["dns"]}
- }}
-}}
-"""
-    if not (c["l2tp"] or c["xauth"]):
-        return s
-    if c["xauth"]:
-        s += f"""pools {{
- im-xpool {{
-  addrs = {c["xpool"]}
-  dns = {c["dns"]}
- }}
-}}
-"""
-    s += f"""secrets {{
- ike-im {{
-  id = {addr}
-  secret = 0x{c["psk"].encode().hex()}
- }}
-"""
-    if c["xauth"]:
-        for name, u in c["users"].items():
-            if u["xauth"]:
-                s += f""" xauth-im-{name.encode().hex()} {{
-  id = {name}
-  secret = 0x{u["password"].encode().hex()}
- }}
-"""
-    return s + "}\n"
+    return service_config(c)[0]
 
 
 def ppp(c):
-    if not c["l2tp"]:
-        return {}
-    net = ipaddress.ip_network(c["lpool"])
-    secrets = "".join(
-        f'"{n}" im-lns "{u["password"]}" *\n'
-        for n, u in c["users"].items()
-        if u["l2tp"]
-    )
-    return {
-        "chap": secrets,
-        "options": f"""name im-lns
-chap-secrets {RUN}/chap
-auth
-require-mschap-v2
-refuse-pap
-refuse-chap
-refuse-mschap
-refuse-eap
-noccp
-noipdefault
-nodefaultroute
-noipv6
-ms-dns {c["dns"]}
-mtu 1360
-mru 1360
-lcp-echo-interval 10
-lcp-echo-failure 3
-ip-up-script /usr/libexec/ike-manager/ppp-up.uc
-""",
-        "lns.conf": f"""[global]
-listen-addr = {c["address"]}
-port = 1701
-[lns default]
-pass peer = yes
-ip range = {net[10]}-{net[240]}
-local ip = {net[1]}
-require authentication = yes
-refuse pap = yes
-name = im-lns
-pppoptfile = {RUN}/options
-length bit = yes
-""",
-    }
+    return service_config(c)[1]
 
 
 # Classify before fw4's established-flow and zone accepts. The same device
@@ -481,11 +352,26 @@ def apply_rules(rendered):
         raise
 
 
+def reload_services(c, old):
+    plan = {t: dict(enabled=bool(c.get(t)), disconnect=bool(must_disconnect(c, old, t)))
+            for t in ("l2tp", "xauth", "v2")}
+    try:
+        result = subprocess.run(["ucode", str(SESSIONS.with_name("reload.uc"))],
+                                input=json.dumps(plan).encode(), capture_output=True,
+                                check=True, timeout=90)
+        reply = json.loads(result.stdout)
+    except (OSError, ValueError, subprocess.SubprocessError):
+        raise Problem("无法确认 strongSwan 服务状态") from None
+    require(isinstance(reply, dict), "服务状态响应无效")
+    require(reply.get("ok") is True, reply.get("error", "服务加载失败"))
+
+
 def deploy(c, old):
     rendered = firewall(c)
-    files = ppp(c)
+    conf, files = service_config(c)
+    previous = ppp(old) if old["l2tp"] else {}
     changed = must_disconnect(c, old, "l2tp") or any(
-        files.get(k) != ppp(old).get(k) for k in ("lns.conf", "options")
+        files.get(k) != previous.get(k) for k in ("lns.conf", "options")
     )
     if files and (RUN / "lns.conf").exists():
         changed = changed or (RUN / "lns.conf").read_text() != files["lns.conf"]
@@ -505,34 +391,8 @@ def deploy(c, old):
             in run("nft", "list", "chain", "inet", "fw4", "output"),
             "L2TP 出站保护未就绪",
         )
-    put(CONF, swan(c))
-    for cmd in ("--load-creds", "--load-pools", "--load-conns"):
-        run("swanctl", cmd, *(["--noprompt"] if cmd == "--load-creds" else []))
-    conns = run("swanctl", "--list-conns")
-    for t in ("l2tp", "xauth", "v2"):
-        require(("im-" + t + ":" in conns) == c.get(t, False), "连接加载不一致")
-        if must_disconnect(c, old, t):
-            # Revoke access for every affected SA without touching other profiles.
-            for ident in re.findall(
-                r"^im-" + t + r": #(\d+),", run("swanctl", "--list-sas"), re.M
-            ):
-                subprocess.run(
-                    [
-                        "swanctl",
-                        "--terminate",
-                        "--ike-id",
-                        ident,
-                        "--force",
-                        "--timeout",
-                        "2",
-                    ],
-                    capture_output=True,
-                    timeout=5,
-                )
-            require(
-                not re.search(r"^im-" + t + r": #", run("swanctl", "--list-sas"), re.M),
-                "兼容会话尚未断开",
-            )
+    put(CONF, conf)
+    reload_services(c, old)
     if files:
         if (
             changed

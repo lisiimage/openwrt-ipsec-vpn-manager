@@ -1,12 +1,13 @@
 #!/usr/bin/ucode
 'use strict';
-import { dirname, mkstemp, lstat } from 'fs';
+import { dirname, lstat } from 'fs';
 import { record, paths } from './ppp.uc';
+import { listing, terminate } from './swanctl.uc';
 import { inventory } from './sa.uc';
 
 const dir = dirname(sourcepath());
 const native = dir + '/ppp-disconnect';
-const limit = 4194304;
+
 
 function millis() {
     let t = clock(true);
@@ -14,18 +15,7 @@ function millis() {
 }
 
 function list(group, timeout) {
-    // The anonymous descriptor survives exec. Only its number enters the shell.
-    let f = mkstemp();
-    if (!f || timeout < 1) die('Session query unavailable');
-    let cmd = 'ulimit -f 8193 || exit 1; exec swanctl --list-sas 2>/dev/null >/proc/self/fd/' + f.fileno();
-    let status = system(['/bin/sh', '-c', cmd], timeout);
-    if (status !== 0 || !f.seek(0)) {
-        f.close();
-        die('Session query failed');
-    }
-    let raw = f.read(limit + 1);
-    f.close();
-    if (length(raw) > limit) die('Session response too large');
+    let raw = listing('--list-sas', timeout);
     return inventory(raw || '', group).rows;
 }
 
@@ -42,8 +32,7 @@ function disconnect(group, token) {
     if (!present(group, token, 4000))
         return {error:'会话已结束或已更换，请刷新'};
     if (ike) {
-        let cmd = 'exec swanctl --terminate --ike-id "$1" --timeout 2 --force >/dev/null 2>&1';
-        system(['/bin/sh', '-c', cmd, 'terminate', ike[1]], 5000);
+        terminate(ike[1]);
     } else {
         let args = lstat(native) ? [native, token] :
                    ['/usr/bin/python3', dir + '/ppp-fallback.py', token];
