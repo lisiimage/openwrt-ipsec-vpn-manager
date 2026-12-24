@@ -3,7 +3,7 @@
 import * as fs from 'fs';
 import { acquire, read, run, request, command, require, message } from '../ike-manager/runtime.uc';
 import { home, state, config, profile, detected } from '../ike-manager/compat.uc';
-import { transfer, prepare } from '../ike-manager/transfers.uc';
+import { transfer, prepare, backup } from '../ike-manager/transfers.uc';
 
 const lib = fs.dirname(sourcepath()) + '/../ike-manager';
 const methods = {
@@ -56,6 +56,13 @@ function candidate(q) {
 function main(op, q) {
     if (op == 'status') return status();
     if (index(['begin','read','append','discard'], op) >= 0) return transfer(op, q);
+    if (op == 'backup' && fs.lstat(lib + '/ike-archive')) {
+        let raw = read(home + '/state.json', 16777216);
+        require(raw != null || fs.lstat(state), '没有可备份的配置');
+        let db = raw == null ? null : json(raw);
+        require(raw == null || type(db) == 'object', '证书状态无效');
+        return backup(lib + '/ike-archive', db, config());
+    }
     if (op == 'save') q = candidate(q);
     else if (op != 'retire') prepare();
     return request(['/usr/bin/python3', lib + '/archive.py'], {op, args:q}, 480000, true);

@@ -1,6 +1,6 @@
 'use strict';
 import * as fs from 'fs';
-import { require, directory } from './runtime.uc';
+import { require, directory, command } from './runtime.uc';
 
 const cache = '/var/run/ike-transfers';
 const limit = 16777216;
@@ -70,4 +70,27 @@ export function transfer(op, q) {
         die('IKE: 写入失败，请重新上传');
     }
     return {ok:true};
+}
+
+// The returned password is never written into the downloadable archive.
+export function backup(helper, pki, config) {
+    require(prepare() < 8, '临时文件过多，稍后再试');
+    let raw = sprintf('%J', {pki, config});
+    let header = 'IPSEC-MANAGER' + hexdec('0002');
+    let size = length(raw) + length(header) + 28;
+    require(size <= limit, '归档超出 16 MiB');
+    let r = command([helper, 'seal'], 30000, raw, true, true);
+    require(r.rc === 0 && length(r.data) == size + 32 &&
+            substr(r.data, 32, length(header)) === header, '加密备份失败');
+    let item = transfer('begin', {});
+    let path = cache + '/' + item.token;
+    try {
+        let f = fs.open(path, 'w', 0600);
+        require(f && f.write(substr(r.data, 32)) == size && f.flush() && f.close() &&
+                entry(item.token).size == size, '写入备份失败');
+        return {token:item.token, size, password:b64enc(substr(r.data, 0, 32))};
+    } catch (e) {
+        fs.unlink(path);
+        die(e.message);
+    }
 }

@@ -30,6 +30,8 @@ class Wizard(unittest.TestCase):
                 shutil.copy(rpc.BASE.parent / "sbin/ike-pki", self.lab / "usr/sbin/ike-pki")
             path.write_text(text)
         self.cache = self.lab / "cache"
+        if os.environ.get("TEST_NATIVE_ARCHIVE") == "1":
+            shutil.copy("dist/ike-archive", self.lib / "ike-archive")
 
     def call(self, op, **data):
         args = [self.setup, "list"] if op == "list" else [self.setup, "call", op]
@@ -76,6 +78,34 @@ class Wizard(unittest.TestCase):
         target.symlink_to(self.home / "lock")
         self.assertIn("error", self.call("discard", token=tokens[1]))
         self.assertTrue(target.is_symlink())
+
+    def test_backup_rejects_helper_failure(self):
+        self.state.write_text(json.dumps(dict(users={}, psk=rpc.SECRET)))
+        helper = self.lib / "ike-archive"
+        for code in (0, 1):
+            helper.write_text("#!/bin/sh\nprintf invalid\nexit %d\n" % code)
+            helper.chmod(0o700)
+            result = self.call("backup")
+            self.assertIn("error", result)
+            self.assertNotIn(rpc.SECRET, str(result))
+            self.assertFalse(list(self.cache.iterdir()))
+
+    @unittest.skipUnless(os.environ.get("TEST_NATIVE_ARCHIVE") == "1", "native binary required")
+    def test_large_native_backup(self):
+        from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+        db = dict(label="合成数据", value="x" * (4 * 1024 * 1024 + 1))
+        (self.home / "state.json").write_text(json.dumps(db))
+        response = self.call("backup")
+        path = self.cache / response["token"]
+        self.assertEqual(path.stat().st_mode & 0o777, 0o600)
+        data = path.read_bytes()
+        self.assertEqual(len(data), response["size"])
+        header = b"IPSEC-MANAGER\x00\x02"
+        self.assertTrue(data.startswith(header))
+        body = data[len(header):]
+        aes = AESGCM(base64.b64decode(response["password"]))
+        plain = aes.decrypt(body[:12], body[12:], header)
+        self.assertTrue(json.loads(plain)["pki"] == db)
 
     def test_backup_and_restore(self):
         cfg = dict(self.cfg, v2=False, host="", out="", lan="", home=False, internet=False,

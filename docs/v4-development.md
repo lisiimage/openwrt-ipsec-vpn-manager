@@ -168,3 +168,31 @@ service scripts and fw4 while running real charon and nft in isolation.
 - Verify power interruption and rollback across setup and PKI writes.
 - Complete the remaining Python migration and remove runtime dependencies.
 - Verify SDK packages, upgrades, removal and client connections before release.
+
+## OpenWrt SDK core package
+
+Use a clean SDK with the base feed matching its pinned revision, including
+package/libs/openssl. From this checkout, set SDK to the absolute SDK path
+and stage only the native sources and recipe:
+
+```sh
+set -eu
+dest="${SDK:?set SDK}/package/ikev2-manager-core"
+mkdir -p "$dest/src"
+cp openwrt/Makefile "$dest/"
+cp src/Makefile src/*.c "$dest/src/"
+cd "$SDK"
+echo 'CONFIG_PACKAGE_ikev2-manager-core=m' >> .config
+make defconfig
+make -j2 package/ikev2-manager-core/compile V=s
+find bin/packages -name 'ikev2-manager-core-*.apk'
+```
+
+The 25.12.7 x86_64 SDK produced a development core package depending on
+libc and libopenssl3. The three executables belong in /usr/libexec/ike-manager.
+The package alone does not provide the LuCI application. Use an isolated
+guest to test the extracted helpers in dist/ before installation. Run
+`TEST_NATIVE_ARCHIVE=1 sh tests/run.sh` as well as the native and restore tests
+above. This additionally checks a backup over 4 MiB and a failed helper.
+With ike-archive present the wizard creates backups without invoking Python.
+Preview, restore validation and activation still require the Python adapter.

@@ -82,7 +82,12 @@ subprocess.run(args + ['-f','-'], input=script + '}\\n', text=True, check=True)
         raise RuntimeError("CRL not published")
     original = (home / "state.json").read_bytes()
     old_cfg = json.loads((home / "compat.json").read_text())
+    adapter = root / "libexec/ike-manager/archive.py"
+    if os.environ.get("TEST_NATIVE_ARCHIVE") == "1":
+        adapter.rename(tmp / "adapter")
     backup = rpc("backup")
+    if (tmp / "adapter").exists():
+        (tmp / "adapter").rename(adapter)
     data = bytearray()
     while len(data) < backup["size"]:
         data.extend(base64.b64decode(rpc("read", token=backup["token"], offset=len(data))["data"]))

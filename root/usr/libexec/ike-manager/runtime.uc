@@ -10,11 +10,11 @@ export function message(e) {
 }
 
 // argv is always passed positionally. Neither secrets nor JSON enter shell text.
-export function command(args, timeout, input, archive) {
+export function command(args, timeout, input, archive, binary) {
     let out = fs.mkstemp(), src = input == null ? null : fs.mkstemp();
     require(out && (input == null || src), '无法创建临时文件');
     if (src) {
-        let raw = sprintf('%J', input);
+        let raw = binary ? input : sprintf('%J', input);
         require(src.write(raw) == length(raw) && src.flush() && src.seek(0), '无法写入请求');
     }
     let redirect = src ? '/proc/self/fd/' + src.fileno() : '/dev/null';
@@ -22,9 +22,10 @@ export function command(args, timeout, input, archive) {
                  ' >/proc/self/fd/' + out.fileno();
     let rc = system(['/bin/sh', '-c', script, 'ike', ...args], timeout || 18000);
     if (src) src.close();
-    let data = out.seek(0) ? out.read(4194305) : null;
+    let limit = binary ? 16777216 + 32 : 4194304;
+    let data = out.seek(0) ? out.read(limit + 1) : null;
     out.close();
-    require(length(data) <= 4194304, '命令输出过大');
+    require(length(data) <= limit, '命令输出过大');
     return {rc, data:data || ''};
 }
 
