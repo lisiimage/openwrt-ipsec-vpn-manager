@@ -6,10 +6,6 @@ const home = '/etc/ike-manager';
 const helper = fs.dirname(sourcepath()) + '/ike-crypto';
 const nul = hexdec('00');
 
-export function available() {
-    return !!fs.lstat(helper);
-}
-
 function crypto(op, fields) {
     for (let f in fields)
         require(type(f) == 'string' && index(f, nul) < 0, '证书参数异常');
@@ -239,4 +235,118 @@ export function manage(op, q) {
     }
     require(op == 'export', '未知操作');
     return exportClient(db, info, q);
+}
+
+function hostType(host) {
+    require(type(host) == 'string' && length(host) <= 253 && index(host, '.') > 0, '请输入完整服务器域名');
+    if (match(host, /^[0-9.]+$/)) {
+        let ip = iptoarr(host);
+        require(length(ip) == 4 && join('.', ip) === host, 'IPv4 地址无效');
+        let a = ip[0], b = ip[1], c = ip[2];
+        require(a > 0 && a < 224 && a != 10 && a != 127 &&
+            !(a == 100 && b >= 64 && b <= 127) && !(a == 169 && b == 254) &&
+            !(a == 172 && b >= 16 && b <= 31) &&
+            !(a == 192 && (b == 168 || (b == 0 && (c == 0 || c == 2)))) &&
+            !(a == 198 && (b == 18 || b == 19 || (b == 51 && c == 100))) &&
+            !(a == 203 && b == 0 && c == 113), '请填写固定公网 IPv4');
+        return 'ipv4';
+    }
+    for (let label in split(host, '.'))
+        require(match(label, /^[a-zA-Z0-9]([a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?$/), '请输入完整服务器域名');
+    return 'server';
+}
+
+function pair(op, name, now, months, ca) {
+    let args = [name, '' + now, '' + expiry(now, months)];
+    if (ca) push(args, ca.key, ca.cert);
+    let pem = crypto(op, args);
+    let i = index(pem, '-----BEGIN CERTIFICATE-----');
+    require(i > 0, '证书输出异常');
+    return {key:substr(pem, 0, i), cert:substr(pem, i)};
+}
+
+export function initialize(host) {
+    let kind = hostType(host), now = time();
+    let ca = pair('ca', 'IKEv2 VPN CA', now, 120);
+    let server = pair(kind, host, now, 60, ca);
+    let crl = crypto('rotate', [ca.key, ca.cert, '' + now, '' + (now + 604800), '1', '', '']);
+    return {host, ca, server, crl, clients:{}, events:[]};
+}
+
+export function replaceServer(db, q) {
+    let info = inventory(db);
+    require(q.serial === info.serverSerial, '服务器证书已变化');
+    db.server = pair(hostType(q.host), q.host, time(), q.months, db.ca);
+    db.host = q.host;
+}
+
+function pemBlock(value, kind) {
+    require(type(value) == 'string' && index(value, nul) < 0, 'PEM 格式异常');
+    let lines = split(trim(value), '\n');
+    let begin = trim(shift(lines)), end = trim(pop(lines));
+    let label = substr(begin, 11, length(begin) - 16);
+    require(begin === '-----BEGIN ' + label + '-----' && end === '-----END ' + label + '-----' &&
+            (kind == label || (kind == 'PRIVATE KEY' && index(['RSA PRIVATE KEY','EC PRIVATE KEY'], label) >= 0)),
+            'PEM 类型不匹配');
+    for (let line in lines) require(match(trim(line), /^[A-Za-z0-9+\/=]+$/), 'PEM 内容异常');
+    return value;
+}
+
+export function verifyIdentity(db, restoring) {
+    hostType(db.host);
+    require(type(db.clients) == 'object' && type(db.events ?? []) == 'array', '证书数据无效');
+    let args = [db.host, pemBlock(db.ca.cert, 'CERTIFICATE'), pemBlock(db.ca.key, 'PRIVATE KEY'),
+                pemBlock(db.crl, 'X509 CRL'), pemBlock(db.server.cert, 'CERTIFICATE'),
+                pemBlock(db.server.key, 'PRIVATE KEY')];
+    for (let name, row in db.clients) {
+        require(match(name, /^[A-Za-z0-9][A-Za-z0-9_-]{0,39}$/), '客户端设备名无效');
+        push(args, name, pemBlock(row.cert, 'CERTIFICATE'), row.key ? pemBlock(row.key, 'PRIVATE KEY') : '');
+    }
+    let verified = json(crypto('validate', args));
+    checkVersion(db);
+    let info = inventory(db);
+    if (verified.expired) {
+        require(restoring, '吊销列表已过期');
+        let now = time();
+        db.crl = crypto('rotate', [db.ca.key, db.ca.cert, '' + now, '' + (now + 604800),
+                                  '' + (info.crlNumber + 1), db.crl, '']);
+        checkVersion(db);
+        info = inventory(db);
+    }
+    delete info.caExpired;
+    return {...info, revoked:verified.revoked};
+}
+
+// Called under the common state lock. The network commit is the last fallible step.
+export function activateIdentity(db, op, name, commit) {
+    let saved = {}, path = home + '/state.json';
+    for (let k in ['x509ca','private','x509','x509crl'])
+        saved[swan + k + '/ike-manager.pem'] = read(swan + k + '/ike-manager.pem', 16777216);
+    saved[path] = read(path, 16777216);
+    saved[pending] = read(pending, 4096);
+    checkVersion(db);
+    try {
+        put(pending, '1');
+        if (op) save(db, op, name, time());
+        else {
+            let raw = sprintf('%J', db);
+            require(length(raw) <= 16777216, '证书数据库过大');
+            put(path, raw, true);
+        }
+        let result = publish(db, {ok:true}, inventory(db).crlNumber);
+        require(result.loaded, 'strongSwan 加载未确认');
+        if (commit) commit();
+        return result;
+    } catch (e) {
+        let failed = false;
+        for (let target, value in saved) {
+            try { put(target, value, true); } catch (ignored) { failed = true; }
+        }
+        try {
+            swanctl(['--load-creds','--noprompt']);
+            swanctl(['--flush-certs','--type','x509_crl']);
+        } catch (ignored) { failed = true; }
+        require(!failed, '凭据回滚未确认，请检查 strongSwan');
+        die(e.message);
+    }
 }

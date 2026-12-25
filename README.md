@@ -1,5 +1,7 @@
 # OpenWrt IPsec VPN Manager
 
+> 本分支为 [v4.0 开发预览版](docs/v4-preview.md)，已提供无需 Python 的双 APK 构建。下方安装命令仍用于稳定版 v3.4.0-r1。构建和测试见 [v4 开发检查](docs/v4-development.md)。
+
 [中文使用说明](#中文使用说明) · [English guide](#english-guide) · [v3.4.0-r1](https://github.com/lisiimage/openwrt-ipsec-vpn-manager/releases/tag/v3.4.0-r1)
 
 在 OpenWrt 的 LuCI 网页中管理 IKEv2、L2TP/IPsec 和 Cisco IPsec XAuth。证书签发、吊销、用户管理与加密备份都在路由器本机完成。

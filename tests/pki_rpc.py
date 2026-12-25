@@ -27,12 +27,13 @@ class NativeRPC(unittest.TestCase):
         shutil.copy("root/usr/libexec/rpcd/ike.manager", cls.rpc)
         lib = d / "ike-manager"
         lib.mkdir()
-        for name in ("runtime.uc", "pki.uc"):
+        for name in ("runtime.uc", "pki.uc", "identity.uc", "compat.uc", "transfers.uc"):
             source = Path("root/usr/libexec/ike-manager") / name
             text = source.read_text().replace("/etc/ike-manager", str(cls.home))
             text = text.replace("/etc/swanctl/", str(d / "swan") + "/")
             text = text.replace("/var/run/ike-pki.pending", str(d / "pending"))
             text = text.replace("/usr/sbin/swanctl", str(d / "swanctl"))
+            text = text.replace("/tmp/ike-pki-import", str(d / "import"))
             (lib / name).write_text(text)
         for kind in ("x509ca", "x509crl", "private", "x509"):
             (d / "swan" / kind).mkdir(parents=True)
@@ -48,6 +49,7 @@ esac
 """)
         (d / "swanctl").chmod(0o700)
         shutil.copy("dist/ike-crypto", lib)
+        shutil.copy("dist/ike-archive", lib)
         (d / "logger").write_text('#!/bin/sh\necho "$*" >> "$LAB/log"\n')
         (d / "logger").chmod(0o700)
         cls.env = dict(os.environ, LAB=str(d), PATH=str(d))
@@ -178,6 +180,43 @@ esac
         self.assertEqual(result["crlNumber"], 2)
         self.assertTrue(self.call("list")["clients"][1]["revoked"])
         self.assertEqual(self.call("refresh")["crlNumber"], 2)
+
+    def test_host_and_import(self):
+        self.state.unlink()
+        for host in ("10.0.0.1", "127.0.0.1", "bad..example", "example", "256.1.1.1"):
+            self.assertIn("error", self.call("init", host=host))
+        self.assertTrue(self.call("init", host="vpn.example.test")["loaded"])
+        listing = self.call("list")
+        self.assertIn("error", self.call("init", host="other.example.test"))
+        self.assertIn("error", self.call("server", host="11.22.33.44", serial="BAD", months=6))
+        self.assertTrue(self.call("server", host="11.22.33.44", serial=listing["serverSerial"], months=6)["loaded"])
+        db = json.loads(self.state.read_bytes())
+        pki["validate"](db, pki["dt"].datetime.now(pki["dt"].timezone.utc))
+        self.assertEqual(self.call("list")["fingerprint"], listing["fingerprint"])
+        self.state.unlink()
+        self.crl.unlink()
+        folder = self.base / "import"
+        folder.mkdir(mode=0o700)
+        bundle = folder / "bundle"
+        bundle.write_bytes(self.initial)
+        bundle.chmod(0o644)
+        self.assertIn("error", self.call("inspect"))
+        bundle.chmod(0o600)
+        preview = self.call("inspect")
+        self.assertEqual(preview["fingerprint"], self.expected["fingerprint"])
+        self.assertIn("error", self.call("apply", digest="bad"))
+        self.assertFalse(self.state.exists())
+        invalid = json.loads(self.initial)
+        invalid["host"] = "mismatch.example.test"
+        bundle.write_text(json.dumps(invalid))
+        self.assertIn("error", self.call("inspect"))
+        invalid = json.loads(self.initial)
+        invalid["clients"]["Wrong"] = invalid["clients"].pop("Tablet_1")
+        bundle.write_text(json.dumps(invalid))
+        self.assertIn("error", self.call("inspect"))
+        bundle.write_bytes(self.initial)
+        self.assertIn("digest", self.call("apply", digest=preview["digest"]))
+        self.assertEqual(self.call("list")["clients"], self.expected["clients"])
 
     def test_inventory(self):
         self.assertEqual(self.call("list"), self.expected)

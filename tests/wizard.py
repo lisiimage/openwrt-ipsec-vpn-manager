@@ -147,6 +147,7 @@ class Wizard(unittest.TestCase):
         self.assertIn("error", self.call("save", **dict(cfg, name="", xauth=False)))
         self.assertEqual(self.state.read_bytes(), original)
 
+    @unittest.skipUnless(os.environ.get("TEST_NATIVE_ARCHIVE") == "1", "native binary required")
     def test_backup_and_restore(self):
         if os.environ.get("TEST_NATIVE_ARCHIVE") == "1":
             (self.lib / "archive.py").unlink()

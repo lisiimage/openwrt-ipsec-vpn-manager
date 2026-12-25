@@ -416,6 +416,91 @@ static void inventory(void)
     ASN1_TIME_free(now);
 }
 
+static int serial_cmp(const ASN1_INTEGER *const *a, const ASN1_INTEGER *const *b)
+{
+    return ASN1_INTEGER_cmp(*a, *b);
+}
+
+/* Verify an imported identity before it is exposed to swanctl. */
+static void validate_identity(void)
+{
+    char *host = field();
+    X509 *ca = read_cert();
+    EVP_PKEY *key = read_key();
+    CHECK(X509_check_private_key(ca, key) == 1);
+    EVP_PKEY_free(key);
+    BASIC_CONSTRAINTS *bc = X509_get_ext_d2i(ca, NID_basic_constraints, NULL, NULL);
+    CHECK(bc && bc->ca);
+    BASIC_CONSTRAINTS_free(bc);
+    ASN1_TIME *now = ASN1_TIME_set(NULL, time(NULL));
+    CHECK(now && !expired(ca, now));
+    CHECK(!X509_NAME_cmp(X509_get_subject_name(ca), X509_get_issuer_name(ca)));
+    CHECK(X509_verify(ca, X509_get0_pubkey(ca)) == 1);
+    X509_CRL *crl = decode_crl(field());
+    CHECK(signed_by(crl, ca));
+    CHECK(X509_CRL_get_ext_by_NID(crl, NID_delta_crl, -1) < 0);
+    CHECK(X509_CRL_get_ext_by_NID(crl, NID_issuing_distribution_point, -1) < 0);
+    CHECK(X509_cmp_current_time(X509_CRL_get0_lastUpdate(crl)) == -1);
+    int next = X509_cmp_current_time(X509_CRL_get0_nextUpdate(crl));
+    CHECK(next);
+    STACK_OF(ASN1_INTEGER) *seen = sk_ASN1_INTEGER_new(serial_cmp);
+    ASN1_INTEGER *root_sn = ASN1_INTEGER_dup(X509_get0_serialNumber(ca));
+    CHECK(seen && root_sn && sk_ASN1_INTEGER_push(seen, root_sn));
+    int server = 1;
+    do {
+        const char *name = server ? host : field();
+        X509 *cert = read_cert();
+        CHECK(!X509_NAME_cmp(X509_get_issuer_name(cert), X509_get_subject_name(ca)));
+        CHECK(X509_verify(cert, X509_get0_pubkey(ca)) == 1);
+        int crit = -1;
+        bc = X509_get_ext_d2i(cert, NID_basic_constraints, &crit, NULL);
+        CHECK(bc ? !bc->ca : crit == -1);
+        BASIC_CONSTRAINTS_free(bc);
+        crit = -1;
+        EXTENDED_KEY_USAGE *eku = X509_get_ext_d2i(cert, NID_ext_key_usage, &crit, NULL);
+        if (eku) {
+            int ok = 0;
+            for (int i = 0; i < sk_ASN1_OBJECT_num(eku); i++)
+                if (OBJ_obj2nid(sk_ASN1_OBJECT_value(eku, i)) == (server ? NID_server_auth : NID_client_auth))
+                    ok = 1;
+            CHECK(ok);
+            EXTENDED_KEY_USAGE_free(eku);
+        } else CHECK(crit == -1);
+        ASN1_INTEGER *sn = ASN1_INTEGER_dup(X509_get0_serialNumber(cert));
+        CHECK(sn && sk_ASN1_INTEGER_push(seen, sn));
+        if (server) {
+            CHECK(pos < len && request[pos] && !expired(cert, now));
+            CHECK(!X509_CRL_get0_by_serial(crl, NULL, sn));
+            if (strspn(name, "0123456789.") == strlen(name))
+                CHECK(X509_check_ip_asc(cert, name, 0) == 1);
+            else
+                CHECK(X509_check_host(cert, name, 0, X509_CHECK_FLAG_NEVER_CHECK_SUBJECT |
+                                      X509_CHECK_FLAG_NO_WILDCARDS, NULL) == 1);
+        } else {
+            X509_NAME *subject = X509_get_subject_name(cert);
+            int i = X509_NAME_get_index_by_NID(subject, NID_commonName, -1);
+            CHECK(i >= 0 && X509_NAME_get_index_by_NID(subject, NID_commonName, i) < 0);
+            unsigned char *cn = NULL;
+            int n = ASN1_STRING_to_UTF8(&cn, X509_NAME_ENTRY_get_data(X509_NAME_get_entry(subject, i)));
+            CHECK(n > 0 && (size_t)n == strlen(name) && !memcmp(name, cn, n));
+            OPENSSL_free(cn);
+        }
+        check_pair(cert);
+        X509_free(cert);
+        server = 0;
+    } while (pos < len);
+    sk_ASN1_INTEGER_sort(seen);
+    for (int i = 1; i < sk_ASN1_INTEGER_num(seen); i++)
+        CHECK(ASN1_INTEGER_cmp(sk_ASN1_INTEGER_value(seen, i-1), sk_ASN1_INTEGER_value(seen, i)));
+    sk_ASN1_INTEGER_pop_free(seen, ASN1_INTEGER_free);
+    int count = sk_X509_REVOKED_num(X509_CRL_get_REVOKED(crl));
+    CHECK(BIO_printf(out, "{\"expired\":%s,\"revoked\":%d}", next < 0 ? "true" : "false",
+                     count < 0 ? 0 : count) > 0);
+    X509_CRL_free(crl);
+    X509_free(ca);
+    ASN1_TIME_free(now);
+}
+
 int main(int argc, char **argv)
 {
     CHECK(argc == 2);
@@ -427,6 +512,7 @@ int main(int argc, char **argv)
     else if (!strcmp(argv[1], "server")) issue(0, 1, 0);
     else if (!strcmp(argv[1], "ipv4")) issue(0, 1, 1);
     else if (!strcmp(argv[1], "client")) issue(0, 0, 0);
+    else if (!strcmp(argv[1], "validate")) validate_identity();
     else if (!strcmp(argv[1], "inventory")) inventory();
     else if (!strcmp(argv[1], "crl")) refresh(0);
     else if (!strcmp(argv[1], "rotate")) refresh(1);

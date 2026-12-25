@@ -1,7 +1,8 @@
 #!/usr/bin/ucode
 'use strict';
 import { popen, stdin, readfile, access } from 'fs';
-import { available, manage } from '../ike-manager/pki.uc';
+import { identity } from '../ike-manager/identity.uc';
+import { manage } from '../ike-manager/pki.uc';
 import { command, message } from '../ike-manager/runtime.uc';
 function run(cmd) {
     let p = popen(cmd + ' 2>/dev/null');
@@ -34,9 +35,12 @@ function main() {
         return {error:'未知操作'};
     if (op=='status') return status();
     let input=json(stdin.read('line') || '{}');
-    if (index(['list','export','issue','delete','renew','revoke','refresh'], op) >= 0 && available()) {
+    if (op != 'disconnect') {
         let result;
-        try { result = manage(op, input); } catch (e) { result = {error:message(e)}; }
+        try {
+            result = index(['init','server','inspect','apply','backup'], op) >= 0 ?
+                identity(op, input) : manage(op, input);
+        } catch (e) { result = {error:message(e)}; }
         if (op != 'list' || result.error) {
             let audit = 'op=' + op + ' result=' + (result.error ? 'failed' : 'ok');
             if (op != 'list' && type(input.name) == 'string' &&
@@ -55,9 +59,6 @@ function main() {
             return {error:'会话标识无效'};
         return json(run('/usr/libexec/ike-manager/sessions v2 '+token) || '{"error":"断开未确认"}');
     }
-    let msg={op:op,digest:input.digest,host:input.host,name:input.name,format:input.format,months:input.months,serial:input.serial};
-    let raw=run('echo '+b64enc(sprintf('%J',msg))+' | openssl base64 -d -A | /usr/sbin/ike-pki');
-    if (!raw) return {error:'本地 PKI 未响应，请刷新核对结果'};
-    return json(raw);
+
 }
 try { print(sprintf('%J',main())); } catch(e) { print('{"error":"管理接口异常"}'); }

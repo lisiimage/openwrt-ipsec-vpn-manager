@@ -1,6 +1,6 @@
 #!/usr/bin/ucode
 'use strict';
-import { dirname, lstat } from 'fs';
+import { dirname } from 'fs';
 import { record, paths } from './ppp.uc';
 import { listing, terminate } from './swanctl.uc';
 import { inventory } from './sa.uc';
@@ -34,9 +34,7 @@ function disconnect(group, token) {
     if (ike) {
         terminate(ike[1]);
     } else {
-        let args = lstat(native) ? [native, token] :
-                   ['/usr/bin/python3', dir + '/ppp-fallback.py', token];
-        if (system(args, 7000) !== 0)
+        if (system([native, token], 7000) !== 0)
             return {error:'会话已更换或无法安全断开'};
     }
     let deadline = millis() + 3000;

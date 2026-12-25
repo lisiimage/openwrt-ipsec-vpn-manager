@@ -37,12 +37,11 @@ confirmation that the same token has disappeared. A failed query returns
 an error. The controller uses ppp-disconnect when installed alongside sessions. It pins
 the PID with pidfd_open before calling the fixed sessions verify-ppp entry point
 and only signals the pinned process after a successful live inventory check.
-Failure never falls back to a numeric PID signal. Transitional noarch builds
-without the helper retain Python pidfd handling.
+Failure never falls back to a numeric PID signal. A missing or non-executable helper fails closed.
 
 Build the production helper with `make -C src CC="$TARGET_CC"` on a Linux
 toolchain with pidfd syscall definitions. Do not put target binaries in the
-noarch package. SDK packaging is still pending.
+noarch package.
 
 For the optional disposable Linux guest test, compile a test binary with the
 guest toolchain and copy it to the test checkout under dist:
@@ -65,7 +64,7 @@ Only the expected child name and reqid contribute to the new counters.
 
 ## Firewall validation
 
-The Python controller passes validated network fields to firewall.uc before
+The ucode controller passes validated network fields to firewall.uc before
 stopping services or writing files. The response must include exactly six chains.
 tests/firewall.py compares the ordered rules against a v3.4.0-r1 digest over
 136 synthetic configurations. On a test OpenWrt guest, run
@@ -135,11 +134,9 @@ python3 tests/native_archive.py
 python3 tests/native_pki.py
 ```
 
-The Python adapters select the corresponding executable in
-/usr/libexec/ike-manager when installed. A failing helper aborts the operation.
-The noarch-only checkout still uses the Python implementation. Keep Python and
-cryptography installed until state validation, migration, publishing, profile
-generation and transaction management are ported.
+The noarch package requires the matching native core. Python files in the
+source tree are test references excluded from both APKs. Neither RPCs nor
+the maintenance service use Python on the router.
 
 ike-archive reads raw plaintext for seal and a 32-byte key followed by the
 archive for open. Only seal prepends the generated key to its output.
@@ -157,14 +154,15 @@ The inventory operation reads the CA and server certificates, their keys
 It checks key matches and the CRL signature. The reply contains metadata in
 request order. Device names and exportability are added by ucode.
 
-Use the matching 4.0.0_pre3 core with this checkout. Earlier development
-binaries lack the CRL checks. With the helper installed, ike.manager handles
+Use the matching 4.0.0_pre4 core with this checkout. Earlier development
+binaries lack identity validation. With the helper installed, ike.manager handles
 list, issue, export, delete, renew, revoke and refresh in ucode. It locks state across the entire transaction and
 commits a newly issued identity only after its requested export succeeds.
 The RPC tests compare inventory with the Python reader and open all three
-profile formats using temporary identities. Python remains required on the
-router for initialization, CA and server operations, migration, legacy backup
-calls and recovery involving a CA.
+profile formats using temporary identities. Initialization, server replacement, offline import and
+restoration use identity.uc. The validate operation verifies the CA,
+key matches, certificate signatures and purposes, server identity, serial
+uniqueness, client names and the complete CRL before publication.
 
 The rotate operation takes the same fields as crl, with the final serial in
 hexadecimal to avoid converting large serials to ucode integers. check-crl
@@ -195,7 +193,7 @@ service scripts and fw4 while running real charon and nft in isolation.
 ## Remaining gates
 
 - Verify power interruption and rollback across setup and PKI writes.
-- Complete the remaining Python migration and remove runtime dependencies.
+- Test service startup after reboot, full-system upgrades and rollback.
 - Verify SDK packages, upgrades, removal and client connections before release.
 
 ## OpenWrt SDK core package
@@ -231,11 +229,9 @@ and keeps the upload available for retry on application failure.
 ## Recovery and removal
 
 Configuration-only saves without a CA use the same commit and rollback
-logic as ike.compat. Configuration-only backups can be previewed and restored
-without Python when the native archive helper is installed. Archives with a
-CA still use Python to validate identities, refresh expired CRLs and publish
-credentials. The Python adapter remains necessary for certificate operations.
-The internal validatedArchive call is never exposed as a public RPC method.
+logic as ike.compat. Recovery checks the archive digest again before activation.
+After a failed network update, state and credential files are restored and
+the uploaded archive is retained for retry.
 
 The CLI-only retire operation removes the managed connection, four managed
 PEM files and temporary transfers while preserving the JSON state. Failed
@@ -247,3 +243,23 @@ configuration-only path with the Python adapter removed from the fixture.
 The isolated restore lab also previews a legacy archive, checks both SHA-256
 digests, injects a firewall reload failure and retries with the same upload.
 These tests exercise process-level errors. They do not simulate power loss.
+
+
+## Test the packaged pair
+
+On the SDK build host, run `APK="$SDK/staging_dir/host/bin/apk" sh build.sh`
+from the project root with permission to stage files owned by root. Copy
+the new core APK and noarch APK to dist/ in the isolated test checkout.
+Use a disposable guest with v3 already installed and its dependencies present.
+
+```sh
+sh tests/package_lab.sh
+python3 tests/chroot_lab.py
+```
+
+The package lab copies only package metadata into a temporary root and
+disables scripts and repository access. It retains dependencies in the
+copied world for offline reinstall. The chroot test extracts the pair into a
+minimal filesystem without Python and connects to a private charon. Python
+drives the test from outside the jail. Neither test exercises procd boot.
+See [preview installation and limits](v4-preview.md).

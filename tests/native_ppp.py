@@ -78,6 +78,10 @@ class NativePPP(unittest.TestCase):
         self.assertIn("error", json.loads(invoke(lab / "sessions", "compat", second).stdout))
         self.assertIsNone(other.poll())
         helper.unlink()
+        # A missing core is an incomplete v4 installation. Do not signal by PID.
+        self.assertIn("error", json.loads(invoke(lab / "sessions", "compat", second).stdout))
+        self.assertIsNone(other.poll())
+        shutil.copy("dist/test-ppp-disconnect", helper)
         result = invoke(lab / "sessions", "compat", second)
         self.assertEqual(json.loads(result.stdout), {"ok": True}, result.stderr)
         self.assertEqual(other.wait(3), -signal.SIGTERM)

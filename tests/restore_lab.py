@@ -13,10 +13,13 @@ from nft_check import CHAINS
 
 def exercise(tmp):
     root = tmp / "usr"
-    shutil.copytree("root/usr", root)
-    if os.environ.get("TEST_NATIVE_ARCHIVE") == "1":
+    package = os.environ.get("TEST_PACKAGE_ROOT")
+    shutil.copytree(Path(package or "root") / "usr", root)
+    if package and ((root / "sbin/ike-pki").exists() or list(root.rglob("*.py"))):
+        raise RuntimeError("Python leaked into package")
+    if not package:
         shutil.copy("dist/ike-archive", root / "libexec/ike-manager/ike-archive")
-    if os.environ.get("TEST_NATIVE_PKI") == "1":
+    if not package:
         shutil.copy("dist/ike-crypto", root / "libexec/ike-manager/ike-crypto")
     home = tmp / "home"
     bindir = tmp / "bin"
@@ -64,10 +67,12 @@ subprocess.run(args + ['-f','-'], input=script + '}\\n', text=True, check=True)
     os.environ["PATH"] = str(bindir) + ":" + os.environ["PATH"]
     subprocess.run(["nft", "add", "table", "inet", "fw4"], check=True)
     setup = root / "libexec/rpcd/ike.setup"
-    pki = runpy.run_path(str(root / "sbin/ike-pki"))
+    ref = tmp / "reference.py"
+    ref.write_text(Path("root/usr/sbin/ike-pki").read_text().replace("/etc/ike-manager", str(home)))
+    pki = runpy.run_path(str(ref))
 
     def rpc(op, **args):
-        endpoint = setup.with_name("ike.manager") if op in ("issue", "list", "renew", "revoke", "refresh") else setup
+        endpoint = setup.with_name("ike.manager") if op in ("issue", "list", "renew", "revoke", "refresh", "server") else setup
         argv = [setup, "retire"] if op == "retire" else [endpoint, "call", op]
         response = subprocess.run(argv, input=json.dumps(args), text=True,
                                   capture_output=True, timeout=45, check=True)
@@ -90,6 +95,21 @@ subprocess.run(args + ['-f','-'], input=script + '}\\n', text=True, check=True)
         raise RuntimeError("initialization failed")
     ca = inventory()["fingerprint"]
     rpc("save", **options)
+    if package:
+        before = inventory()
+        saved_files = {path:path.read_bytes() for path in (home / "state.json", home / "compat.json",
+                       Path("/etc/swanctl/x509/ike-manager.pem"))}
+        (rules / "fault").touch()
+        try:
+            rpc("server", host="failed.example.test", serial=before["serverSerial"], months=12)
+        except RuntimeError:
+            if (rules / "fault").exists() or any(path.read_bytes() != raw for path, raw in saved_files.items()):
+                raise RuntimeError("server rollback failed")
+        else:
+            raise RuntimeError("server reload failure ignored")
+        rpc("server", host="renamed.example.test", serial=before["serverSerial"], months=12)
+        if inventory()["host"] != "renamed.example.test" or inventory()["fingerprint"] != ca:
+            raise RuntimeError("server replacement failed")
     for name in ("Keep", "Revoke"):
         if os.environ.get("TEST_NATIVE_PKI") == "1":
             rpc("issue", name=name, months=12, format="p12")
@@ -114,7 +134,7 @@ subprocess.run(args + ['-f','-'], input=script + '}\\n', text=True, check=True)
     original = (home / "state.json").read_bytes()
     old_cfg = json.loads((home / "compat.json").read_text())
     adapter = root / "libexec/ike-manager/archive.py"
-    if os.environ.get("TEST_NATIVE_ARCHIVE") == "1":
+    if not package:
         adapter.rename(tmp / "adapter")
     backup = rpc("backup")
     if (tmp / "adapter").exists():

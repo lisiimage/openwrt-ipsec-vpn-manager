@@ -73,8 +73,7 @@ export function transfer(op, q) {
 }
 
 // The returned password is never written into the downloadable archive.
-export function backup(helper, pki, config) {
-    require(prepare() < 8, '临时文件过多，稍后再试');
+export function seal(helper, pki, config) {
     let raw = sprintf('%J', {pki, config});
     let header = 'IPSEC-MANAGER' + hexdec('0002');
     let size = length(raw) + length(header) + 28;
@@ -82,13 +81,19 @@ export function backup(helper, pki, config) {
     let r = command([helper, 'seal'], 30000, raw, true, true);
     require(r.rc === 0 && length(r.data) == size + 32 &&
             substr(r.data, 32, length(header)) === header, '加密备份失败');
+    return {blob:substr(r.data, 32), password:b64enc(substr(r.data, 0, 32))};
+}
+
+export function backup(helper, pki, config) {
+    require(prepare() < 8, '临时文件过多，稍后再试');
+    let sealed = seal(helper, pki, config), size = length(sealed.blob);
     let item = transfer('begin', {});
     let path = cache + '/' + item.token;
     try {
         let f = fs.open(path, 'w', 0600);
-        require(f && f.write(substr(r.data, 32)) == size && f.flush() && f.close() &&
+        require(f && f.write(sealed.blob) == size && f.flush() && f.close() &&
                 entry(item.token).size == size, '写入备份失败');
-        return {token:item.token, size, password:b64enc(substr(r.data, 0, 32))};
+        return {token:item.token, size, password:sealed.password};
     } catch (e) {
         fs.unlink(path);
         die(e.message);
@@ -96,17 +101,20 @@ export function backup(helper, pki, config) {
 }
 
 // Hash the same bytes passed to OpenSSL, never a second read of the upload.
-export function unpack(helper, q, restore) {
-    prepare();
-    let item = entry(q.token);
-    let blob = read(item.path, limit);
+
+export function digestOf(blob) {
+    let hash = command(['/usr/bin/sha256sum'], 30000, blob, true, true);
+    let digest = substr(hash.data, 0, 64);
+    require(hash.rc === 0 && match(digest, /^[0-9a-f]{64}$/), '无法校验归档');
+    return digest;
+}
+
+export function decodeArchive(helper, blob, q, restore) {
     let error = '恢复密钥不匹配或文件已损坏';
     require(type(q.key) == 'string' && length(trim(q.key)) == 44, error);
     let key = b64dec(trim(q.key));
     require(length(key) == 32 && b64enc(key) === trim(q.key), error);
-    let hash = command(['/usr/bin/sha256sum'], 30000, blob, true, true);
-    let digest = substr(hash.data, 0, 64);
-    require(hash.rc === 0 && match(digest, /^[0-9a-f]{64}$/), '无法校验归档');
+    let digest = digestOf(blob);
     require(!restore || q.digest === digest, '预览后备份文件已变化');
     let result = command([helper, 'open'], 30000, key + blob, true, true);
     require(result.rc === 0 && length(result.data), error);
@@ -127,4 +135,9 @@ export function clearTransfers() {
         if (length(name) == 48 && match(name, /^[a-f0-9]{48}$/))
             require(fs.unlink(cache + '/' + name), '清理传输文件失败');
     }
+}
+
+export function unpack(helper, q, restore) {
+    prepare();
+    return decodeArchive(helper, read(entry(q.token).path, limit), q, restore);
 }

@@ -1,11 +1,7 @@
 #!/bin/sh
 refresh_crl() {
-    if [ -e /usr/libexec/ike-manager/ike-crypto ]; then
-        reply=$(echo '{}' | /usr/libexec/rpcd/ike.manager call refresh) || return 1
-        [ "$(echo "$reply" | jsonfilter -e '@.loaded')" = true ]
-    else
-        echo '{"op":"refresh"}' | /usr/sbin/ike-pki >/dev/null
-    fi
+    reply=$(echo '{}' | /usr/libexec/rpcd/ike.manager call refresh) || return 1
+    [ "$(echo "$reply" | jsonfilter -e '@.loaded')" = true ]
 }
 retry=30
 remaining=0
