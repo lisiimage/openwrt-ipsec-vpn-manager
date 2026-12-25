@@ -2,7 +2,7 @@
 include $(TOPDIR)/rules.mk
 
 PKG_NAME:=ikev2-manager-core
-PKG_VERSION:=4.0.0_pre2
+PKG_VERSION:=4.0.0_pre3
 PKG_RELEASE:=1
 PKG_LICENSE:=MIT
 PKG_BUILD_PARALLEL:=1

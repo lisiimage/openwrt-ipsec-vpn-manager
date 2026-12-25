@@ -67,7 +67,7 @@ subprocess.run(args + ['-f','-'], input=script + '}\\n', text=True, check=True)
     pki = runpy.run_path(str(root / "sbin/ike-pki"))
 
     def rpc(op, **args):
-        endpoint = setup.with_name("ike.manager") if op in ("issue", "list") else setup
+        endpoint = setup.with_name("ike.manager") if op in ("issue", "list", "renew", "revoke", "refresh") else setup
         argv = [setup, "retire"] if op == "retire" else [endpoint, "call", op]
         response = subprocess.run(argv, input=json.dumps(args), text=True,
                                   capture_output=True, timeout=45, check=True)
@@ -96,7 +96,19 @@ subprocess.run(args + ['-f','-'], input=script + '}\\n', text=True, check=True)
         else:
             pki["handle"](dict(op="issue", name=name, months=12, format="p12"))
     serial = next(c["serial"] for c in inventory()["clients"] if c["name"] == "Revoke")
-    result = pki["handle"](dict(op="revoke", name="Revoke", serial=serial))
+    if os.environ.get("TEST_NATIVE_PKI") == "1":
+        keep = next(c for c in inventory()["clients"] if c["name"] == "Keep")
+        renewed = rpc("renew", name="Keep", serial=keep["serial"], months=12, format="p12")
+        if not renewed.get("loaded") or "data" not in renewed:
+            raise RuntimeError("renewal failed")
+        result = rpc("revoke", name="Revoke", serial=serial)
+        retry = rpc("refresh")
+        if not retry.get("loaded") or retry["crlNumber"] != result["crlNumber"]:
+            raise RuntimeError("unexpected CRL refresh")
+        revoked = 2
+    else:
+        result = pki["handle"](dict(op="revoke", name="Revoke", serial=serial))
+        revoked = 1
     if not result.get("loaded"):
         raise RuntimeError("CRL not published")
     original = (home / "state.json").read_bytes()
@@ -126,12 +138,12 @@ subprocess.run(args + ['-f','-'], input=script + '}\\n', text=True, check=True)
     legacy = iv + AESGCM(key).encrypt(iv, original, b"ike-pki-v1")
     old_token = upload(legacy)
     old = rpc("preview", token=old_token, key=base64.b64encode(key).decode())
-    if old["revoked"] != 1 or old["fingerprint"] != ca or old["digest"] != hashlib.sha256(legacy).hexdigest():
+    if old["revoked"] != revoked or old["fingerprint"] != ca or old["digest"] != hashlib.sha256(legacy).hexdigest():
         raise RuntimeError("legacy preview mismatch")
     rpc("discard", token=old_token)
     token = upload(data)
     preview = rpc("preview", token=token, key=backup["password"])
-    if preview["revoked"] != 1 or preview["fingerprint"] != ca:
+    if preview["revoked"] != revoked or preview["fingerprint"] != ca:
         raise RuntimeError("unexpected preview")
     if preview["digest"] != hashlib.sha256(data).hexdigest():
         raise RuntimeError("archive digest mismatch")

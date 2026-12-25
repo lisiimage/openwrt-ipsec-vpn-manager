@@ -157,14 +157,28 @@ The inventory operation reads the CA and server certificates, their keys
 It checks key matches and the CRL signature. The reply contains metadata in
 request order. Device names and exportability are added by ucode.
 
-Use the matching 4.0.0_pre2 core with this checkout. The pre1 binary lacks
-inventory support. With the helper installed, ike.manager handles list, issue,
-export and delete in ucode. It locks state across the entire transaction and
+Use the matching 4.0.0_pre3 core with this checkout. Earlier development
+binaries lack the CRL checks. With the helper installed, ike.manager handles
+list, issue, export, delete, renew, revoke and refresh in ucode. It locks state across the entire transaction and
 commits a newly issued identity only after its requested export succeeds.
 The RPC tests compare inventory with the Python reader and open all three
 profile formats using temporary identities. Python remains required on the
-router for initialization, renewal, revocation, CA and server operations,
-migration, credential publication and recovery involving a CA.
+router for initialization, CA and server operations, migration, legacy backup
+calls and recovery involving a CA.
+
+The rotate operation takes the same fields as crl, with the final serial in
+hexadecimal to avoid converting large serials to ucode integers. check-crl
+takes the CA certificate, candidate CRL and previously published CRL (empty
+on first publication). active-crl takes the CA, candidate CRL and swanctl PEM
+listing. Both checks require a valid CA signature. A new CRL must include
+all earlier revocations. A same-number replacement must be identical.
+
+After a renewal or revocation the manager retains committed state if loading
+credentials fails. The pending marker tells maintain to retry. It is removed
+only after verifying the active CRLs for the CA. A failed renewal returns no
+credentials. After retrying refresh, export the renewed identity from the
+device list. Existing tunnels require a separate disconnect. The maintenance
+script uses jsonfilter to check the RPC loaded flag.
 
 On a disposable OpenWrt guest with the prerequisites for charon_lab.py, run
 

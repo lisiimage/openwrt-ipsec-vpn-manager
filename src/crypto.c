@@ -149,7 +149,83 @@ static ASN1_INTEGER *positive(char *s)
     return value;
 }
 
-static void refresh(void)
+static X509_CRL *decode_crl(const char *pem)
+{
+    BIO *b = BIO_new_mem_buf(pem, -1);
+    CHECK(b);
+    X509_CRL *crl = PEM_read_bio_X509_CRL(b, NULL, NULL, NULL);
+    BIO_free(b);
+    CHECK(crl);
+    return crl;
+}
+
+static int signed_by(X509_CRL *crl, X509 *ca)
+{
+    return !X509_NAME_cmp(X509_CRL_get_issuer(crl), X509_get_subject_name(ca)) &&
+           X509_CRL_verify(crl, X509_get0_pubkey(ca)) == 1;
+}
+
+static int same_crl(X509_CRL *a, X509_CRL *b)
+{
+    unsigned char x[EVP_MAX_MD_SIZE], y[EVP_MAX_MD_SIZE];
+    unsigned int nx, ny;
+    CHECK(X509_CRL_digest(a, EVP_sha256(), x, &nx));
+    CHECK(X509_CRL_digest(b, EVP_sha256(), y, &ny));
+    return nx == ny && !memcmp(x, y, nx);
+}
+
+static void check_crl(int active)
+{
+    X509 *ca = read_cert();
+    X509_CRL *current = decode_crl(field());
+    const char *other = field();
+    CHECK(signed_by(current, ca));
+    CHECK(X509_cmp_current_time(X509_CRL_get0_lastUpdate(current)) == -1);
+    if (active) {
+        int found = 0;
+        const char *begin = "-----BEGIN X509 CRL-----";
+        const char *end = "-----END X509 CRL-----";
+        while ((other = strstr(other, begin))) {
+            const char *tail = strstr(other, end);
+            CHECK(tail);
+            X509_CRL *loaded = decode_crl(other);
+            if (signed_by(loaded, ca)) {
+                CHECK(same_crl(current, loaded));
+                found = 1;
+            }
+            X509_CRL_free(loaded);
+            other = tail + strlen(end);
+        }
+        CHECK(found);
+    } else if (*other) {
+        X509_CRL *old = decode_crl(other);
+        CHECK(signed_by(old, ca));
+        if (!same_crl(current, old)) {
+            int cmp = ASN1_TIME_compare(X509_CRL_get0_lastUpdate(current),
+                                        X509_CRL_get0_lastUpdate(old));
+            CHECK(cmp >= 0);
+            int crit = -1;
+            ASN1_INTEGER *a = X509_CRL_get_ext_d2i(old, NID_crl_number, &crit, NULL);
+            ASN1_INTEGER *b = X509_CRL_get_ext_d2i(current, NID_crl_number, NULL, NULL);
+            CHECK(b && (a ? ASN1_INTEGER_cmp(b, a) > 0 : crit == -1 && ASN1_INTEGER_get(b) > 0));
+            ASN1_INTEGER_free(a);
+            ASN1_INTEGER_free(b);
+            STACK_OF(X509_REVOKED) *rows = X509_CRL_get_REVOKED(old);
+            for (int i = 0; i < sk_X509_REVOKED_num(rows); i++) {
+                const ASN1_INTEGER *sn = X509_REVOKED_get0_serialNumber(sk_X509_REVOKED_value(rows, i));
+                CHECK(X509_CRL_get0_by_serial(current, NULL, sn) == 1);
+            }
+        }
+        X509_CRL_free(old);
+    }
+    time_t threshold = time(NULL) + 2 * 86400;
+    int due = X509_cmp_time(X509_CRL_get0_nextUpdate(current), &threshold);
+    CHECK(due && BIO_puts(out, due < 0 ? "due" : "ok") > 0);
+    X509_CRL_free(current);
+    X509_free(ca);
+}
+
+static void refresh(int rotate)
 {
     EVP_PKEY *key = read_key();
     X509 *ca = read_cert();
@@ -159,6 +235,13 @@ static void refresh(void)
     CHECK(end > now && end - now <= 604800);
     ASN1_TIME *last = ASN1_TIME_set(NULL, now);
     ASN1_TIME *next = ASN1_TIME_set(NULL, end);
+    CHECK(last && next);
+    CHECK(ASN1_TIME_compare(last, X509_get0_notBefore(ca)) >= 0);
+    if (ASN1_TIME_compare(next, X509_get0_notAfter(ca)) > 0) {
+        ASN1_TIME_free(next);
+        next = ASN1_STRING_dup(X509_get0_notAfter(ca));
+    }
+    CHECK(next && ASN1_TIME_compare(next, last) == 1);
     X509_CRL *crl = X509_CRL_new();
     CHECK(last && next && crl && X509_CRL_set_version(crl, 1));
     CHECK(X509_CRL_set_issuer_name(crl, X509_get_subject_name(ca)));
@@ -183,7 +266,15 @@ static void refresh(void)
     }
     char *serial = field();
     if (*serial) {
-        ASN1_INTEGER *sn = positive(serial);
+        ASN1_INTEGER *sn;
+        if (rotate) {
+            BIGNUM *bn = NULL;
+            CHECK(strlen(serial) <= 40 && BN_hex2bn(&bn, serial) == (int)strlen(serial));
+            CHECK(!BN_is_negative(bn) && !BN_is_zero(bn));
+            sn = BN_to_ASN1_INTEGER(bn, NULL);
+            BN_free(bn);
+            CHECK(sn);
+        } else sn = positive(serial);
         X509_REVOKED *r = X509_REVOKED_new();
         CHECK(r && X509_REVOKED_set_serialNumber(r, sn));
         CHECK(X509_REVOKED_set_revocationDate(r, last) && X509_CRL_add0_revoked(crl, r));
@@ -337,7 +428,10 @@ int main(int argc, char **argv)
     else if (!strcmp(argv[1], "ipv4")) issue(0, 1, 1);
     else if (!strcmp(argv[1], "client")) issue(0, 0, 0);
     else if (!strcmp(argv[1], "inventory")) inventory();
-    else if (!strcmp(argv[1], "crl")) refresh();
+    else if (!strcmp(argv[1], "crl")) refresh(0);
+    else if (!strcmp(argv[1], "rotate")) refresh(1);
+    else if (!strcmp(argv[1], "check-crl")) check_crl(0);
+    else if (!strcmp(argv[1], "active-crl")) check_crl(1);
     else if (!strcmp(argv[1], "p12")) bundle(0);
     else if (!strcmp(argv[1], "apple")) bundle(1);
     else return 1;

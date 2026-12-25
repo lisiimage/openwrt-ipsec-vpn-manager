@@ -34,7 +34,7 @@ function main() {
         return {error:'未知操作'};
     if (op=='status') return status();
     let input=json(stdin.read('line') || '{}');
-    if (index(['list','export','issue','delete'], op) >= 0 && available()) {
+    if (index(['list','export','issue','delete','renew','revoke','refresh'], op) >= 0 && available()) {
         let result;
         try { result = manage(op, input); } catch (e) { result = {error:message(e)}; }
         if (op != 'list' || result.error) {
@@ -42,6 +42,9 @@ function main() {
             if (op != 'list' && type(input.name) == 'string' &&
                 match(input.name, /^[A-Za-z0-9][A-Za-z0-9_-]{0,39}$/))
                 audit += ' device=' + input.name;
+            if (result.renewed) audit += ' renewed=yes';
+            if ('loaded' in result) audit += ' loaded=' + (result.loaded ? 'yes' : 'no');
+            if ('crlNumber' in result) audit += ' crl=' + result.crlNumber;
             try { command(['logger','-t','ike-pki',audit], 2000); } catch (ignored) {}
         }
         return result;

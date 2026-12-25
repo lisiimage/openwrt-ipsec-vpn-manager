@@ -29,7 +29,24 @@ class NativeRPC(unittest.TestCase):
         lib.mkdir()
         for name in ("runtime.uc", "pki.uc"):
             source = Path("root/usr/libexec/ike-manager") / name
-            (lib / name).write_text(source.read_text().replace("/etc/ike-manager", str(cls.home)))
+            text = source.read_text().replace("/etc/ike-manager", str(cls.home))
+            text = text.replace("/etc/swanctl/", str(d / "swan") + "/")
+            text = text.replace("/var/run/ike-pki.pending", str(d / "pending"))
+            text = text.replace("/usr/sbin/swanctl", str(d / "swanctl"))
+            (lib / name).write_text(text)
+        for kind in ("x509ca", "x509crl", "private", "x509"):
+            (d / "swan" / kind).mkdir(parents=True)
+        (d / "swanctl").write_text("""#!/bin/sh
+case "$1" in
+    --load-creds) [ ! -f "$LAB/fault" ];;
+    --flush-certs) [ "$3" = x509_crl ];;
+    --list-certs)
+        /bin/cat "$LAB/swan/x509crl/ike-manager.pem"
+        if [ -f "$LAB/stale" ]; then /bin/cat "$LAB/stale"; fi;;
+    *) exit 2;;
+esac
+""")
+        (d / "swanctl").chmod(0o700)
         shutil.copy("dist/ike-crypto", lib)
         (d / "logger").write_text('#!/bin/sh\necho "$*" >> "$LAB/log"\n')
         (d / "logger").chmod(0o700)
@@ -50,6 +67,117 @@ class NativeRPC(unittest.TestCase):
         r = subprocess.run([cls.rpc, "call", op], input=json.dumps(args), env=cls.env,
                            capture_output=True, text=True, check=True, timeout=20)
         return json.loads(r.stdout)
+
+    def setUp(self):
+        self.addCleanup(self.state.write_bytes, self.initial)
+        self.swan = self.base / "swan"
+        self.crl = self.swan / "x509crl/ike-manager.pem"
+        self.pending = self.base / "pending"
+        for name in ("pending", "fault", "stale"):
+            (self.base / name).unlink(missing_ok=True)
+        self.crl.unlink(missing_ok=True)
+
+    def test_maintenance(self):
+        script = Path("root/usr/libexec/ike-manager/maintain").read_text().split("retry=30", 1)[0]
+        script = script.replace("/usr/libexec/", str(self.base) + "/")
+        script = script.replace("/usr/sbin/ike-pki", "/bin/false")
+        env = dict(self.env, PATH=str(self.base) + ":/usr/bin:/bin")
+
+        def refresh():
+            return subprocess.run(["/bin/sh", "-c", script + "refresh_crl"], env=env,
+                                  capture_output=True, timeout=20).returncode
+
+        (self.base / "fault").touch()
+        self.assertNotEqual(refresh(), 0)
+        self.assertTrue(self.pending.exists())
+        (self.base / "fault").unlink()
+        self.assertEqual(refresh(), 0)
+        self.assertFalse(self.pending.exists())
+
+    def test_publication_retry(self):
+        live = self.expected["clients"][0]
+        args = dict(name=live["name"], serial=live["serial"])
+        fault = self.base / "fault"
+        fault.touch()
+        result = self.call("revoke", **args)
+        self.assertFalse(result["loaded"])
+        self.assertTrue(self.pending.exists())
+        self.assertTrue(self.call("list")["clients"][0]["revoked"])
+        self.assertIn("error", self.call("export", format="p12", **args))
+        self.assertIn("error", self.call("renew", format="p12", months=1, **args))
+        fault.unlink()
+        stale = self.base / "stale"
+        stale.write_text(json.loads(self.initial)["crl"])
+        self.assertFalse(self.call("refresh")["loaded"])
+        self.assertTrue(self.pending.exists())
+        stale.unlink()
+        committed = self.state.read_bytes()
+        retry = self.call("refresh")
+        self.assertTrue(retry["loaded"])
+        self.assertFalse(self.pending.exists())
+        self.assertEqual(retry["crlNumber"], result["crlNumber"])
+        self.assertEqual(self.call("revoke", **args)["crlNumber"], result["crlNumber"])
+        self.assertEqual(self.state.read_bytes(), committed)
+        published = self.crl.read_bytes()
+        self.state.write_bytes(self.initial)
+        self.assertIn("error", self.call("refresh"))
+        self.assertEqual(self.crl.read_bytes(), published)
+
+    def test_renewal(self):
+        live = self.expected["clients"][0]
+        args = dict(name=live["name"], serial=live["serial"], months=6, format="p12")
+        self.assertIn("error", self.call("renew", **dict(args, format="wrong")))
+        self.assertEqual(self.state.read_bytes(), self.initial)
+        (self.base / "fault").touch()
+        result = self.call("renew", **args)
+        self.assertFalse(result["loaded"])
+        self.assertNotIn("password", result)
+        self.assertNotIn("data", result)
+        (self.base / "fault").unlink()
+        self.assertTrue(self.call("refresh")["loaded"])
+        db = json.loads(self.state.read_bytes())
+        crl = pki["crl_of"](db)
+        self.assertIsNotNone(crl.get_revoked_certificate_by_serial_number(int(live["serial"], 16)))
+        self.assertEqual(len(crl), 2)
+        self.assertIn("error", self.call("renew", **args))
+        new = self.call("list")["clients"][0]
+        self.assertNotEqual(new["serial"], live["serial"])
+        self.assertIn("data", self.call("export", name=new["name"], serial=new["serial"], format="p12"))
+
+    def test_incomplete_crl(self):
+        db = json.loads(self.initial)
+        self.crl.write_text(db["crl"])
+        now = pki["dt"].datetime.now(pki["dt"].timezone.utc)
+        key, ca = pki["pair"](db["ca"])
+        x509 = pki["x509"]
+        for number in (2, 3):
+            signed = (x509.CertificateRevocationListBuilder().issuer_name(ca.subject)
+                      .last_update(now).next_update(now + pki["DAY"])
+                      .add_extension(x509.CRLNumber(number), False)
+                      .sign(key, pki["SHA"]))
+            db["crl"] = signed.public_bytes(pki["PEM"]).decode()
+            self.state.write_text(json.dumps(db))
+            self.assertIn("error", self.call("refresh"))
+            self.assertEqual(self.crl.read_text(), json.loads(self.initial)["crl"])
+
+    def test_scheduled_rotation(self):
+        db = json.loads(self.initial)
+        now = pki["dt"].datetime.now(pki["dt"].timezone.utc)
+        key, ca = pki["pair"](db["ca"])
+        x509 = pki["x509"]
+        short = (x509.CertificateRevocationListBuilder().issuer_name(ca.subject)
+                 .last_update(now).next_update(now + pki["DAY"])
+                 .add_extension(x509.CRLNumber(1), False)
+                 .add_revoked_certificate(next(iter(pki["crl_of"](db))))
+                 .sign(key, pki["SHA"]))
+        db["crl"] = short.public_bytes(pki["PEM"]).decode()
+        self.state.write_text(json.dumps(db))
+        self.crl.write_text(db["crl"])
+        result = self.call("refresh")
+        self.assertTrue(result["renewed"] and result["loaded"])
+        self.assertEqual(result["crlNumber"], 2)
+        self.assertTrue(self.call("list")["clients"][1]["revoked"])
+        self.assertEqual(self.call("refresh")["crlNumber"], 2)
 
     def test_inventory(self):
         self.assertEqual(self.call("list"), self.expected)
@@ -85,7 +213,6 @@ class NativeRPC(unittest.TestCase):
         self.assertEqual(self.initial, self.state.read_bytes())
 
     def test_mutations(self):
-        self.addCleanup(self.state.write_bytes, self.initial)
         live, old = self.expected["clients"]
         for row in (live, dict(old, serial="BAD")):
             self.assertIn("error", self.call("delete", name=row["name"], serial=row["serial"]))
