@@ -170,7 +170,7 @@ return baseclass.extend({
                 impact.textContent=!next ? '请填写域名或固定公网 IPv4。' :
                     next.toLowerCase()===inventory.host.toLowerCase() ?
                     '服务器地址未变，现有客户端无需操作。' :
-                    '服务器地址已变，现有客户端证书仍然有效。请重新导出并安装客户端配置文件，或手动更新服务器地址和远程 ID。';
+                    '请重新导出并安装客户端配置文件';
             }
             host.addEventListener('input',updateImpact);
             updateImpact();

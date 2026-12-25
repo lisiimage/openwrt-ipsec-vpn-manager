@@ -20,9 +20,9 @@ click('服务器证书');
 const hint=document.querySelector('[aria-live="polite"]');
 const addr=document.querySelector('input[value="vpn.example.org"]');
 if(!hint.textContent.includes('无需操作'))throw Error('initial');
-for(const [value,msg] of [['new.example.org','重新导出'],['','请填写'],[' vpn.example.org ','无需操作']]){
+for(const [value,msg] of [['new.example.org','请重新导出并安装客户端配置文件'],['','请填写域名或固定公网 IPv4。'],[' vpn.example.org ','服务器地址未变，现有客户端无需操作。']]){
  addr.value=value;addr.dispatchEvent(new Event('input'));
- if(!hint.textContent.includes(msg))throw Error(value);
+ if(hint.textContent!==msg)throw Error(value);
 }
 for(const s of ['新增设备','导出','吊销','断开','加密备份'])click(s);
 if(document.body.innerText.includes('192.0.2.13')&&document.querySelectorAll('select').length===2)document.body.textContent='UI-PASS';
