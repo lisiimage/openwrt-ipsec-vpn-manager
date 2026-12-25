@@ -1,21 +1,23 @@
 """Run packaged RPCs without Python in a minimal userspace, against private charon."""
+import base64
 import ctypes
 import json
 import os
 from pathlib import Path
 import shutil
 import subprocess
+import time
 import charon_lab
 
 
 def exercise(tmp):
     jail = tmp / "jail"
     dest = lambda path: jail / str(path).lstrip("/")
-    for name in ("etc/swanctl", "var/run", "dev", "tmp", "proc", "bin", "usr/bin", "usr/sbin", "usr/lib"):
+    for name in ("etc/swanctl", "etc/config", "sbin", "var/run", "dev", "tmp", "proc", "bin", "usr/bin", "usr/sbin", "usr/lib"):
         (jail / name).mkdir(parents=True, exist_ok=True)
     for path in Path("dist").glob("*-4.0.0_pre4-r1.apk"):
         subprocess.run(["apk", "extract", "--allow-untrusted", path.resolve()], cwd=jail, check=True)
-    for name in ("/bin/busybox", "/usr/bin/ucode", "/usr/bin/jsonfilter", "/usr/sbin/swanctl"):
+    for name in ("/bin/busybox", "/sbin/ubusd", "/sbin/rpcd", "/bin/ubus", "/usr/bin/ucode", "/usr/bin/jsonfilter", "/usr/sbin/swanctl"):
         shutil.copy(name, dest(name))
     for name in ("/bin/sh", "/bin/sync", "/usr/bin/sha256sum", "/usr/bin/logger"):
         dest(name).symlink_to("/bin/busybox")
@@ -35,10 +37,19 @@ def exercise(tmp):
     libc = ctypes.CDLL(None, use_errno=True)
     mounted = []
 
+    dest("/etc/passwd").write_text("root:x:0:0:root:/root:/bin/sh\n")
+    dest("/etc/group").write_text("root:x:0:\n")
+    services = []
+    prefix = ["/usr/sbin/chroot", jail]
+
+    def bus(*args):
+        return subprocess.run(prefix + ["/bin/ubus", "-s", "/tmp/lab.sock", "-t", "45", *args], env=env,
+                              capture_output=True, text=True, timeout=50)
+
     def rpc(op, **params):
-        response = subprocess.run(["/usr/sbin/chroot", jail, "/usr/libexec/rpcd/ike.manager", "call", op],
-                                  env=env, input=json.dumps(params), capture_output=True, text=True,
-                                  check=True, timeout=40)
+        response = bus("call", "ike.manager", op, json.dumps(params))
+        if response.returncode:
+            raise RuntimeError((op, response.returncode, response.stderr[:160]))
         result = json.loads(response.stdout)
         if "error" in result:
             raise RuntimeError((op, result["error"]))
@@ -52,6 +63,24 @@ def exercise(tmp):
             if libc.mount(os.fsencode(path), bytes(target), None, ctypes.c_ulong(4096), None):
                 raise OSError(ctypes.get_errno(), "private bind mount")
             mounted.append(target)
+        # /var/run is the empty mount created by charon_lab, never the router bus.
+        dest("/var/run/ubus").mkdir(exist_ok=True)
+        for name in ("ubusd", "rpcd"):
+            proc = subprocess.Popen(prefix + ["/sbin/" + name, "-s", "/tmp/lab.sock"], env=env, stdout=subprocess.DEVNULL,
+                                    stderr=None)
+            services.append(proc)
+            for _ in range(60):
+                if proc.poll() is not None:
+                    raise RuntimeError(name + " exited")
+                result = bus("list")
+                if result.returncode == 0 and (name == "ubusd" or
+                    {"ike.manager", "ike.setup", "ike.compat"} <= set(result.stdout.splitlines())):
+                    break
+                time.sleep(0.1)
+            else:
+                raise RuntimeError((name, "failed to register", dest("/tmp/lab.sock").is_socket(), result.stdout, result.stderr))
+        if rpc("list") != {"initialized": False, "clients": []}:
+            raise RuntimeError("unexpected initial inventory")
         if not rpc("init", host="vpn.example.test")["loaded"]:
             raise RuntimeError("CA not loaded")
         rpc("issue", name="Phone", months=6, format="mobileconfig")
@@ -64,8 +93,32 @@ def exercise(tmp):
             raise RuntimeError("revocation not published")
         if not rpc("backup")["archive"]:
             raise RuntimeError("backup failed")
-        print("PASS: packaged RPCs in Python-free chroot with private charon")
+        backup = json.loads(bus("call", "ike.setup", "backup", "{}").stdout)
+        size = 0
+        while size < backup["size"]:
+            request = json.dumps(dict(token=backup["token"], offset=size))
+            reply = json.loads(bus("call", "ike.setup", "read", request).stdout)
+            chunk = base64.b64decode(reply["data"], validate=True)
+            if not chunk:
+                raise RuntimeError("empty transfer chunk")
+            size += len(chunk)
+        if size != backup["size"]:
+            raise RuntimeError("truncated backup")
+        reply = bus("call", "ike.setup", "discard", json.dumps(dict(token=backup["token"])))
+        if not json.loads(reply.stdout)["ok"]:
+            raise RuntimeError("transfer cleanup failed")
+        for obj in ("ike.compat", "ike.setup", "ike.manager"):
+            if "status" not in bus("-v", "list", obj).stdout:
+                raise RuntimeError(obj + " missing status method")
+        print("PASS: packaged RPCs through private ubusd, rpcd and charon in Python-free chroot")
     finally:
+        for proc in reversed(services):
+            proc.terminate()
+            try:
+                proc.wait(timeout=3)
+            except subprocess.TimeoutExpired:
+                proc.kill()
+                proc.wait()
         for target in reversed(mounted):
             if libc.umount2(bytes(target), 2):
                 raise OSError(ctypes.get_errno(), "cannot detach lab mount")

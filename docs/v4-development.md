@@ -260,6 +260,9 @@ python3 tests/chroot_lab.py
 The package lab copies only package metadata into a temporary root and
 disables scripts and repository access. It retains dependencies in the
 copied world for offline reinstall. The chroot test extracts the pair into a
-minimal filesystem without Python and connects to a private charon. Python
-drives the test from outside the jail. Neither test exercises procd boot.
+minimal filesystem without Python, starts private ubusd and rpcd instances,
+and verifies the three RPC registrations. It exercises certificate operations
+and chunked backup download over ubus with a private charon. Python drives
+the test from outside the jail. Neither test exercises procd boot or a browser
+session.
 See [preview installation and limits](v4-preview.md).
