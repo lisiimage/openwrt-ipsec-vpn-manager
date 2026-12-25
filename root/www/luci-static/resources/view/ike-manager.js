@@ -164,7 +164,17 @@ return baseclass.extend({
         }));
         if(writable && inventory.initialized) tools.push(button('刷新 CRL',()=>modal('检查并加载 CRL',[el('p','剩余有效期不足两天时自动续期。')],'加载',()=>api.refresh())),button('服务器证书',()=>{
             const host=E('input',{value:inventory.host,class:'cbi-input-text'}),months=term();
-            modal('更换服务器证书',[el('p','填写域名或固定公网 IPv4。更换身份后请更新客户端地址和远程标识。'),actions(host,el('span','有效月数'),months)],'确认换发',()=>api.server(host.value.trim(),inventory.serverSerial,+months.value),true);
+            const impact=el('p','',{'aria-live':'polite'});
+            function updateImpact() {
+                const next=host.value.trim();
+                impact.textContent=!next ? '请填写域名或固定公网 IPv4。' :
+                    next.toLowerCase()===inventory.host.toLowerCase() ?
+                    '服务器地址未变，现有客户端无需操作。' :
+                    '服务器地址已变，现有客户端证书仍然有效。请重新导出并安装客户端配置文件，或手动更新服务器地址和远程 ID。';
+            }
+            host.addEventListener('input',updateImpact);
+            updateImpact();
+            modal('更换服务器证书',[el('p','填写域名或固定公网 IPv4。'),actions(host,el('span','有效月数'),months),impact],'确认换发',()=>api.server(host.value.trim(),inventory.serverSerial,+months.value),true);
         }),button('新增设备',()=>issue(),'cbi-button-positive'),button('加密备份',()=>modal('加密备份所有协议',
             [el('p','备份包含三种协议配置、证书、私钥、PSK、账号与权限。请下载加密文件，恢复密钥只显示一次。')],'创建加密备份',()=>api.backup())));
         root.append(el('h2','IKEv2 VPN 管理'),actions(...tools),banner);

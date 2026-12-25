@@ -27,7 +27,7 @@ class RPC(unittest.TestCase):
         self.home = d / "home"
         self.state = self.home / "compat.json"
         self.home.mkdir()
-        (d / "rules").mkdir()
+        # Stock OpenWrt may ship nftables.d without chain-pre.
         (d / "conf").mkdir()
         (d / "bin").mkdir()
         self.env = dict(os.environ, PATH=str(d / "bin"), LAB=str(d))

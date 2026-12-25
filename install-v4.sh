@@ -4,7 +4,7 @@ set -eu
 umask 077
 app=luci-app-ikev2-manager
 core=ikev2-manager-core
-version=4.0.0_pre4-r1
+version=4.0.0_pre4-r3
 fail() { echo "$*" >&2; exit 1; }
 [ "$(id -u)" = 0 ] && [ -f /etc/openwrt_release ] && command -v apk >/dev/null || fail "Requires OpenWrt with apk, as root"
 [ -z "${IPSEC_SITE_DIR:-}" ] || fail 'Migrate custom site rules on v3 before upgrading.'

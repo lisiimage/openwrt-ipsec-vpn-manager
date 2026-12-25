@@ -1,7 +1,7 @@
 #!/bin/sh
 set -eu
 cd "$(dirname "$0")"
-version=4.0.0_pre4-r1
+version=4.0.0_pre4-r3
 [ "$#" = 0 ] || { echo "Version is pinned to the matching core" >&2; exit 1; }
 mkdir -p dist
 stage=$(mktemp -d)

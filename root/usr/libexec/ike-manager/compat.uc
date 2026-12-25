@@ -146,6 +146,7 @@ function firewall(c) {
 }
 
 function applyRules(rendered) {
+    directory(rules);
     let previous = {}, started = false;
     for (let chain in chains) {
         let path = rules + '/' + chain + '/60-ike-compat.nft';
