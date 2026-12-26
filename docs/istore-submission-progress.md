@@ -61,3 +61,4 @@
 30. 向 App Hub `main` 发起正式 PR，附公开教程、截图、验收范围和同步目标。GitHub 已确认 PR 为开放状态，待维护者评审。[App Hub PR #13](https://github.com/istoreos/istoreos-app-hub/pull/13)
 31. 修复 iStore「已安装」卡片缺图。该页面读取本机 `/luci-static/resources/app-icons/ikev2-manager.png`。在元包加入 256 × 256、13,995 字节的原创 PNG，并把元包修订号从 r1 提升到 r2。LinkEaseFull 桌面仍使用其通用图标。
 32. 在隔离 iStoreOS 升级元包到 r2，确认 HTTPS 图标资源返回 200、内容与源码 PNG 一致，浏览器成功解码为 256 × 256。重新实拍 iStore 卡片并替换教程截图。公共目录未发布，远端目录图标仍待上架后验证。
+33. 图标和新截图已发布到项目主分支，公开截图下载内容与实拍文件一致。元包图标与修订号已推送到原 PR 分支，GitHub 确认 PR 仍为开放状态。[项目修复 b4f0423](https://github.com/lisiimage/openwrt-ipsec-vpn-manager/commit/b4f0423) · [App Hub 图标提交 e535dc2](https://github.com/istoreos/istoreos-app-hub/pull/13/commits/e535dc2b2de997b907a8b8b11dc501c9a3255604)
