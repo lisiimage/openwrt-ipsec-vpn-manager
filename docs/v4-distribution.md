@@ -1,14 +1,12 @@
 # 4.0 正式发布与软件仓库提交清单
 
-**当前状态**　[4.0.0-r1](release.md) 提供五种 apk 构建，见[平台表](v4-x86-install.md)。iStore 与 ImmortalWrt 尚未提交。参阅[上架材料、权限说明和 PR 草稿](v4-submission.md)。
+**当前状态**　[4.0.0-r1](release.md) 提供四个 ABI 的统一包，见[平台表](v4-x86-install.md)。iStore 与 ImmortalWrt 尚未提交。参阅[上架材料、权限说明和 PR 草稿](v4-submission.md)。
 
 ## 一、先确定对外承诺
 
 |对象|现有证据|建议表述|
 |---|---|---|
-|OpenWrt 25.12.7 x86_64、ImmortalWrt 25.12.2 x86_64|r4 安装与冷启动通过，r5 各自 SDK 构建，虚拟机直装、卸载与重装通过|仅列对应固件版本，勿互换同名核心包|
-|OpenWrt 25.12.7 armsr/armv8|正式版 aarch64_generic 在 QEMU Cortex-A53 安装、卸载及重装通过|不外推到全部 ARM64 SoC 或 ImmortalWrt ARM64|
-|OpenWrt ARMv7、MIPSLE|正式版 arm_cortex-a15_neon-vfpv4、mipsel_24kc 安装、卸载及重装通过|仅支持 25.12.7 armsr/armv7 和 malta/le|
+|OpenWrt 25.12.7 和 ImmortalWrt 25.12.2|在 x86/64、armsr/armv8、armsr/armv7、malta/le 分别交叉验证同一对 APK 的安装、卸载和重装|仅限[平台表](v4-x86-install.md)列出的目标及 ABI，使用各自原生软件源|
 |其他型号、iStoreOS、其他固件版本、opkg|无对应安装验收|不声明兼容|
 
 OpenWrt 从 [25.12.0 起切换到 apk](https://lists.openwrt.org/pipermail/openwrt-announce/2026-March/000081.html)。25.12.7 之前的版本并非全都使用 opkg。当前安装器检查 apk，两个包由 SDK 构建，只有 opkg 的系统不能直接安装。若要支持 24.10 等旧分支，需使用对应 SDK 生成 IPK、适配安装与卸载流程，核对 ucode、rpcd、LuCI、strongSwan、内核模块及 ABI。不要改后缀、强装 apk 或混用软件源。是否支持旧版可单独决定，无须为此阻塞仅面向 apk 的发布范围。

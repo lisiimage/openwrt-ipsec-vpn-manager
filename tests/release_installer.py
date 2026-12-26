@@ -24,7 +24,7 @@ with tempfile.TemporaryDirectory() as directory:
         script.write_text("#!/bin/sh\n" + body + "\n")
         script.chmod(0o755)
     # No host root paths or actual package operations.
-    source = (assets / "install.sh").read_text().replace("/etc/openwrt_release", str(release))
+    source = (assets / "install-unified.sh").read_text().replace("/etc/openwrt_release", str(release))
     source = source.replace('sh install-v4.sh "', '''sed -e 's|/etc/|./unused/etc/|g' -e 's|/usr/libexec/|./unused/libexec/|g' -e '/^# The package hooks/,$d' install-v4.sh > mock.sh
 cp "$MOCK_RELEASE" ./openwrt_release
 sed 's|./unused/etc/openwrt_release|./openwrt_release|' mock.sh > local.sh
@@ -38,7 +38,7 @@ sh local.sh "''')
         result = subprocess.run(["/bin/sh", "-ec", script], cwd=work, text=True,
             env=dict(PATH=f"{work}:/usr/bin:/bin:/sbin:/usr/sbin", ASSETS=str(assets),
                      MOCK_RELEASE=str(release), LEGACY=legacy, MACHINE=machine,
-                     EXPECTED=f"{system.lower()}-{version}-{arch}-4.0.0-r1.tar.gz"),
+                     EXPECTED=f"ikev2-manager-4.0.0-r1-{arch}.tar.gz"),
             stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
         assert expected in result.stdout, result.stdout
         assert (result.returncode == 0) == (expected == "added"), result.stdout
@@ -58,6 +58,7 @@ sh local.sh "''')
     ]:
         check("OpenWrt", "25.12.7", "added", target=target, arch=arch, machine=machine)
         check("OpenWrt", "25.12.7", "Supported firmware", target=target, arch="wrong", machine=machine)
-        check("ImmortalWrt", "25.12.2", "Supported firmware", target=target, arch=arch, machine=machine)
+        check("ImmortalWrt", "25.12.2", "added", target=target, arch=arch, machine=machine)
+        check("ImmortalWrt", "25.12.2", "Supported firmware", target=target, arch=arch, machine="wrong")
     check("OpenWrt", "25.12.7", "Supported firmware", target="rockchip/armv8",
           arch="aarch64_generic", machine="aarch64")

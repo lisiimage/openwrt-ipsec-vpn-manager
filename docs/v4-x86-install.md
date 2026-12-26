@@ -25,14 +25,14 @@ df -h / /tmp
 
 检查发行版、版本、目标和软件包架构，须逐项匹配下表。
 
-|固件 / Firmware|DISTRIB_TARGET|DISTRIB_ARCH|
+|平台 / Platform|DISTRIB_TARGET|DISTRIB_ARCH|
 |---|---|---|
-|OpenWrt 25.12.7 / ImmortalWrt 25.12.2|x86/64|x86_64|
-|OpenWrt 25.12.7 ARM64|armsr/armv8|aarch64_generic|
-|OpenWrt 25.12.7 ARMv7|armsr/armv7|arm_cortex-a15_neon-vfpv4|
-|OpenWrt 25.12.7 MIPSLE|malta/le|mipsel_24kc|
+|x86_64|x86/64|x86_64|
+|ARM64|armsr/armv8|aarch64_generic|
+|ARMv7|armsr/armv7|arm_cortex-a15_neon-vfpv4|
+|MIPSLE|malta/le|mipsel_24kc|
 
-ARM 与 MIPSLE 仅验证表中 QEMU 平台。请核对 `DISTRIB_ARCH`，并确认有 apk 路径。若只有 opkg、固件版本不同或系统已运行其他 IPsec 服务，请停在这里。此指南不覆盖旧版迁移、定制固件和刷机。执行 `exit` 返回电脑终端。
+两种固件均在表中的 QEMU 平台验证。相同 CPU 大类或相同 ABI 不代表其他目标也受支持。请核对 `DISTRIB_ARCH`，并确认有 apk 路径。若只有 opkg、固件版本不同或系统已运行其他 IPsec 服务，请停在这里。此指南不覆盖旧版迁移、定制固件和刷机。执行 `exit` 返回电脑终端。
 
 ## 2. 选择安装方式
 
@@ -40,22 +40,21 @@ ARM 与 MIPSLE 仅验证表中 QEMU 平台。请核对 `DISTRIB_ARCH`，并确�
 
 ## 3. 在电脑下载并核验
 
-打开 [4.0.0-r1 下载页](https://github.com/lisiimage/openwrt-ipsec-vpn-manager/releases/tag/v4.0.0-r1)，在 Assets 下载对应文件。全平台脚本为 install-multi.sh，校验清单为 SHA256SUMS-multi。旧 install.sh 仅适用于 x86_64。不要选 Source code。
+打开 [4.0.0-r1 下载页](https://github.com/lisiimage/openwrt-ipsec-vpn-manager/releases/tag/v4.0.0-r1)，在 Assets 下载对应文件。推荐下载 install-unified.sh 或下表中一个压缩包，核验 SHA256SUMS-unified。旧的发行版专用包、install.sh 和 install-multi.sh 供旧链接使用。不要选 Source code。两个发行版共用下表，安装依赖时必须保留各自的匹配软件源。
 
-|固件|文件|SHA-256|
+|DISTRIB_ARCH|文件|SHA-256|
 |---|---|---|
-|OpenWrt 25.12.7|`openwrt-25.12.7-x86_64-4.0.0-r1.tar.gz`|`6a24859fab1d5b260489b6087d37dbb8150ff2621a32a65690057dabd64c6d81`|
-|ImmortalWrt 25.12.2|`immortalwrt-25.12.2-x86_64-4.0.0-r1.tar.gz`|`b4c65097d26724f1f0840114a84cf95bca0513b8ebf71fe07cdeb4444754158a`|
-|OpenWrt 25.12.7 armsr/armv8|`openwrt-25.12.7-aarch64_generic-4.0.0-r1.tar.gz`|`3ea8a0526aa76f54873eda78b038ed50f1519a4fb032c64708142652884fba1d`|
-|OpenWrt 25.12.7 armsr/armv7|`openwrt-25.12.7-arm_cortex-a15_neon-vfpv4-4.0.0-r1.tar.gz`|`01682ffb5181bd4cb21ef413c22c135625b17655fe1027ed379ad5c7551608ea`|
-|OpenWrt 25.12.7 malta/le|`openwrt-25.12.7-mipsel_24kc-4.0.0-r1.tar.gz`|`23d4be90581cef40ccf9259d5c26102b43aec7228d77ac7cb3841acd6d2a6c3e`|
+|aarch64_generic|`ikev2-manager-4.0.0-r1-aarch64_generic.tar.gz`|`3ea8a0526aa76f54873eda78b038ed50f1519a4fb032c64708142652884fba1d`|
+|arm_cortex-a15_neon-vfpv4|`ikev2-manager-4.0.0-r1-arm_cortex-a15_neon-vfpv4.tar.gz`|`01682ffb5181bd4cb21ef413c22c135625b17655fe1027ed379ad5c7551608ea`|
+|mipsel_24kc|`ikev2-manager-4.0.0-r1-mipsel_24kc.tar.gz`|`23d4be90581cef40ccf9259d5c26102b43aec7228d77ac7cb3841acd6d2a6c3e`|
+|x86_64|`ikev2-manager-4.0.0-r1-x86_64.tar.gz`|`6a24859fab1d5b260489b6087d37dbb8150ff2621a32a65690057dabd64c6d81`|
 
 在下载目录打开终端。以下用 OpenWrt x86_64 举例。其他平台请把校验和上传命令中的文件名都换成上表对应项。Windows 用 `Get-FileHash 文件名`，macOS 用 `shasum -a 256 文件名`，Linux 用 `sha256sum 文件名`。核对完整摘要，相同才继续。
 
 ## 4. 上传至路由器
 
 ```sh
-scp -O openwrt-25.12.7-x86_64-4.0.0-r1.tar.gz root@192.168.1.1:/tmp/ike4.tar.gz
+scp -O ikev2-manager-4.0.0-r1-x86_64.tar.gz root@192.168.1.1:/tmp/ike4.tar.gz
 ssh root@192.168.1.1
 ```
 

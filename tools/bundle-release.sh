@@ -1,6 +1,6 @@
 #!/bin/sh
 # SPDX-License-Identifier: MIT
-# Input: clean build.sh output per firmware, in subdirectories of $1.
+# Input: clean build.sh output per ABI, in subdirectories of $1.
 set -eu
 [ "$#" = 2 ] || { echo "Usage: $0 BUILD_ROOT NEW_OUTPUT_DIR" >&2; exit 2; }
 base=$(cd "$1" && pwd)
@@ -11,9 +11,8 @@ src=$PWD
 version=$(sed -n 's/^version=//p' install-v4.sh)
 grep -Fxq "version=$version" install.sh
 export COPYFILE_DISABLE=1
-cp install.sh "$out/install.sh"
-for target in openwrt-25.12.7-x86_64 immortalwrt-25.12.2-x86_64 \
-    openwrt-25.12.7-aarch64_generic openwrt-25.12.7-arm_cortex-a15_neon-vfpv4 openwrt-25.12.7-mipsel_24kc; do
+cp install.sh "$out/install-unified.sh"
+for target in x86_64 aarch64_generic arm_cortex-a15_neon-vfpv4 mipsel_24kc; do
     (
         cd "$base/$target"
         set -- "ikev2-manager-core-$version.apk" "luci-app-ikev2-manager-$version.apk" install-v4.sh
@@ -21,14 +20,14 @@ for target in openwrt-25.12.7-x86_64 immortalwrt-25.12.2-x86_64 \
         cmp install-v4.sh "$src/install-v4.sh"
         sha256sum "$@" | cmp - SHA256SUMS
         test ! -L SHA256SUMS
-        tar -czf "$out/$target-$version.tar.gz" "$@" SHA256SUMS
+        tar -czf "$out/ikev2-manager-$version-$target.tar.gz" "$@" SHA256SUMS
     )
-    digest=$(sha256sum "$out/$target-$version.tar.gz" | cut -d' ' -f1)
-    sed "/ target=$target;/s/digest=[^ ]*/digest=$digest/" "$out/install.sh" >"$out/new.sh"
-    mv "$out/new.sh" "$out/install.sh"
-    grep -Fq " target=$target; digest=$digest " "$out/install.sh"
+    digest=$(sha256sum "$out/ikev2-manager-$version-$target.tar.gz" | cut -d' ' -f1)
+    sed "/ target=$target;/s/digest=[^ ]*/digest=$digest/" "$out/install-unified.sh" >"$out/new.sh"
+    mv "$out/new.sh" "$out/install-unified.sh"
+    grep -Fq " target=$target; digest=$digest " "$out/install-unified.sh"
 done
 cd "$out"
-sh -n install.sh
-sha256sum *.tar.gz install.sh >SHA256SUMS
-sha256sum -c SHA256SUMS
+sh -n install-unified.sh
+sha256sum *.tar.gz install-unified.sh >SHA256SUMS-unified
+sha256sum -c SHA256SUMS-unified

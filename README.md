@@ -8,16 +8,18 @@
 
 Manage IKEv2, L2TP/IPsec and Cisco IPsec XAuth in LuCI. Certificate issuance, revocation, accounts and encrypted backups run locally without containers or an external signing service.
 
-|固件 / Firmware|DISTRIB_TARGET|DISTRIB_ARCH|
+|平台 / Platform|DISTRIB_TARGET|DISTRIB_ARCH|
 |---|---|---|
-|OpenWrt 25.12.7 / ImmortalWrt 25.12.2|x86/64|x86_64|
-|OpenWrt 25.12.7 ARM64|armsr/armv8|aarch64_generic|
-|OpenWrt 25.12.7 ARMv7|armsr/armv7|arm_cortex-a15_neon-vfpv4|
-|OpenWrt 25.12.7 MIPSLE|malta/le|mipsel_24kc|
+|x86_64|x86/64|x86_64|
+|ARM64|armsr/armv8|aarch64_generic|
+|ARMv7|armsr/armv7|arm_cortex-a15_neon-vfpv4|
+|MIPSLE|malta/le|mipsel_24kc|
+
+**OpenWrt 25.12.7 与 ImmortalWrt 25.12.2 共用上表四种架构包。** 每台设备只安装对应的一个压缩包，依赖取自本机固件软件源。推荐使用 `install-unified.sh` 和 `SHA256SUMS-unified`，旧资产仅为保持原有链接可用而保留。
 
 用 `cat /etc/openwrt_release` 核对发行版、目标和 ABI。ARM 与 MIPSLE 仅验证表中 QEMU 平台，勿按 CPU 名称强装。
 
-Match all fields above. ARM and MIPSLE were tested on QEMU only. Use **install-multi.sh** with **SHA256SUMS-multi** for all five builds. The original install.sh release asset covers x86_64 only.
+OpenWrt 25.12.7 and ImmortalWrt 25.12.2 share one archive per ABI. Match both target and ABI. Use **install-unified.sh** and **SHA256SUMS-unified**. Tests used QEMU, not physical routers.
 
 ## 中文使用说明
 
@@ -25,7 +27,7 @@ Match all fields above. ARM and MIPSLE were tested on QEMU only. Use **install-m
 
 ### 1. 准备路由器，用 HTTPS 登录 LuCI
 
-- 目标为上表中的五种组合。需要 LuCI、apk、fw4、procd、root 权限、至少 64 MiB 可用系统空间、正确的时间和可用的匹配软件源。仅有 opkg 的旧系统不能直接运行脚本。
+- 目标为上表中的四种平台和上述两个固件版本。需要 LuCI、apk、fw4、procd、root 权限、至少 64 MiB 可用系统空间、正确的时间和可用的匹配软件源。仅有 opkg 的旧系统不能直接运行脚本。
 - 电脑连到路由器的可信内网。下文以 `192.168.1.1` 为例，换成自己路由器的管理地址。先在 **系统 → 备份与升级** 备份系统。已有 strongSwan 或 xl2tpd 服务时先核对端口和配置。
 - 从外网连回家，需要能从公网访问的 IPv4。动态 IP 建议先配置 DDNS，让固定域名始终指向当前公网 IP。旁路由或上游有 NAT 时，固定 VPN 路由器的内网 IP，将上游 **UDP 500、4500** 转发到它。原生 ESP 还需要允许 IP 协议 50。不要向公网开放 UDP 1701 或 LuCI。运营商共享公网地址（CGNAT）可能无法接收入站连接。
 
@@ -42,7 +44,7 @@ Match all fields above. ARM and MIPSLE were tested on QEMU only. Use **install-m
 在电脑的终端或 Windows PowerShell 输入 `ssh root@192.168.1.1`，核对主机指纹后输入路由器管理员密码。看到路由器的命令提示符后，粘贴下面一行。安装会联网下载依赖并重启 rpcd，请等到显示 `Installed 4.0.0-r1`。
 
 ```sh
-wget -O /tmp/ipsec-install.sh https://github.com/lisiimage/openwrt-ipsec-vpn-manager/releases/download/v4.0.0-r1/install-multi.sh && echo 'f106cebd36ba6d011aaf5fa56bb4e1e87c4200e1dace1a3ef91e80ed567ce60b  /tmp/ipsec-install.sh' | sha256sum -c - && sh /tmp/ipsec-install.sh
+wget -O /tmp/ipsec-install.sh https://github.com/lisiimage/openwrt-ipsec-vpn-manager/releases/download/v4.0.0-r1/install-unified.sh && echo 'e202d4a98535c9bb448f6462ee53205ca833032bfe501db8a8bf9b46a1120d9a  /tmp/ipsec-install.sh' | sha256sum -c - && sh /tmp/ipsec-install.sh
 ```
 
 重新登录 HTTPS LuCI，打开 **VPN → IPsec VPN 管理**。看不到入口时强制刷新。脚本按固件选择压缩包并校验固定 SHA-256。APK 未由发行版官方签名。无法访问 GitHub 时见文末本地安装。
@@ -154,7 +156,7 @@ For a first installation, follow steps 1–5. Use step 6 only for clients that n
 
 ### 1. Prepare OpenWrt and sign in over HTTPS
 
-- Use only the five firmware and target combinations above. You need LuCI, apk, fw4, procd, root access, at least 64 MiB free system space, correct time and accessible package feeds matching your kernel. This script does not support opkg-only firmware.
+- Use only the firmware versions and targets listed above. You need LuCI, apk, fw4, procd, root access, at least 64 MiB free system space, correct time and accessible package feeds matching your kernel. This script does not support opkg-only firmware.
 - Connect from a trusted LAN. Replace `192.168.1.1` below with your router's management address. Back up the router under **System → Backup / Flash Firmware**. Check existing strongSwan and xl2tpd installations for conflicts.
 - Remote access requires a reachable public IPv4. For a changing address, configure dynamic DNS (DDNS) first. Behind upstream NAT, reserve a LAN address for the VPN router and forward **UDP 500 and 4500** to it. Native ESP also needs IP protocol 50. Keep UDP 1701 and LuCI off the public Internet. Carrier-grade NAT may prevent incoming connections.
 
@@ -171,7 +173,7 @@ For a first installation, follow steps 1–5. Use step 6 only for clients that n
 Open Terminal or Windows PowerShell and run `ssh root@192.168.1.1`. Verify the host fingerprint, then enter the router administrator password. At the router prompt paste the following line. The script downloads dependencies and restarts rpcd. Wait for `Installed 4.0.0-r1`.
 
 ```sh
-wget -O /tmp/ipsec-install.sh https://github.com/lisiimage/openwrt-ipsec-vpn-manager/releases/download/v4.0.0-r1/install-multi.sh && echo 'f106cebd36ba6d011aaf5fa56bb4e1e87c4200e1dace1a3ef91e80ed567ce60b  /tmp/ipsec-install.sh' | sha256sum -c - && sh /tmp/ipsec-install.sh
+wget -O /tmp/ipsec-install.sh https://github.com/lisiimage/openwrt-ipsec-vpn-manager/releases/download/v4.0.0-r1/install-unified.sh && echo 'e202d4a98535c9bb448f6462ee53205ca833032bfe501db8a8bf9b46a1120d9a  /tmp/ipsec-install.sh' | sha256sum -c - && sh /tmp/ipsec-install.sh
 ```
 
 Sign in again over HTTPS and open **VPN → IPsec VPN 管理**. Hard-refresh if needed. The installer verifies a pinned SHA-256 for the firmware-specific archive. The packages lack distribution signatures. See local installation below for offline transfer.
