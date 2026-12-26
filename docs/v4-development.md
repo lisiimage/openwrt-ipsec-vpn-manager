@@ -1,5 +1,7 @@
 # v4 development checks
 
+The release test campaign is closed. See the [final results](v4-release-test-results.md) for completed cases, exclusions and version coverage. The commands below are reference material.
+
 The development branch is based on 3.4.0-r1. Keep the installed release unchanged
 while running these checks from a separate checkout on an OpenWrt test guest.
 Run `sh tests/run.sh` with ucode, Python 3.11+ and cryptography 46 installed.

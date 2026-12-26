@@ -1,6 +1,8 @@
 # v4.0 开发预览版
 
-本版为 OpenWrt 25.12.7 x86_64 测试包，版本 4.0.0_pre4-r4。仅用于可丢弃或有完整快照的测试机。稳定版安装入口 install.sh 仍然指向 v3.4.0-r1。
+[新手安装指南](v4-x86-install.md) · [测试结项](v4-release-test-results.md) · [上架准备](v4-distribution.md)
+
+本版提供 OpenWrt 25.12.7 x86_64、aarch64_generic 和 ImmortalWrt 25.12.2 x86_64 测试包，版本 4.0.0_pre4-r4。仅用于可丢弃或有完整快照的测试机。稳定版安装入口 install.sh 仍然指向 v3.4.0-r1。
 
 ## 内容
 
@@ -30,6 +32,4 @@ sh install-v4.sh CORE_SHA256 LUCI_SHA256
 
 ## 验证范围
 
-已在复制的 APK 数据库和隔离目录测试 v3.4 升级、卸载、保留状态及重装。已在不含 Python 的 chroot 内用独立 charon 验证证书管理和备份。恢复测试使用独立网络、真实 nftables 和临时凭据，替代了 fw4 和 init 服务控制。上述测试没有替换正在运行的系统软件包。
-
-正式发布前仍需在可重启的完整测试机上验证安装器、冷启动、突然断电、回退、真实 LuCI 会话及 iOS、Windows、Android 端到端连接。ARM64 等其他架构需单独构建验证。请勿将预览包部署到生产网关。
+r4 仅复测三平台安装与冷启动、OpenWrt x86_64 同版保留配置升级。r3 曾验证 ARMv7 与 MIPSLE 虚拟平台，未构建这两种架构的 r4 包。其余结论及真机限制见[结项报告](v4-release-test-results.md)。本轮不再继续测试，预览包不建议部署到生产网关。
