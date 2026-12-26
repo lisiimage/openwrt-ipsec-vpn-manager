@@ -1,0 +1,51 @@
+#!/bin/sh
+# SPDX-License-Identifier: MIT
+# Produce standalone source package directories. Never copy a whole checkout.
+set -eu
+umask 022
+case "$#:${2:-}" in
+    1:|2:istore) ;;
+    *) echo "Usage: $0 NEW_DIRECTORY [istore]" >&2; exit 2 ;;
+esac
+mkdir "$1"
+out=$(cd "$1" && pwd)
+cd "$(dirname "$0")/.."
+if [ "${2:-}" = istore ]; then
+    out="$out/apps/ikev2-manager"
+    meta="$out/app-meta-ikev2-manager"
+    mkdir -p "$meta"
+    cp openwrt/istore.mk "$meta/Makefile"
+    cp openwrt/version.mk LICENSE "$meta/"
+fi
+core="$out/ikev2-manager-core"
+app="$out/luci-app-ikev2-manager"
+mkdir -p "$core/src" "$app/files"
+for d in "$core" "$app"; do
+    cp LICENSE openwrt/version.mk "$d/"
+done
+cp openwrt/Makefile "$core/"
+cp src/Makefile src/archive.c src/crypto.c src/ppp-disconnect.c "$core/src/"
+cp openwrt/luci.mk "$app/Makefile"
+
+stage() {
+    mode=$1
+    dir=$2
+    shift 2
+    mkdir -p "$app/files/$dir"
+    for name do
+        file="$dir/$name"
+        test ! -L "root/$file"
+        install -m "$mode" "root/$file" "$app/files/$file"
+    done
+}
+stage 755 etc/init.d ike-compat ike-lns ike-pki
+stage 644 etc/hotplug.d/iface 95-ike-compat
+stage 644 lib/upgrade/keep.d ike-manager
+stage 755 usr/libexec/rpcd ike.setup ike.manager ike.compat
+stage 755 usr/libexec/ike-manager compat-boot maintain package ppp-up.uc sessions
+stage 644 usr/libexec/ike-manager compat.uc config.uc firewall.uc identity.uc lns.uc \
+    network.uc parse-sa.uc pki.uc ppp.uc reload.uc runtime.uc sa.uc swanctl.uc \
+    transfers.uc validate.uc
+stage 644 usr/share/luci/menu.d ike-manager.json
+stage 644 usr/share/rpcd/acl.d ike-manager.json
+stage 644 www/luci-static/resources/view ike-compat.js ike-manager.js ike-setup.js ike-tabs.js

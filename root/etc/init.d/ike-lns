@@ -11,3 +11,12 @@ start_service() {
     procd_set_param stderr 1
     procd_close_instance
 }
+
+# default_prerm stops every init script, including this optional service.
+# Skip only a direct stop of a confirmed absent service. Never skip restart.
+stop_service() {
+    local services
+    [ "$action" = stop ] || return 0
+    services=$(ubus call service list '{"name":"ike-lns"}') || return 0
+    [ "$(printf '%s' "$services" | tr -d ' \t\r\n')" != '{}' ] || exit 0
+}

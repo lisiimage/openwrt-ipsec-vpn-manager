@@ -198,35 +198,13 @@ service scripts and fw4 while running real charon and nft in isolation.
 - Test service startup after reboot, full-system upgrades and rollback.
 - Verify SDK packages, upgrades, removal and client connections before release.
 
-## OpenWrt SDK core package
+## Standard SDK packages (r5)
 
-Use a clean SDK with the base feed matching its pinned revision, including
-package/libs/openssl. From this checkout, set SDK to the absolute SDK path
-and stage only the native sources and recipe:
-
-```sh
-set -eu
-dest="${SDK:?set SDK}/package/ikev2-manager-core"
-mkdir -p "$dest/src"
-cp openwrt/Makefile "$dest/"
-cp src/Makefile src/*.c "$dest/src/"
-cd "$SDK"
-echo 'CONFIG_PACKAGE_ikev2-manager-core=m' >> .config
-make defconfig
-make -j2 package/ikev2-manager-core/compile V=s
-find bin/packages -name 'ikev2-manager-core-*.apk'
-```
-
-The 25.12.7 x86_64 SDK produced a development core package depending on
-libc and libopenssl3. The three executables belong in /usr/libexec/ike-manager.
-The package alone does not provide the LuCI application. Use an isolated
-guest to test the extracted helpers in dist/ before installation. Run
-`TEST_NATIVE_ARCHIVE=1 sh tests/run.sh` as well as the native and restore tests
-above. This additionally checks a backup over 4 MiB and a failed helper.
-With ike-archive installed, the wizard uses ucode and OpenSSL to create
-and open archives. The digest is calculated by sha256sum on the same bytes
-submitted to OpenSSL. Restore rechecks the digest, requires an empty instance
-and keeps the upload available for retry on application failure.
+Follow [packaging instructions](v4-packaging.md) for the SDK prerequisites,
+the isolated two-package source export and the optional iStore layout.
+Run `python3 tests/package_hooks.py` to exercise the lifecycle with private
+paths and simulated services. Native archive and restore tests are independent
+of package hook tests.
 
 ## Recovery and removal
 
@@ -235,7 +213,7 @@ logic as ike.compat. Recovery checks the archive digest again before activation.
 After a failed network update, state and credential files are restored and
 the uploaded archive is retained for retry.
 
-The CLI-only retire operation removes the managed connection, four managed
+The package removal hook invokes the CLI-only retire operation, which removes the managed connection, four managed
 PEM files and temporary transfers while preserving the JSON state. Failed
 credential reloads trigger restoration of the saved files and service state.
 Temporary downloads are discarded even if retirement fails.
@@ -249,10 +227,11 @@ These tests exercise process-level errors. They do not simulate power loss.
 
 ## Test the packaged pair
 
-On the SDK build host, run `APK="$SDK/staging_dir/host/bin/apk" sh build.sh`
-from the project root with permission to stage files owned by root. Copy
-the new core APK and noarch APK to dist/ in the isolated test checkout.
-Use a disposable guest with v3 already installed and its dependencies present.
+Build in a disposable SDK with `SDK=/path/to/sdk sh build.sh`. Copy only
+the two matching APKs from dist/r5 into dist/ in a separate test checkout.
+The following legacy fixtures do not exercise the online package hooks.
+The package_lab.sh fixture requires a disposable guest with v3 installed.
+Do not use that fixture for the v4-only campaign.
 
 ```sh
 sh tests/package_lab.sh

@@ -2,6 +2,8 @@
 START=96
 USE_PROCD=1
 start_service() {
+    [ ! -d /var/run/ike-manager-installing ] || return 0
+    /usr/libexec/ike-manager/package check || return 1
     procd_open_instance
     procd_set_param command /usr/libexec/ike-manager/maintain
     procd_set_param respawn

@@ -1,23 +1,47 @@
 #!/bin/sh
+# SPDX-License-Identifier: MIT
+# Build both packages with a dedicated, configured OpenWrt SDK.
 set -eu
 cd "$(dirname "$0")"
-version=4.0.0_pre4-r4
-[ "$#" = 0 ] || { echo "Version is pinned to the matching core" >&2; exit 1; }
-mkdir -p dist
-stage=$(mktemp -d)
-trap 'rm -rf "$stage"' EXIT
-cp -R root/. "$stage/"
-# The Python reference implementation is for development tests only.
-rm -f "$stage/usr/sbin/ike-pki" "$stage/usr/libexec/ike-manager/bridge.uc"
-find "$stage" -name __pycache__ -type d -prune -exec rm -rf {} +
-find "$stage" -type f \( -name '*.py' -o -name '*.pyc' -o -name '.DS_Store' \) -delete
-for name in ike-archive ike-crypto ppp-disconnect; do
-    [ ! -e "$stage/usr/libexec/ike-manager/$name" ] || exit 1
+[ "$#" = 0 ] || { echo "Usage: SDK=/absolute/sdk sh build.sh" >&2; exit 2; }
+if [ -z "${SDK:-}" ] && [ -n "${APK:-}" ]; then
+    SDK=${APK%/staging_dir/host/bin/apk}
+fi
+: "${SDK:?Set SDK to a prepared OpenWrt SDK}"
+sdk=$(cd "$SDK" && pwd)
+[ -f "$sdk/include/package.mk" ] && [ -f "$sdk/.config" ] ||
+    { echo 'Prepare SDK feeds and run make defconfig first' >&2; exit 1; }
+grep -qx 'CONFIG_USE_APK=y' "$sdk/.config" ||
+    { echo 'This build helper targets apk SDKs' >&2; exit 1; }
+dest="$sdk/package/ike-manager-local"
+if [ -e "$dest" ]; then
+    echo "Use a fresh SDK package directory; already present: $dest" >&2
+    exit 1
+fi
+sh tools/export-feed.sh "$dest"
+trap 'rm -rf "$dest"' EXIT
+src=$PWD
+mkdir -p "${OUT_DIR:-dist/r5}"
+out=$(cd "${OUT_DIR:-dist/r5}" && pwd)
+version=$(sed -n 's/^PKG_VERSION:=//p' openwrt/version.mk)-r$(sed -n 's/^PKG_RELEASE:=//p' openwrt/version.mk)
+grep -Fxq "version=$version" install-v4.sh || { echo 'Installer version mismatch' >&2; exit 1; }
+cd "$sdk"
+for pkg in ikev2-manager-core luci-app-ikev2-manager; do
+    sed -i "/^CONFIG_PACKAGE_$pkg=/d; /^# CONFIG_PACKAGE_$pkg is not set$/d" .config
+    echo "CONFIG_PACKAGE_$pkg=m" >>.config
 done
-if grep -rE 'python3|/usr/sbin/ike-pki' "$stage"; then exit 1; fi
-chown -R 0:0 "$stage"
-chmod 755 "$stage"
-"${APK:-apk}" mkpkg -I name:luci-app-ikev2-manager -I version:"$version" -I arch:noarch \
- -I 'description:OpenWrt IPsec VPN Manager' -I license:MIT \
- -I "depends:ikev2-manager-core=$version firewall4 luci-base rpcd ucode ucode-mod-fs jsonfilter strongswan-swanctl xl2tpd ppp-mod-pppol2tp kmod-nft-xfrm kmod-crypto-cbc kmod-crypto-sha256 kmod-crypto-authenc kmod-crypto-sha1 kmod-crypto-hmac strongswan-mod-xauth-generic strongswan-mod-attr strongswan-mod-sha1 strongswan-mod-md5 kmod-ipsec4 kmod-crypto-gcm strongswan-charon strongswan-mod-hmac strongswan-mod-kdf strongswan-mod-sha2 strongswan-mod-constraints strongswan-mod-gcm strongswan-mod-aes strongswan-mod-random strongswan-mod-pkcs1 strongswan-mod-kernel-netlink strongswan-mod-socket-default strongswan-mod-x509 strongswan-mod-pem strongswan-mod-openssl strongswan-mod-pkcs8 strongswan-mod-revocation" \
- -F "$stage" -o "dist/luci-app-ikev2-manager-$version.apk"
+make defconfig
+for pkg in ikev2-manager-core luci-app-ikev2-manager; do
+    grep -Eq "^CONFIG_PACKAGE_$pkg=(m|y)$" .config || { echo "$pkg not selectable" >&2; exit 1; }
+    # The UI only copies files. Its runtime dependencies come from the
+    # target repository, and do not need to be cross-compiled in this SDK.
+    if [ "$pkg" = luci-app-ikev2-manager ]; then set -- NO_DEPS=1; else set --; fi
+    make "$@" -j"${JOBS:-2}" "package/ike-manager-local/$pkg/compile" V=s
+    name="$pkg-$version.apk"
+    file=$(find bin/packages -name "$name" -type f -print)
+    [ -f "$file" ] || { echo "Expected one $name" >&2; exit 1; }
+    cp "$file" "$out/"
+done
+cd "$out"
+cp "$src/install-v4.sh" .
+sha256sum "ikev2-manager-core-$version.apk" "luci-app-ikev2-manager-$version.apk" install-v4.sh >SHA256SUMS

@@ -15,7 +15,7 @@ def exercise(tmp):
     dest = lambda path: jail / str(path).lstrip("/")
     for name in ("etc/swanctl", "etc/config", "sbin", "var/run", "dev", "tmp", "proc", "bin", "usr/bin", "usr/sbin", "usr/lib"):
         (jail / name).mkdir(parents=True, exist_ok=True)
-    for path in Path("dist").glob("*-4.0.0_pre4-r4.apk"):
+    for path in Path("dist").glob("*-4.0.0_pre4-r5.apk"):
         subprocess.run(["apk", "extract", "--allow-untrusted", path.resolve()], cwd=jail, check=True)
     keep = dest("/lib/upgrade/keep.d/ike-manager").read_text().splitlines()
     if set(keep) != {"/etc/ike-manager/state.json", "/etc/ike-manager/compat.json"}:

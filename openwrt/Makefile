@@ -2,9 +2,7 @@
 include $(TOPDIR)/rules.mk
 
 PKG_NAME:=ikev2-manager-core
-PKG_VERSION:=4.0.0_pre4
-PKG_RELEASE:=4
-PKG_LICENSE:=MIT
+include ./version.mk
 PKG_BUILD_PARALLEL:=1
 
 include $(INCLUDE_DIR)/package.mk
@@ -25,7 +23,7 @@ endef
 
 define Build/Prepare
 	$(INSTALL_DIR) $(PKG_BUILD_DIR)
-	$(CP) ./src/Makefile ./src/*.c $(PKG_BUILD_DIR)/
+	$(CP) ./LICENSE ./src/Makefile ./src/*.c $(PKG_BUILD_DIR)/
 endef
 
 define Package/ikev2-manager-core/install
