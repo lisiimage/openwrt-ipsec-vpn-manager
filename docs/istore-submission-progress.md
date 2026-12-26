@@ -10,7 +10,7 @@
 | 生成 App Hub 导出并预演映射 | 完成 | App Hub `d09b6108efd5c9a9d2dc34832f1a29428dfaa89e`，对两个实际目标仓库的临时检出执行 push dry-run，3 次 rsync、0 警告。 |
 | 构建候选包及升级包 | 完成 | OpenWrt 25.12.2 x86/64 SDK 产出两组三包 APK 和分别签名的测试索引。r2 仅递增临时配方的包修订号，用于升级验证。 |
 | 商店生命周期验收 | 通过 | 隔离签名测试源可查询三个候选包。使用固件自带 iStore HTTPS 接口完成安装、升级、卸载和重装。 |
-| 投稿材料与提交 | 材料完成，待提交 | 已备 App Hub 源码补丁、PR 草稿、商店教程和三张测试截图。公开教程链接与公共目录搜索待后续确认。 |
+| 投稿材料与提交 | 已提交，待评审 | 项目主分支已公开教程、截图和修复。App Hub [PR #13](https://github.com/istoreos/istoreos-app-hub/pull/13) 已开启。公共目录搜索待发布后验收。 |
 
 ## 验收记录
 
@@ -55,3 +55,7 @@
 ## 公开发布与投稿
 
 26. 从公开项目 `main` 的 `9edf70ec82d705e37d54f6b575892dbf68a8a095` 干净检出。将三项验收修复、回归检查、教程、脱敏截图和投稿记录加入发布提交。公共目录验收仍待 App Hub 审核与发布。
+27. 在干净检出运行 8 项打包测试和 UI 回归测试，均通过。修复和资料已推送至项目 `main`。[发布提交 7c3d6c7](https://github.com/lisiimage/openwrt-ipsec-vpn-manager/commit/7c3d6c74e685a1c5c56ecefcdb1fe95451efa961)
+28. 以未认证 HTTP 请求核对商店教程、进度文档与三张截图。五个 GitHub 页面均返回 200，对应原始文件与发布提交中的内容逐字节一致。
+29. 在 App Hub `d09b6108efd5c9a9d2dc34832f1a29428dfaa89e` 应用候选补丁，并将三个包目录与公开项目重新导出的结果逐文件核对一致。将候选提交 `3a9fa00e1a15785835e15b4a044abfe16bc6b1a6` 推至 fork 的 `add-ikev2-manager` 分支。
+30. 向 App Hub `main` 发起正式 PR，附公开教程、截图、验收范围和同步目标。GitHub 已确认 PR 为开放状态，待维护者评审。[App Hub PR #13](https://github.com/istoreos/istoreos-app-hub/pull/13)
