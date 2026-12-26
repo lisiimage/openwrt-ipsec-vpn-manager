@@ -47,7 +47,7 @@ OpenWrt 25.12.7 and ImmortalWrt 25.12.2 share one archive per ABI. Match both ta
 wget -O /tmp/ipsec-install.sh https://github.com/lisiimage/openwrt-ipsec-vpn-manager/releases/download/v4.0.0-r1/install-unified.sh && echo 'e202d4a98535c9bb448f6462ee53205ca833032bfe501db8a8bf9b46a1120d9a  /tmp/ipsec-install.sh' | sha256sum -c - && sh /tmp/ipsec-install.sh
 ```
 
-重新登录 HTTPS LuCI，打开 **VPN → IPsec VPN 管理**。看不到入口时强制刷新。脚本按固件选择压缩包并校验固定 SHA-256。APK 未由发行版官方签名。无法访问 GitHub 时见文末本地安装。
+重新登录 HTTPS LuCI，打开 **VPN → IPsec VPN 管理**。看不到入口时强制刷新。脚本核对固件与目标后按 ABI 选择压缩包并校验固定 SHA-256。APK 未由发行版官方签名。无法访问 GitHub 时见文末本地安装。
 
 ### 3. 为什么优先选 IKEv2
 
@@ -176,7 +176,7 @@ Open Terminal or Windows PowerShell and run `ssh root@192.168.1.1`. Verify the h
 wget -O /tmp/ipsec-install.sh https://github.com/lisiimage/openwrt-ipsec-vpn-manager/releases/download/v4.0.0-r1/install-unified.sh && echo 'e202d4a98535c9bb448f6462ee53205ca833032bfe501db8a8bf9b46a1120d9a  /tmp/ipsec-install.sh' | sha256sum -c - && sh /tmp/ipsec-install.sh
 ```
 
-Sign in again over HTTPS and open **VPN → IPsec VPN 管理**. Hard-refresh if needed. The installer verifies a pinned SHA-256 for the firmware-specific archive. The packages lack distribution signatures. See local installation below for offline transfer.
+Sign in again over HTTPS and open **VPN → IPsec VPN 管理**. Hard-refresh if needed. The installer verifies a pinned SHA-256 for the ABI-specific archive. The packages lack distribution signatures. See local installation below for offline transfer.
 
 ### 3. Start with IKEv2
 
@@ -283,7 +283,7 @@ Full encrypted backups include the new IKEv2 and integration settings. Back up H
 
 参照[分步安装指南](docs/v4-x86-install.md)上传固件对应的压缩包。下列命令用于本机诊断，分享结果前请遮盖敏感信息。
 
-Follow the [local installation guide](docs/v4-x86-install.md) for the firmware-specific archive. Redact private data before sharing diagnostics.
+Follow the [local installation guide](docs/v4-x86-install.md) for the ABI-specific archive. Redact private data before sharing diagnostics.
 
 ```sh
 ubus call ike.setup status

@@ -8,7 +8,7 @@
 
 建议 PR 标题为 `ikev2-manager: add IPsec VPN Manager for LuCI`。
 
-> 新增 ikev2-manager-core、luci-app-ikev2-manager 和 app-meta-ikev2-manager，提供设备证书、吊销、账号及加密备份管理。原生助手按需运行。入口为 VPN → IPsec VPN 管理。要求匹配版本的 strongSwan、PPP、fw4 和内核模块。首批项目包仅面向 x86_64 apk。请确认目标 iStoreOS 分支及依赖可用性。
+> 新增 ikev2-manager-core、luci-app-ikev2-manager 和 app-meta-ikev2-manager，提供设备证书、吊销、账号及加密备份管理。原生助手按需运行。入口为 VPN → IPsec VPN 管理。要求匹配版本的 strongSwan、PPP、fw4 和内核模块。本次 iStore 申请范围暂定 x86_64 apk。请确认目标 iStoreOS 分支及依赖可用性。
 
 ### 桌面入口
 
