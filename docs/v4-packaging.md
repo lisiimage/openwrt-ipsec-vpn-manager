@@ -39,7 +39,7 @@ SDK=/absolute/path/to/sdk OUT_DIR="$PWD/dist/4.0.0/x86_64" JOBS=2 sh build.sh
 
 4.0.0-r1 以 OpenWrt 25.12.7 SDK 构建为准。针对 x86/64、armsr/armv8、armsr/armv7 和 malta/le 使用独立 SDK，分别将 OUT_DIR 设为 dist/4.0.0 下的 x86_64、aarch64_generic、arm_cortex-a15_neon-vfpv4 和 mipsel_24kc 目录。每个目录要保留 build.sh 的原始输出。打包后每个 ABI 只对应一个压缩包。将相同字节的压缩包分别放入 OpenWrt 25.12.7 和 ImmortalWrt 25.12.2 隔离实例，按[验证记录](v4-release-test-results.md)完成双端安装、卸载和重装。软件源必须与各自固件匹配。
 
-脚本会生成 install-unified.sh 和 SHA256SUMS-unified。下列 Python 测试模拟下载与 apk，不能代替来宾验证。输出目录须不存在。
+脚本会生成 install.sh 和 SHA256SUMS。下列 Python 测试模拟下载与 apk，不能代替来宾验证。输出目录须不存在。
 
 ```sh
 sh tools/bundle-release.sh dist/4.0.0 dist/release-4.0.0-r1

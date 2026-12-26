@@ -1,30 +1,13 @@
-> 历史文档。4.0.0-r1 请使用[正式版安装指南](v4-x86-install.md)，不支持直接覆盖旧版。
+> 历史文档。4.0.0-r1 请使用[正式版安装指南](v4-x86-install.md)。
 
 # v4 development checks
 
 The release test campaign is closed. See the [final results](v4-release-test-results.md) for completed cases, exclusions and version coverage. The commands below are reference material.
 
-The development branch is based on 3.4.0-r1. Keep the installed release unchanged
-while running these checks from a separate checkout on an OpenWrt test guest.
-Run `sh tests/run.sh` with ucode, Python 3.11+ and cryptography 46 installed.
+Use a disposable OpenWrt guest. Run `sh tests/run.sh` with ucode, Python 3.11+ and cryptography 46 installed.
 Run `python3 tests/baseline.py` for a synthetic CA, two clients, one revocation
 and an encrypted backup round trip. It prints measurements only. Never commit
 keys, profiles, live session dumps or backup files.
-
-## Reference measurements
-
-One x86_64 OpenWrt 25.12.7 run with Python cryptography 46.0.6:
-
-| Measurement | v3.4.0-r1 |
-| --- | ---: |
-| Installed package reported by apk, excluding dependencies | 119 KiB |
-| Python baseline process peak RSS | 24,972 KiB |
-| Initialize test identity | 1,306 ms |
-| Issue PKCS#12, two samples | 425 / 529 ms |
-| Mean local ike.manager status RPC, five calls | 107 ms |
-
-These samples exclude browser rendering. Measure clean firmware storage deltas
-and full page timings separately before making performance claims.
 
 ## Session boundary
 
@@ -63,14 +46,14 @@ the test binary. The test uses disposable child processes and synthetic SAs.
 The offline parser entry point parse-sa.uc accepts v2 or compat and reads at most 4 MiB of swanctl output
 plus one byte to detect overflow. It emits rows and distinct L2TP peer addresses.
 An IPsec transport alone does not establish that a PPP user is online.
-The test-only Python reference preserves v3 parser behavior on synthetic inputs.
+The test-only Python reference checks parser behavior on synthetic inputs.
 Only the expected child name and reqid contribute to the new counters.
 
 ## Firewall validation
 
 The ucode controller passes validated network fields to firewall.uc before
 stopping services or writing files. The response must include exactly six chains.
-tests/firewall.py compares the ordered rules against a v3.4.0-r1 digest over
+tests/firewall.py compares the ordered rules against a reference digest over
 136 synthetic configurations. On a test OpenWrt guest, run
 `python3 tests/nft_check.py` for additional nft check-only validation.
 Run `python3 tests/netns.py` separately as root in a disposable Linux guest
@@ -91,13 +74,12 @@ before stopping the LNS or overwriting any configuration.
 reload.uc receives only the enabled and disconnect flags for each protocol.
 It reloads credentials, pools and connections, verifies the expected profiles
 and checks affected SAs after termination. A profile-wide disconnect still
-affects all sessions on that profile, as in v3. Individual user-initiated
+affects all sessions on that profile. Individual user-initiated
 disconnects use the separate session token path.
 
-The default suite includes a v3 digest over 64 synthetic configurations,
+The default suite includes a reference digest over 64 synthetic configurations,
 a 128-account case and isolated swanctl command tests. The digest normalizes
-the PPP hook path. To reproduce it against the original v3 checkout, run the
-v4 tests/config.py file with argument Config.test_v3_parity from that checkout.
+the PPP hook path.
 
 For an optional live parser and reload test, run `python3 tests/charon_lab.py`
 as root in a disposable OpenWrt guest. It requires Linux network and mount
@@ -158,8 +140,7 @@ The inventory operation reads the CA and server certificates, their keys
 It checks key matches and the CRL signature. The reply contains metadata in
 request order. Device names and exportability are added by ucode.
 
-Use the matching 4.0.0_pre4 core with this checkout. Earlier development
-binaries lack identity validation. With the helper installed, ike.manager handles
+Use the matching core package. With the helper installed, ike.manager handles
 list, issue, export, delete, renew, revoke and refresh in ucode. It locks state across the entire transaction and
 commits a newly issued identity only after its requested export succeeds.
 The RPC tests compare inventory with the Python reader and open all three
@@ -200,7 +181,7 @@ service scripts and fw4 while running real charon and nft in isolation.
 - Test service startup after reboot, full-system upgrades and rollback.
 - Verify SDK packages, upgrades, removal and client connections before release.
 
-## Standard SDK packages (r5)
+## Standard SDK packages
 
 Follow [packaging instructions](v4-packaging.md) for the SDK prerequisites,
 the isolated two-package source export and the optional iStore layout.
@@ -222,30 +203,11 @@ Temporary downloads are discarded even if retirement fails.
 
 Run `TEST_NATIVE_ARCHIVE=1 python3 tests/wizard.py` to exercise the
 configuration-only path with the Python adapter removed from the fixture.
-The isolated restore lab also previews a legacy archive, checks both SHA-256
+The isolated restore lab checks both SHA-256
 digests, injects a firewall reload failure and retries with the same upload.
 These tests exercise process-level errors. They do not simulate power loss.
 
 
 ## Test the packaged pair
 
-Build in a disposable SDK with `SDK=/path/to/sdk sh build.sh`. Copy only
-the two matching APKs from dist/r5 into dist/ in a separate test checkout.
-The following legacy fixtures do not exercise the online package hooks.
-The package_lab.sh fixture requires a disposable guest with v3 installed.
-Do not use that fixture for the v4-only campaign.
-
-```sh
-sh tests/package_lab.sh
-python3 tests/chroot_lab.py
-```
-
-The package lab copies only package metadata into a temporary root and
-disables scripts and repository access. It retains dependencies in the
-copied world for offline reinstall. The chroot test extracts the pair into a
-minimal filesystem without Python, starts private ubusd and rpcd instances,
-and verifies the three RPC registrations. It exercises certificate operations
-and chunked backup download over ubus with a private charon. Python drives
-the test from outside the jail. Neither test exercises procd boot or a browser
-session.
-See [preview installation and limits](v4-preview.md).
+Follow the [SDK build guide](v4-packaging.md). Run `python3 tests/release_installer.py /path/to/release` against the four archives and install.sh. In disposable guests, verify installation, RPC status, removal and reinstallation using the same archive on both distributions. See [test results](v4-release-test-results.md).

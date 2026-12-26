@@ -1,6 +1,6 @@
 # 从零安装 IPsec VPN 管理 4.0.0-r1
 
-适用于已经装好 OpenWrt 25.12.7 或 ImmortalWrt 25.12.2 的全新路由器，支持范围见下表。安装时需要联网获取依赖。不要覆盖旧版。
+适用于已经装好 OpenWrt 25.12.7 或 ImmortalWrt 25.12.2 的全新路由器，支持范围见下表。安装时需要联网获取依赖。
 
 ## 1. 先确认设备和网络
 
@@ -32,7 +32,7 @@ df -h / /tmp
 |ARMv7|armsr/armv7|arm_cortex-a15_neon-vfpv4|
 |MIPSLE|malta/le|mipsel_24kc|
 
-两种固件均在表中的 QEMU 平台验证。相同 CPU 大类或相同 ABI 不代表其他目标也受支持。请核对 `DISTRIB_ARCH`，并确认有 apk 路径。若只有 opkg、固件版本不同或系统已运行其他 IPsec 服务，请停在这里。此指南不覆盖旧版迁移、定制固件和刷机。执行 `exit` 返回电脑终端。
+两种固件均在表中的 QEMU 平台验证。相同 CPU 大类或相同 ABI 不代表其他目标也受支持。请核对 `DISTRIB_ARCH`，并确认有 apk 路径。若只有 opkg、固件版本不同或系统已运行其他 IPsec 服务，请停在这里。此指南不覆盖定制固件和刷机。执行 `exit` 返回电脑终端。
 
 ## 2. 选择安装方式
 
@@ -40,7 +40,7 @@ df -h / /tmp
 
 ## 3. 在电脑下载并核验
 
-打开 [4.0.0-r1 下载页](https://github.com/lisiimage/openwrt-ipsec-vpn-manager/releases/tag/v4.0.0-r1)，在 Assets 下载对应文件。推荐下载 install-unified.sh 或下表中一个压缩包，核验 SHA256SUMS-unified。旧的发行版专用包、install.sh 和 install-multi.sh 供旧链接使用。不要选 Source code。两个发行版共用下表，安装依赖时必须保留各自的匹配软件源。
+打开 [4.0.0-r1 下载页](https://github.com/lisiimage/openwrt-ipsec-vpn-manager/releases/tag/v4.0.0-r1)，在 Assets 下载对应文件。推荐下载 install.sh 或下表中一个压缩包，核验 SHA256SUMS。不要选 Source code。两个发行版共用下表，安装依赖时必须保留各自的匹配软件源。
 
 |DISTRIB_ARCH|文件|SHA-256|
 |---|---|---|

@@ -11,7 +11,7 @@ src=$PWD
 version=$(sed -n 's/^version=//p' install-v4.sh)
 grep -Fxq "version=$version" install.sh
 export COPYFILE_DISABLE=1
-cp install.sh "$out/install-unified.sh"
+cp install.sh "$out/install.sh"
 for target in x86_64 aarch64_generic arm_cortex-a15_neon-vfpv4 mipsel_24kc; do
     (
         cd "$base/$target"
@@ -23,11 +23,11 @@ for target in x86_64 aarch64_generic arm_cortex-a15_neon-vfpv4 mipsel_24kc; do
         tar -czf "$out/ikev2-manager-$version-$target.tar.gz" "$@" SHA256SUMS
     )
     digest=$(sha256sum "$out/ikev2-manager-$version-$target.tar.gz" | cut -d' ' -f1)
-    sed "/ target=$target;/s/digest=[^ ]*/digest=$digest/" "$out/install-unified.sh" >"$out/new.sh"
-    mv "$out/new.sh" "$out/install-unified.sh"
-    grep -Fq " target=$target; digest=$digest " "$out/install-unified.sh"
+    sed "/ target=$target;/s/digest=[^ ]*/digest=$digest/" "$out/install.sh" >"$out/new.sh"
+    mv "$out/new.sh" "$out/install.sh"
+    grep -Fq " target=$target; digest=$digest " "$out/install.sh"
 done
 cd "$out"
-sh -n install-unified.sh
-sha256sum *.tar.gz install-unified.sh >SHA256SUMS-unified
-sha256sum -c SHA256SUMS-unified
+sh -n install.sh
+sha256sum *.tar.gz install.sh >SHA256SUMS
+sha256sum -c SHA256SUMS

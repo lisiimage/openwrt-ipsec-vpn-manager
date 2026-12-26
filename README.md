@@ -15,11 +15,11 @@ Manage IKEv2, L2TP/IPsec and Cisco IPsec XAuth in LuCI. Certificate issuance, re
 |ARMv7|armsr/armv7|arm_cortex-a15_neon-vfpv4|
 |MIPSLE|malta/le|mipsel_24kc|
 
-**OpenWrt 25.12.7 与 ImmortalWrt 25.12.2 共用上表四种架构包。** 每台设备只安装对应的一个压缩包，依赖取自本机固件软件源。推荐使用 `install-unified.sh` 和 `SHA256SUMS-unified`，旧资产仅为保持原有链接可用而保留。
+**OpenWrt 25.12.7 与 ImmortalWrt 25.12.2 共用上表四种架构包。** 每台设备只安装对应的一个压缩包，依赖取自本机固件软件源。推荐使用 `install.sh` 和 `SHA256SUMS`。
 
 用 `cat /etc/openwrt_release` 核对发行版、目标和 ABI。ARM 与 MIPSLE 仅验证表中 QEMU 平台，勿按 CPU 名称强装。
 
-OpenWrt 25.12.7 and ImmortalWrt 25.12.2 share one archive per ABI. Match both target and ABI. Use **install-unified.sh** and **SHA256SUMS-unified**. Tests used QEMU, not physical routers.
+OpenWrt 25.12.7 and ImmortalWrt 25.12.2 share one archive per ABI. Match both target and ABI. Use **install.sh** and **SHA256SUMS**. Tests used QEMU, not physical routers.
 
 ## 中文使用说明
 
@@ -39,12 +39,12 @@ OpenWrt 25.12.7 and ImmortalWrt 25.12.2 share one archive per ABI. Match both ta
 
 ### 2. 运行一键安装脚本
 
-> 仅供全新安装。已安装 v3 或预览版请先保留原系统及备份，勿直接覆盖。
+> 仅供全新安装。
 
 在电脑的终端或 Windows PowerShell 输入 `ssh root@192.168.1.1`，核对主机指纹后输入路由器管理员密码。看到路由器的命令提示符后，粘贴下面一行。安装会联网下载依赖并重启 rpcd，请等到显示 `Installed 4.0.0-r1`。
 
 ```sh
-wget -O /tmp/ipsec-install.sh https://github.com/lisiimage/openwrt-ipsec-vpn-manager/releases/download/v4.0.0-r1/install-unified.sh && echo 'e202d4a98535c9bb448f6462ee53205ca833032bfe501db8a8bf9b46a1120d9a  /tmp/ipsec-install.sh' | sha256sum -c - && sh /tmp/ipsec-install.sh
+wget -O /tmp/ipsec-install.sh https://github.com/lisiimage/openwrt-ipsec-vpn-manager/releases/download/v4.0.0-r1/install.sh && echo 'e202d4a98535c9bb448f6462ee53205ca833032bfe501db8a8bf9b46a1120d9a  /tmp/ipsec-install.sh' | sha256sum -c - && sh /tmp/ipsec-install.sh
 ```
 
 重新登录 HTTPS LuCI，打开 **VPN → IPsec VPN 管理**。看不到入口时强制刷新。脚本核对固件与目标后按 ABI 选择压缩包并校验固定 SHA-256。APK 未由发行版官方签名。无法访问 GitHub 时见文末本地安装。
@@ -59,7 +59,7 @@ IKEv2 支持现代加密套件，例如 AES-GCM。本项目启用了 MOBIKE，�
 
 _点击查看大图 · 已替换测试身份与日志_
 
-**已有备份先恢复，不要新建 CA。** CA 是给设备签发证书的根证书。空实例点 **从备份恢复**，选备份文件，填恢复密钥，点 **预览恢复**，核对 CA 指纹、设备和吊销记录后确认。原 NSS 用户请先做[离线迁移](docs/migration.md)。
+**已有备份先恢复，不要新建 CA。** CA 是给设备签发证书的根证书。空实例点 **从备份恢复**，选备份文件，填恢复密钥，点 **预览恢复**，核对 CA 指纹、设备和吊销记录后确认。
 
 全新安装的常见选择是只勾 **IKEv2**，选 **域名**，填自己的 DDNS 域名。检查访问范围和自动识别的接口后，点 **核对配置 → 确认应用**。
 
@@ -75,7 +75,7 @@ _点击查看大图 · 已替换测试身份与日志_
 | IKEv2、L2TP、XAuth 地址池 | 给客户端分配的虚拟地址，默认依次为 `10.218.12.0/24`、`10.218.10.0/24`、`10.218.11.0/24`。保留默认即可，冲突时改成互不重叠的私有 /24，避开两端局域网及其他 VPN。 |
 | PSK、新用户、密码 | 开启兼容协议时出现。首次启用按第 6 步填写。已设置的 PSK 留空保留，已有授权账号可不填新用户。 |
 
-两项访问权限默认全开，三种协议共用。全部取消后只能建立隧道。旧版出口规则会保留到首次确认应用。私有网段指 `10.0.0.0/8`、`172.16.0.0/12`、`192.168.0.0/16`。仅限制进入 VPN 的流量，不会修改客户端分流规则。DDNS 换 IP 不用换证；更换证书域名或固定 IP 时，点 **IKEv2 管理 → 服务器证书** 换发并更新客户端地址和远程标识。
+两项访问权限默认全开，三种协议共用。全部取消后只能建立隧道。私有网段指 `10.0.0.0/8`、`172.16.0.0/12`、`192.168.0.0/16`。仅限制进入 VPN 的流量，不会修改客户端分流规则。DDNS 换 IP 不用换证；更换证书域名或固定 IP 时，点 **IKEv2 管理 → 服务器证书** 换发并更新客户端地址和远程标识。
 
 #### 高级设置怎么选
 
@@ -142,12 +142,12 @@ _点击查看大图 · 已替换测试身份与日志_
 
 ### 7. 日常管理与恢复
 
-全量加密备份包含新增 IKEv2 参数和 HomeProxy 联动设置。HomeProxy 本身、外部规则、节点及订阅需另行备份。恢复时先准备同名接口、本机地址及匹配的 HomeProxy 配置，再在空实例上传备份。旧版备份缺少的新选项按默认值关闭。
+全量加密备份包含新增 IKEv2 参数和 HomeProxy 联动设置。HomeProxy 本身、外部规则、节点及订阅需另行备份。恢复时先准备同名接口、本机地址及匹配的 HomeProxy 配置，再在空实例上传备份。
 
 - **在线设备** 每 5 秒刷新。点 **断开 → 确认断开** 只结束所选会话，设备可自动重连。设备丢失时应吊销证书或禁用账号，再断开会话。IKEv2 首次等待流量或探测期间的“待确认”不计入在线。突然断网需等待超时。流量按客户端方向统计，重连或重建隧道时可能归零。
 - **日志** 在 IKEv2 管理查看证书、CRL 和连接记录，在 L2TP/Cisco IPsec管理展开“近期认证与配置日志”查看最近 30 条匹配记录。`result=failed` 表示失败。重启或日志轮转可能清空记录。CRL 每 6 小时检查，剩余不足两天时自动续期。
 - **备份** 在初始化向导选“全量加密备份”，将 `ipsec-manager.enc` 与恢复密钥分开离线保管，密钥丢失无法找回。AES-256-GCM 归档包含三种协议设置、网络权限、证书及可用私钥、吊销记录、PSK 和账号权限，不含系统日志、外部防火墙及其他服务。仅向可信管理员开放本机目录和快照。
-- **恢复** 先停用旧端的签发操作，用最新备份（最大 16 MiB），目标端须为空且具备原网络接口。按第 4 步恢复。旧版仅 PKI 备份仍需补齐网络和账号。
+- **恢复** 先停用旧端的签发操作，用最新备份（最大 16 MiB），目标端须为空且具备原网络接口。按第 4 步恢复。
 - **卸载** 先备份，再在路由器运行 `sh /tmp/ipsec-install.sh remove`。若重启后脚本消失，先单独执行第 2 步中最后一个 `&&` 前的下载与校验命令。卸载会清理受管规则，保留 `/etc/ike-manager` 中的敏感数据，重装会复用。标准包卸载也会触发清理钩子。
 
 ## English guide
@@ -168,12 +168,12 @@ For a first installation, follow steps 1–5. Use step 6 only for clients that n
 
 ### 2. Install on a clean system
 
-> Fresh installs only. Keep your existing firmware and backup if using v3 or preview builds. In-place migration is unsupported.
+> Fresh installs only.
 
 Open Terminal or Windows PowerShell and run `ssh root@192.168.1.1`. Verify the host fingerprint, then enter the router administrator password. At the router prompt paste the following line. The script downloads dependencies and restarts rpcd. Wait for `Installed 4.0.0-r1`.
 
 ```sh
-wget -O /tmp/ipsec-install.sh https://github.com/lisiimage/openwrt-ipsec-vpn-manager/releases/download/v4.0.0-r1/install-unified.sh && echo 'e202d4a98535c9bb448f6462ee53205ca833032bfe501db8a8bf9b46a1120d9a  /tmp/ipsec-install.sh' | sha256sum -c - && sh /tmp/ipsec-install.sh
+wget -O /tmp/ipsec-install.sh https://github.com/lisiimage/openwrt-ipsec-vpn-manager/releases/download/v4.0.0-r1/install.sh && echo 'e202d4a98535c9bb448f6462ee53205ca833032bfe501db8a8bf9b46a1120d9a  /tmp/ipsec-install.sh' | sha256sum -c - && sh /tmp/ipsec-install.sh
 ```
 
 Sign in again over HTTPS and open **VPN → IPsec VPN 管理**. Hard-refresh if needed. The installer verifies a pinned SHA-256 for the ABI-specific archive. The packages lack distribution signatures. See local installation below for offline transfer.
@@ -188,7 +188,7 @@ IKEv2 supports modern encryption suites such as AES-GCM. MOBIKE lets supported p
 
 _Click to enlarge · Demo identities and abbreviated logs_
 
-**Restore before creating a new certificate authority (CA).** On an empty installation choose **Restore backup**, select the archive, enter its recovery key, then **Preview**. Check the CA fingerprint, devices and revocations before confirming. For an existing NSS database, follow [offline migration](docs/migration.md) first.
+**Restore before creating a new certificate authority (CA).** On an empty installation choose **Restore backup**, select the archive, enter its recovery key, then **Preview**. Check the CA fingerprint, devices and revocations before confirming.
 
 For a typical new setup, leave only **IKEv2** enabled, select **Domain** and enter your DDNS hostname. Check access and detected interfaces, then click **Review → Apply**.
 
@@ -204,7 +204,7 @@ For a typical new setup, leave only **IKEv2** enabled, select **Domain** and ent
 | IKEv2, L2TP and XAuth pools | Virtual client addresses. Defaults are `10.218.12.0/24`, `10.218.10.0/24` and `10.218.11.0/24` respectively. Use distinct private /24 networks that do not overlap either LAN or other VPNs. |
 | PSK, new user and password | Shown for legacy protocols. See step 6. Leave an existing PSK blank to keep it. No new user is needed if authorized users already exist. |
 
-Both access options default to on and apply to all three protocols. With both off, only the tunnel can connect. Legacy egress rules remain until you apply the new settings. Private networks are `10.0.0.0/8`, `172.16.0.0/12` and `192.168.0.0/16`. These rules govern tunneled traffic and do not change client split routing. DDNS address changes require no new certificate. To change the identity, use **IKEv2 管理 → 服务器证书** and update the client address and remote ID.
+Both access options default to on and apply to all three protocols. With both off, only the tunnel can connect. Private networks are `10.0.0.0/8`, `172.16.0.0/12` and `192.168.0.0/16`. These rules govern tunneled traffic and do not change client split routing. DDNS address changes require no new certificate. To change the identity, use **IKEv2 管理 → 服务器证书** and update the client address and remote ID.
 
 #### Choosing advanced settings
 
@@ -271,12 +271,12 @@ Edit a user to reset the password or change permissions. Clear both permissions 
 
 ### 7. Sessions, logs and recovery
 
-Full encrypted backups include the new IKEv2 and integration settings. Back up HomeProxy, custom rules, nodes and subscriptions separately. Prepare matching interfaces, local addresses and HomeProxy settings before restoring to an empty instance. Older backups default to disabled options.
+Full encrypted backups include the new IKEv2 and integration settings. Back up HomeProxy, custom rules, nodes and subscriptions separately. Prepare matching interfaces, local addresses and HomeProxy settings before restoring to an empty instance.
 
 - **在线设备** refreshes every five seconds. **断开 → 确认断开** ends the selected session. Clients may reconnect. For a lost device, revoke its certificate or disable its account and disconnect it. Pending IKEv2 sessions awaiting traffic or a liveness response are excluded from the online count. Abrupt link failures require timeouts. Counters use the client perspective and may reset on reconnect or rekey.
 - **Logs**. IKEv2 管理 shows certificate, CRL and connection events. Expand **近期认证与配置日志** under **L2TP/Cisco IPsec管理** for the last 30 matching entries. Look for `result=failed`. Reboots and log rotation may clear events. CRLs are checked every six hours and renewed within two days of expiry.
 - **Backup**. In Setup choose **Backup all**. Store `ipsec-manager.enc` and its recovery key separately offline. Lost keys cannot be recovered. The AES-256-GCM archive includes managed protocol settings, access policies, certificates, available private keys, revocations, PSK and accounts. It excludes system logs, external firewall settings and other services. Limit access to files and snapshots to trusted administrators.
-- **Restore**. Stop issuing on the old server. Use the latest archive (16 MiB maximum) on an empty installation with matching network devices. Follow step 4. Older PKI-only backups need network and account setup.
+- **Restore**. Stop issuing on the old server. Use the latest archive (16 MiB maximum) on an empty installation with matching network devices. Follow step 4.
 - **Remove**. Back up first. Run `sh /tmp/ipsec-install.sh remove` on the router. If the script disappeared after a reboot, rerun the download and verification steps before the final `&&` in step 2. Removal cleans up managed rules but retains sensitive state in `/etc/ike-manager` for reinstallation. Package removal also runs cleanup hooks.
 
 ## 本地安装与诊断 / Local install and diagnostics

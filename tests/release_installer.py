@@ -24,7 +24,7 @@ with tempfile.TemporaryDirectory() as directory:
         script.write_text("#!/bin/sh\n" + body + "\n")
         script.chmod(0o755)
     # No host root paths or actual package operations.
-    source = (assets / "install-unified.sh").read_text().replace("/etc/openwrt_release", str(release))
+    source = (assets / "install.sh").read_text().replace("/etc/openwrt_release", str(release))
     source = source.replace('sh install-v4.sh "', '''sed -e 's|/etc/|./unused/etc/|g' -e 's|/usr/libexec/|./unused/libexec/|g' -e '/^# The package hooks/,$d' install-v4.sh > mock.sh
 cp "$MOCK_RELEASE" ./openwrt_release
 sed 's|./unused/etc/openwrt_release|./openwrt_release|' mock.sh > local.sh
