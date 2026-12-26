@@ -13,6 +13,8 @@ META_TAGS:=networking service
 META_DEPENDS:=+luci-app-ikev2-manager
 META_LUCI_ENTRY:=/cgi-bin/luci/admin/vpn/ipsec
 META_WEBSITE:=https://github.com/lisiimage/openwrt-ipsec-vpn-manager
-META_TUTORIAL:=https://github.com/lisiimage/openwrt-ipsec-vpn-manager/blob/v4.0.0-r1/docs/v4-x86-install.md
+META_TUTORIAL:=https://github.com/lisiimage/openwrt-ipsec-vpn-manager/blob/main/docs/istore-install.md
 
 include ../../meta.mk
+
+# call BuildPackage - OpenWrt buildroot signature

@@ -2,6 +2,7 @@
   "schemaVersion": 1,
   "id": "ikev2-manager",
   "name": "IPsec VPN 管理",
+  "staticRoot": "/usr/share/ikev2-manager",
   "desktop": {
     "mode": "builtin",
     "component": "LuciContainer",

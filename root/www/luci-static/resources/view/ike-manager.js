@@ -130,8 +130,9 @@ return baseclass.extend({
                         c.revoked?'同步':'确认吊销',()=>{if(input.value!==c.name) throw Error('设备名不一致');return api.revoke(c.name,c.serial);},true);
                 }));
                 const days=Math.ceil((Date.parse(c.expires)-Date.now())/86400000);
+                const matches=s=>s.name===c.name||s.name==='CN='+c.name;
                 return [c.name,c.serial,c.expires,c.revoked?'已吊销':!c.exportable?'无私钥 · 不可导出':c.expired?'已过期':days<=30?'即将过期':'有效',
-                    !known?'未知':online.some(s=>s.name===c.name)?'在线':sessions.some(s=>s.name===c.name)?'待确认':'离线',actions(...ops)];
+                    !known?'未知':online.some(matches)?'在线':sessions.some(matches)?'待确认':'离线',actions(...ops)];
             });
             list.replaceChildren(el('h3','客户端证书'),inventory.error?el('p',inventory.error):grid(['设备','序列号','有效期至','证书状态','连接','操作'],items));
             detail.replaceChildren(el('h3','签发与网络配置'),grid(['项目','当前值'],[

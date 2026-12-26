@@ -13,8 +13,10 @@ const L={hasViewPermission:()=>true}, baseclass={extend:x=>x}, rpc={declare:()=>
  ui={showModal:(t,n)=>document.body.append(...n)}, poll={add:()=>{}};
 const app=(function(){"""+js+"""
 })();
-const page=app.render([{up:true,rows:[{name:'Lab',ip:'192.0.2.13',peer:'192.0.2.1',age:3,rx:300,tx:400,token:'i-21-0123456789abcdef'}]},{initialized:true,host:"vpn.example.org",clients:[{name:'Lab',exportable:true,serial:'99AA',expires:'2030-01-01'}]}]);
+const page=app.render([{up:true,rows:[{name:'CN=Lab',ip:'192.0.2.13',peer:'192.0.2.1',age:3,rx:300,tx:400,token:'i-21-0123456789abcdef'}]},{initialized:true,host:"vpn.example.org",clients:[{name:'Lab',exportable:true,serial:'99AA',expires:'2030-01-01'}]}]);
 document.body.replaceChildren(page);
+const certificateRow=Array.from(page.querySelectorAll('tr')).find(row=>row.innerText.includes('99AA'));
+if(certificateRow?.children[4].textContent!=='在线')throw Error('DN session is not linked to its certificate row');
 const click=s=>Array.from(document.querySelectorAll('button')).find(e=>e.textContent===s).click();
 click('服务器证书');
 const hint=document.querySelector('[aria-live="polite"]');

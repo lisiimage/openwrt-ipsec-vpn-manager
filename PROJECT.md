@@ -7,3 +7,5 @@ v4.0 是新应用的起点。今后的开发、测试、验收和文档均不要
 ## 发布约定
 
 每个 ABI 发布一个压缩包。当前版本只提供四个架构包、`install.sh` 和 `SHA256SUMS`。按[构建指南](docs/v4-packaging.md)生成资产，在两个发行版上交叉验证并更新[测试记录](docs/v4-release-test-results.md)。
+
+当前 iStoreOS 投稿状态见 [iStoreOS 投稿进度](docs/istore-submission-progress.md)。

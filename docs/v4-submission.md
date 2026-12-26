@@ -4,11 +4,17 @@
 
 ## iStore
 
-标题为「IPsec VPN 管理 / IPsec VPN Manager」。简介和依赖见[元数据](../openwrt/istore.mk)。截图候选为[初始化](images/setup.jpg)、[证书管理](images/manager.jpg)和[兼容模式](images/compat.jpg)。提交前按商店实际版本核对截图，清除任何真实身份、域名、IP、二维码和密钥。
+维护者为 Lisiimage <lisiimage@gmail.com>，GitHub 为 lisiimage，负责应用及软件包的后续维护。首轮目标为 iStoreOS 25.12 x86_64 APK，采用通用图标。当前验收和投稿状态见 [iStoreOS 投稿进度](istore-submission-progress.md)。
+
+标题为「IPsec VPN 管理 / IPsec VPN Manager」。简介和依赖见[元数据](../openwrt/istore.mk)。投稿附[iStore 已安装卡片](images/istore/store-installed.png)、[桌面启动](images/istore/desktop-entry.png)、[IKEv2 在线会话](images/istore/ikev2-online.png)及[商店安装教程](istore-install.md)。截图来自仅含测试身份和实验网段的 iStoreOS 来宾。发布教程文件后核对元数据中的公开 URL。
 
 建议 PR 标题为 `ikev2-manager: add IPsec VPN Manager for LuCI`。
 
-> 新增 ikev2-manager-core、luci-app-ikev2-manager 和 app-meta-ikev2-manager，提供设备证书、吊销、账号及加密备份管理。原生助手按需运行。入口为 VPN → IPsec VPN 管理。要求匹配版本的 strongSwan、PPP、fw4 和内核模块。本次 iStore 申请范围暂定 x86_64 apk。请确认目标 iStoreOS 分支及依赖可用性。
+> 新增 ikev2-manager-core、luci-app-ikev2-manager 和 app-meta-ikev2-manager，提供设备证书、吊销、账号及加密备份管理。原生助手按需运行。入口为 VPN → IPsec VPN 管理。首轮申请 iStoreOS 25.12 x86_64 APK，由 Lisiimage（lisiimage@gmail.com）维护。
+>
+> 在 iStoreOS 25.12.5-2026092410 x86_64 上，通过隔离签名测试源验证 iStore 安装、打开、升级、卸载和重装。实际双击 LinkEaseFull 桌面图标打开内嵌 LuCI。独立 Debian strongSwan 客户端使用签发的设备证书完成 IKEv2 握手，通过 ESP AES-GCM-256 隧道访问实验 LAN。卸载移除受管配置和入口，保留本机证书与配置状态。公共目录搜索待发布后验证。
+>
+> App Hub 推送预演仅涉及本应用的核心、LuCI 和元包三个映射，未启用删除。投稿附商店教程和测试截图。
 
 ### 桌面入口
 
@@ -24,10 +30,10 @@ sh tools/export-feed.sh "$work/stage" istore
 cp openwrt/syncapps.yaml "$work/stage/"
 mkdir -p "$work/legacy/openwrt-app-actions/applications" "$work/legacy/openwrt-app-meta/applications"
 go -C "$HUB/tools" build -o "$work/syncapps" ./cmd/syncapps
-(cd "$work/stage" && LEGACY_ROOT="$work/legacy" "$work/syncapps" --config syncapps.yaml --app ikev2-manager --dry-run)
+(cd "$work/stage" && LEGACY_ROOT="$work/legacy" "$work/syncapps" --config syncapps.yaml --app ikev2-manager --direction push --dry-run)
 ```
 
-使用 App Hub d09b610 的 syncapps 和本地空目标执行双向预演，3 组映射，6 次 rsync，0 警告。正式 PR 前仍须合并本应用映射并检查真实目标树的差异，在目标系统验证商店安装、升级、卸载及重装。
+使用 App Hub 的 syncapps，对独立检出的两个目标仓库完成推送预演，3 组映射，3 次 rsync，0 警告。核对[投稿进度记录](istore-submission-progress.md)中的基线、验收范围和发布条件。
 
 ## ImmortalWrt
 

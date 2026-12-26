@@ -83,6 +83,7 @@ esac
         subprocess.run(["sh", "tools/export-feed.sh", hub, "istore"], check=True)
         meta = hub / "apps/ikev2-manager/app-meta-ikev2-manager/Makefile"
         self.assertIn("META_DEPENDS:=+luci-app-ikev2-manager\n", meta.read_text())
+        self.assertIn("call BuildPackage", meta.read_text())
 
     def test_desktop_registration(self):
         hub = self.root / "hub"
@@ -90,8 +91,9 @@ esac
         app = hub / "apps/ikev2-manager/luci-app-ikev2-manager"
         entry = app / "files/usr/share/linkease/apps.d/30-ikev2-manager.json"
         manifest = app / "files" / entry.readlink().relative_to("/")
-        self.assertEqual(json.loads(manifest.read_text())["standalone"]["url"],
-                         "/cgi-bin/luci/admin/vpn/ipsec")
+        data = json.loads(manifest.read_text())
+        self.assertEqual(data["standalone"]["url"], "/cgi-bin/luci/admin/vpn/ipsec")
+        self.assertEqual(app / "files" / Path(data["staticRoot"]).relative_to("/"), manifest.parent)
         legacy = self.root / "usr/share/linkeasefull/desktop-apps.d" / entry.name
         def run(name, **env):
             hook = (app / "Makefile").read_text().split("/" + name + "\n")[1].split("endef")[0]
