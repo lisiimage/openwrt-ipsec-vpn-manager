@@ -4,7 +4,7 @@
 
 ## iStore
 
-维护者为 Lisiimage <lisiimage@gmail.com>，GitHub 为 lisiimage，负责应用及软件包的后续维护。首轮目标为 iStoreOS 25.12 x86_64 APK，采用通用图标。当前验收和投稿状态见 [iStoreOS 投稿进度](istore-submission-progress.md)。
+维护者为 Lisiimage <lisiimage@gmail.com>，GitHub 为 lisiimage，负责应用及软件包的后续维护。首轮目标为 iStoreOS 25.12 x86_64 APK，商店使用随元包分发的图标，LinkEaseFull 桌面使用通用图标。当前验收和投稿状态见 [iStoreOS 投稿进度](istore-submission-progress.md)。
 
 标题为「IPsec VPN 管理 / IPsec VPN Manager」。简介和依赖见[元数据](../openwrt/istore.mk)。投稿附[iStore 已安装卡片](images/istore/store-installed.png)、[桌面启动](images/istore/desktop-entry.png)、[IKEv2 在线会话](images/istore/ikev2-online.png)及[商店安装教程](istore-install.md)。截图来自仅含测试身份和实验网段的 iStoreOS 来宾。发布教程文件后核对元数据中的公开 URL。
 
@@ -18,7 +18,7 @@
 
 ### 桌面入口
 
-依据 [LinkEase 注册规范](https://github.com/istoreos/istoreos-app-hub/blob/main/docs/architecture/linkease-app-registration.md)，仅 iStore 导出的 LuCI 包持有[清单](../openwrt/ikev2-manager-plugin.json)。标准入口指向 /usr/share/ikev2-manager/ikev2-manager-plugin.json。兼容入口只在空位创建，卸载只移除仍指向本应用的链接。使用通用图标。若提供自定义 logo.png，按[元数据说明](https://github.com/istoreos/openwrt-app-meta/blob/main/README.md)放入元包，限制为 256×256 和 50 KB 以内。
+依据 [LinkEase 注册规范](https://github.com/istoreos/istoreos-app-hub/blob/main/docs/architecture/linkease-app-registration.md)，仅 iStore 导出的 LuCI 包持有[清单](../openwrt/ikev2-manager-plugin.json)。标准入口指向 /usr/share/ikev2-manager/ikev2-manager-plugin.json。兼容入口只在空位创建，卸载只移除仍指向本应用的链接。桌面使用通用图标。商店的 logo.png 按[元数据说明](https://github.com/istoreos/openwrt-app-meta/blob/main/README.md)放入元包，限制为 256×256 和 50 KB 以内。
 
 ### 同步预演
 

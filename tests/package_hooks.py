@@ -84,6 +84,8 @@ esac
         meta = hub / "apps/ikev2-manager/app-meta-ikev2-manager/Makefile"
         self.assertIn("META_DEPENDS:=+luci-app-ikev2-manager\n", meta.read_text())
         self.assertIn("call BuildPackage", meta.read_text())
+        self.assertEqual((meta.parent / "logo.png").read_bytes(),
+                         Path("openwrt/istore-logo.png").read_bytes())
 
     def test_desktop_registration(self):
         hub = self.root / "hub"

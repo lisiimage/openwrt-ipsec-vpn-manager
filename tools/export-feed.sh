@@ -16,6 +16,7 @@ if [ "${2:-}" = istore ]; then
     mkdir -p "$meta"
     cp openwrt/istore.mk "$meta/Makefile"
     cp openwrt/version.mk LICENSE "$meta/"
+    install -m 644 openwrt/istore-logo.png "$meta/logo.png"
 fi
 core="$out/ikev2-manager-core"
 app="$out/luci-app-ikev2-manager"
