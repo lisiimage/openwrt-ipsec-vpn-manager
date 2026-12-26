@@ -1,150 +1,65 @@
-#!/usr/bin/python3
-"""Live, managed sessions only. Never use a log entry as proof of a login."""
-import ipaddress
-import json
-import os
-from pathlib import Path
-import re
-import signal
-import subprocess
-import sys
-import tempfile
-import time
+#!/usr/bin/ucode
+'use strict';
+import { dirname } from 'fs';
+import { record, paths } from './ppp.uc';
+import { listing, terminate } from './swanctl.uc';
+import { inventory } from './sa.uc';
 
-RUN = Path("/var/run/ike-compat")
-PROC = Path("/proc")
-NET = Path("/sys/class/net")
-PROFILES = {"v2": ("im-net", 27103), "xauth": ("im-xauth", 27102), "l2tp": ("im-l2tp", 27101)}
+const dir = dirname(sourcepath());
+const native = dir + '/ppp-disconnect';
 
 
-def ppp_start(pid):
-    proc = PROC / str(pid)
-    args = (proc / "cmdline").read_bytes().split(b"\0")
-    stat = (proc / "stat").read_text().split()
-    if (pid <= 1 or (proc / "exe").resolve().name != "pppd"
-            or stat[3] != (RUN / "pid").read_text().strip()
-            or b"pppol2tp_lns_mode" not in args or bytes(RUN / "options") not in args):
-        raise ValueError("not managed")
-    return stat[21]
+function millis() {
+    let t = clock(true);
+    return t[0] * 1000 + int(t[1] / 1000000);
+}
 
+function list(group, timeout) {
+    let raw = listing('--list-sas', timeout);
+    return inventory(raw || '', group).rows;
+}
 
-def ppp_up(args):
-    iface, _, _, _, vip, peer = args
-    if not re.fullmatch(r"ppp[0-9]+", iface):
-        raise ValueError("invalid interface")
-    pid = int(os.environ["PPPD_PID"])
-    data = dict(pid=pid, start=ppp_start(pid), name=os.environ["PEERNAME"],
-                ip=str(ipaddress.IPv4Address(vip)), peer=str(ipaddress.IPv4Address(peer)),
-                since=time.monotonic())
-    with tempfile.NamedTemporaryFile(dir=RUN, mode="w", delete=False) as f:
-        json.dump(data, f)
-    os.replace(f.name, RUN / (iface + ".json"))
+function present(group, token, timeout) {
+    for (let row in list(group, timeout))
+        if (row.token === token) return true;
+    return false;
+}
 
+function disconnect(group, token) {
+    let ike = match(token, /^i-([0-9]+)-[0-9a-f]{16}$/);
+    if (!ike && (group != 'compat' || !match(token, /^p-[0-9]+-[0-9]+$/)))
+        return {error:'会话标识无效'};
+    if (!present(group, token, 4000))
+        return {error:'会话已结束或已更换，请刷新'};
+    if (ike) {
+        terminate(ike[1]);
+    } else {
+        if (system([native, token], 7000) !== 0)
+            return {error:'会话已更换或无法安全断开'};
+    }
+    let deadline = millis() + 3000;
+    for (let i = 0; i < 10 && millis() < deadline; i++) {
+        if (!present(group, token, deadline - millis())) return {ok:true};
+        sleep(150);
+    }
+    return {error:'断开未确认，请刷新'};
+}
 
-def ppp_rows(peers):
-    for path in RUN.glob("ppp*.json"):
-        try:
-            iface = path.stem
-            d = json.loads(path.read_text())
-            pid = d["pid"]
-            if d["peer"] not in peers or ppp_start(pid) != d["start"]:
-                continue
-            if not int((NET / iface / "flags").read_text(), 16) & 1:
-                continue
-            stats = NET / iface / "statistics"
-            yield dict(kind="l2tp", name=d["name"], peer=d["peer"], ip=d["ip"],
-                       token=f'p-{pid}-{d["start"]}', age=int(time.monotonic()-d["since"]),
-                       rx=int((stats / "rx_bytes").read_text()),
-                       tx=int((stats / "tx_bytes").read_text()), pending=False)
-        except (OSError, ValueError, KeyError, IndexError):
-            continue  # PPP exited during enumeration.
-
-
-def parse(raw, group):
-    peers = set()
-    rows = []
-    for block in re.split(r"(?=^[^\s])", raw, flags=re.M):
-        m = re.match(r"im-(v2|xauth|l2tp): #(\d+), ESTABLISHED, IKEv[12], ([0-9a-f]+)_i", block)
-        if not m:
-            continue
-        kind, ident, spi = m.groups()
-        if (kind == "v2") != (group == "v2"):
-            continue
-        child, reqid = PROFILES[kind]
-        parts = re.split(r"^  [^\s]+: #\d+, ", block, flags=re.M)
-        header = parts[0]
-        installed = [p for p in parts[1:] if p.startswith(f"reqid {reqid}, INSTALLED,")]
-        if not installed or not re.search(rf"^  {child}: #\d+, reqid {reqid}, INSTALLED,", block, re.M):
-            continue
-        remote = re.search(r"^  remote '([^']*)' @ ([0-9.]+)\[\d+\](.*)$", header, re.M)
-        age = re.search(r"^  established (\d+)s ago", header, re.M)
-        if not remote or not age:
-            continue
-        name, peer, extra = remote.groups()
-        if kind == "l2tp":
-            peers.add(peer)
-            continue
-        vip = re.search(r"\[([0-9.]+)\]$", extra)
-        if kind == "xauth":
-            user = re.search(r"XAuth: '([^']+)'", extra)
-            if not user:
-                continue
-            name = user[1]
-        if not vip:
-            continue
-        def total(direction):
-            return sum(int(v) for part in installed for v in re.findall(
-                rf"^    {direction}\s+\w+,\s*(\d+) bytes", part, re.M))
-        # An IKE_AUTH response can be rejected by the client even though
-        # charon has already installed the CHILD_SA. Await traffic or the first DPD.
-        rx = total("in")
-        pending = kind == "v2" and not rx and int(age[1]) < 12
-        pending = pending or bool(re.search(r"^  active: .*DPD", header, re.M))
-        rows.append(dict(kind=kind, token=f"i-{ident}-{spi}", name=name, peer=peer,
-                         ip=vip[1], age=int(age[1]), rx=rx, tx=total("out"),
-                         pending=pending))
-    if peers:
-        rows.extend(ppp_rows(peers))
-    return rows
-
-
-def read(group):
-    raw = subprocess.check_output(["swanctl", "--list-sas"], stderr=subprocess.DEVNULL, timeout=4)
-    return parse(raw.decode(errors="replace"), group)
-
-
-def disconnect(group, token):
-    if not re.fullmatch(r"(?:p-\d+-\d+|i-\d+-[0-9a-f]{16})", token):
-        return {"error": "会话标识无效"}
-    present = lambda: any(s["token"] == token for s in read(group))
-    if not present():
-        return {"error": "会话已结束或已更换，请刷新"}
-    kind, ident, _ = token.split("-")
-    if kind == "p":
-        # A PPP call may share its IPsec transport. Pin the process before rechecking.
-        fd = os.pidfd_open(int(ident))
-        try:
-            if not present():
-                return {"error": "会话已结束"}
-            signal.pidfd_send_signal(fd, signal.SIGTERM)
-        finally:
-            os.close(fd)
-    else:
-        subprocess.run(["swanctl", "--terminate", "--ike-id", ident, "--timeout", "2", "--force"],
-                       capture_output=True, timeout=5)
-    for _ in range(10):
-        if not present():
-            return {"ok": True}
-        time.sleep(.15)
-    return {"error": "断开未确认，请刷新"}
-
-
-if __name__ == "__main__":
-    if len(sys.argv) == 7:
-        ppp_up(sys.argv[1:])
-    elif sys.argv[1:2] == ["v2"]:
-        try:
-            result = disconnect("v2", sys.argv[2]) if len(sys.argv) == 3 else dict(rows=read("v2"))
-        except (OSError, ValueError, subprocess.SubprocessError):
-            result = {"error": "无法核实会话状态"}
-        print(json.dumps(result))
+if (length(ARGV) == 6) {
+    // PPP options generated by v3 still point to this executable.
+    record(paths, ARGV, getenv('PPPD_PID'), getenv('PEERNAME'));
+    exit(0);
+}
+if (ARGV[0] == 'verify-ppp') {
+    if (length(ARGV) != 2 || !match(ARGV[1], /^p-[0-9]+-[0-9]+$/)) exit(2);
+    try { exit(present('compat', ARGV[1], 4000) ? 0 : 1); }
+    catch (e) { exit(1); }
+}
+try {
+    let group = ARGV[0];
+    if (index(['v2', 'compat'], group) < 0 || length(ARGV) > 2) die('Invalid arguments');
+    let result = length(ARGV) == 2 ? disconnect(group, ARGV[1]) : {rows:list(group, 4000)};
+    print(sprintf('%J', result));
+} catch (e) {
+    print('{"error":"无法核实会话状态"}');
+}

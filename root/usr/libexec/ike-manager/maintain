@@ -1,4 +1,8 @@
 #!/bin/sh
+refresh_crl() {
+    reply=$(echo '{}' | /usr/libexec/rpcd/ike.manager call refresh) || return 1
+    [ "$(echo "$reply" | jsonfilter -e '@.loaded')" = true ]
+}
 retry=30
 remaining=0
 while :; do
@@ -8,7 +12,7 @@ while :; do
     elif [ "$remaining" -gt 0 ] && [ ! -f /var/run/ike-pki.pending ]; then
         sleep 30
         remaining=$((remaining - 30))
-    elif echo '{"op":"refresh"}' | /usr/sbin/ike-pki >/dev/null; then
+    elif refresh_crl; then
         retry=30
         remaining=21600
     else

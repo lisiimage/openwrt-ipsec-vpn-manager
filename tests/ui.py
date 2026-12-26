@@ -13,9 +13,17 @@ const L={hasViewPermission:()=>true}, baseclass={extend:x=>x}, rpc={declare:()=>
  ui={showModal:(t,n)=>document.body.append(...n)}, poll={add:()=>{}};
 const app=(function(){"""+js+"""
 })();
-const page=app.render([{up:true,rows:[{name:'Lab',ip:'192.0.2.13',peer:'192.0.2.1',age:3,rx:300,tx:400,token:'i-21-0123456789abcdef'}]},{initialized:true,clients:[{name:'Lab',exportable:true,serial:'99AA',expires:'2030-01-01'}]}]);
+const page=app.render([{up:true,rows:[{name:'Lab',ip:'192.0.2.13',peer:'192.0.2.1',age:3,rx:300,tx:400,token:'i-21-0123456789abcdef'}]},{initialized:true,host:"vpn.example.org",clients:[{name:'Lab',exportable:true,serial:'99AA',expires:'2030-01-01'}]}]);
 document.body.replaceChildren(page);
 const click=s=>Array.from(document.querySelectorAll('button')).find(e=>e.textContent===s).click();
+click('服务器证书');
+const hint=document.querySelector('[aria-live="polite"]');
+const addr=document.querySelector('input[value="vpn.example.org"]');
+if(!hint.textContent.includes('无需操作'))throw Error('initial');
+for(const [value,msg] of [['new.example.org','请重新导出并安装客户端配置文件'],['','请填写域名或固定公网 IPv4。'],[' vpn.example.org ','服务器地址未变，现有客户端无需操作。']]){
+ addr.value=value;addr.dispatchEvent(new Event('input'));
+ if(hint.textContent!==msg)throw Error(value);
+}
 for(const s of ['新增设备','导出','吊销','断开','加密备份'])click(s);
 if(document.body.innerText.includes('192.0.2.13')&&document.querySelectorAll('select').length===2)document.body.textContent='UI-PASS';
 </script>"""

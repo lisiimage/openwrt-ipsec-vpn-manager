@@ -1,3 +1,5 @@
+> 历史文档。4.0.0-r1 请使用[正式版安装指南](v4-x86-install.md)，不支持直接覆盖旧版。
+
 # Offline NSS migration / NSS 离线迁移
 
 ## 中文

@@ -24,3 +24,9 @@ state.json
 *.db-*
 *.srl
 compat.json
+
+/.local-archive/
+/.ruff_cache/
+/src/ppp-disconnect
+/src/ike-archive
+/src/ike-crypto

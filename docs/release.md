@@ -1,23 +1,19 @@
-# OpenWrt IPsec VPN Manager v3.4.0-r1
+# IPsec VPN Manager 4.0.0-r1
 
-## 中文
+适用于全新安装的 **OpenWrt 25.12.7** 和 **ImmortalWrt 25.12.2**，仅限 x86_64、apk、匹配的内核与软件源。两个压缩包不能混用。未发布 opkg、ARM、MIPS 或 iStoreOS 安装包。
 
-- 支持 PPPoE 换址、IKEv2 起止地址、额外监听地址、旧客户端兼容模式和 TCP MSS。
-- 可选 HomeProxy 联动。读取本机端口与标记，保留代理分流配置。可单独限制 VPN 客户端访问路由器本机服务。
-- 高级选项随加密备份恢复。安装器检测手工修改的连接配置生成器。修改过旧版的用户请先看[迁移说明](https://github.com/lisiimage/openwrt-ipsec-vpn-manager/blob/v3.4.0-r1/docs/upgrade.md)。
-- [中文图文指南](https://github.com/lisiimage/openwrt-ipsec-vpn-manager/blob/v3.4.0-r1/README.md#中文使用说明)
+- 原生核心与 LuCI 分包，路由器不再需要 Python。页面严格依赖同版本核心。
+- 支持 IKEv2 证书签发与吊销、加密备份、L2TP/IPsec 和 Cisco XAuth。建议优先使用 IKEv2。
+- 包管理器钩子负责激活、刷新和卸载清理。卸载后保留含敏感信息的 `/etc/ike-manager`。
 
-升级前下载备份，单独保管恢复密钥。请在维护窗口操作。APK 未签名，安装脚本固定校验 SHA-256。
+[安装指南](https://github.com/lisiimage/openwrt-ipsec-vpn-manager/blob/v4.0.0-r1/docs/v4-x86-install.md) · [测试记录](https://github.com/lisiimage/openwrt-ipsec-vpn-manager/blob/v4.0.0-r1/docs/v4-release-test-results.md)
+
+先备份系统。下载 install.sh 或对应固件的 tar.gz，按 SHA256SUMS 核验。APK 未由发行版官方签名。GitHub 自动生成的源码压缩包仅供开发。不要直接覆盖 v3 或预览版。回退应恢复之前的固件及配套备份，勿让旧程序直接读取新版状态。
+
+r5 已验证两种固件的虚拟机安装、卸载及重装。正式包重新构建，未重复整套来宾测试。未完整验证移动设备和 macOS 真机、改域后 P12 重导入、跨架构恢复后的吊销拒绝、实际代理分流及长稳运行。商店收录另行进行。
 
 ## English
 
-- PPPoE rebinding, custom IKEv2 lease range, secondary listener, legacy clients and TCP MSS.
-- Optional HomeProxy integration reads local ports and mark without modifying proxy policy. Router access can be restricted independently.
-- Encrypted backups preserve the new options. Locally edited renderers trigger an installer check. Review the [migration guide](https://github.com/lisiimage/openwrt-ipsec-vpn-manager/blob/v3.4.0-r1/docs/upgrade.md) before upgrading a patched router.
-- [Illustrated guide](https://github.com/lisiimage/openwrt-ipsec-vpn-manager/blob/v3.4.0-r1/README.md#english-guide)
+Fresh installs only on x86_64 OpenWrt 25.12.7 and ImmortalWrt 25.12.2 with apk. Use the matching archive or install.sh and verify SHA256SUMS. These are project builds without distribution signing. Do not install over v3 or preview builds. Keep a full system backup for rollback.
 
-Save a backup and its recovery key separately. Schedule downtime. The APK is unsigned and the installer checks its pinned SHA-256.
-
-```sh
-wget -O /tmp/ipsec-install.sh https://github.com/lisiimage/openwrt-ipsec-vpn-manager/releases/download/v3.4.0-r1/install.sh && sh /tmp/ipsec-install.sh
-```
+The native core replaces the Python runtime. LuCI requires the exact core version. Package hooks activate services and clean up managed resources on removal, retaining sensitive state in /etc/ike-manager. VM lifecycle tests covered r5. The final rebuild has limited verification. Physical client coverage, migration and store integration remain incomplete.

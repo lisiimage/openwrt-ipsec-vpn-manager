@@ -1,6 +1,9 @@
 #!/usr/bin/ucode
 'use strict';
 import { popen, stdin, readfile, access } from 'fs';
+import { identity } from '../ike-manager/identity.uc';
+import { manage } from '../ike-manager/pki.uc';
+import { command, message } from '../ike-manager/runtime.uc';
 function run(cmd) {
     let p = popen(cmd + ' 2>/dev/null');
     if (!p) return '';
@@ -32,15 +35,30 @@ function main() {
         return {error:'未知操作'};
     if (op=='status') return status();
     let input=json(stdin.read('line') || '{}');
+    if (op != 'disconnect') {
+        let result;
+        try {
+            result = index(['init','server','inspect','apply','backup'], op) >= 0 ?
+                identity(op, input) : manage(op, input);
+        } catch (e) { result = {error:message(e)}; }
+        if (op != 'list' || result.error) {
+            let audit = 'op=' + op + ' result=' + (result.error ? 'failed' : 'ok');
+            if (op != 'list' && type(input.name) == 'string' &&
+                match(input.name, /^[A-Za-z0-9][A-Za-z0-9_-]{0,39}$/))
+                audit += ' device=' + input.name;
+            if (result.renewed) audit += ' renewed=yes';
+            if ('loaded' in result) audit += ' loaded=' + (result.loaded ? 'yes' : 'no');
+            if ('crlNumber' in result) audit += ' crl=' + result.crlNumber;
+            try { command(['logger','-t','ike-pki',audit], 2000); } catch (ignored) {}
+        }
+        return result;
+    }
     if (op=='disconnect') {
         let token=input.token;
         if(type(token)!='string' || !match(token,/^i-[0-9]+-[0-9a-f]{16}$/))
             return {error:'会话标识无效'};
         return json(run('/usr/libexec/ike-manager/sessions v2 '+token) || '{"error":"断开未确认"}');
     }
-    let msg={op:op,digest:input.digest,host:input.host,name:input.name,format:input.format,months:input.months,serial:input.serial};
-    let raw=run('echo '+b64enc(sprintf('%J',msg))+' | openssl base64 -d -A | /usr/sbin/ike-pki');
-    if (!raw) return {error:'本地 PKI 未响应，请刷新核对结果'};
-    return json(raw);
+
 }
 try { print(sprintf('%J',main())); } catch(e) { print('{"error":"管理接口异常"}'); }

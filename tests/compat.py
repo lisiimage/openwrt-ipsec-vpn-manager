@@ -8,7 +8,7 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-m = runpy.run_path("root/usr/libexec/rpcd/ike.compat")
+m = runpy.run_path("tests/compat_support.py")
 
 
 class LogTests(unittest.TestCase):
@@ -44,7 +44,7 @@ class Compat(unittest.TestCase):
             },
         )
         self.ctx = patch.dict(
-            m["main"].__globals__,
+            m["validate"].__globals__,
             run=lambda *args: "inet 198.51.100.8/24" if "addr" in args else "",
         )
         self.ctx.start()
@@ -99,7 +99,7 @@ class Compat(unittest.TestCase):
             return "inet 198.51.100.8/24"
 
         with (
-            patch.dict(m["main"].__globals__, run=fake),
+            patch.dict(m["validate"].__globals__, run=fake),
             self.assertRaisesRegex(m["Problem"], "IPsec"),
         ):
             m["validate"](dict(self.cfg, l2tp=True))
