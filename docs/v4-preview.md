@@ -1,3 +1,5 @@
+> 历史文档。4.0.0-r1 请使用[正式版安装指南](v4-x86-install.md)，不支持直接覆盖旧版。
+
 # v4.0 开发预览版
 
 [新手安装指南](v4-x86-install.md) · [测试结项](v4-release-test-results.md) · [上架准备](v4-distribution.md)

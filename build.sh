@@ -21,8 +21,8 @@ fi
 sh tools/export-feed.sh "$dest"
 trap 'rm -rf "$dest"' EXIT
 src=$PWD
-mkdir -p "${OUT_DIR:-dist/r5}"
-out=$(cd "${OUT_DIR:-dist/r5}" && pwd)
+mkdir -p "${OUT_DIR:-dist/4.0.0}"
+out=$(cd "${OUT_DIR:-dist/4.0.0}" && pwd)
 version=$(sed -n 's/^PKG_VERSION:=//p' openwrt/version.mk)-r$(sed -n 's/^PKG_RELEASE:=//p' openwrt/version.mk)
 grep -Fxq "version=$version" install-v4.sh || { echo 'Installer version mismatch' >&2; exit 1; }
 cd "$sdk"

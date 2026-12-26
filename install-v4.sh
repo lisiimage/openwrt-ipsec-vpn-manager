@@ -1,10 +1,10 @@
 #!/bin/sh
-# Local pre-release pair only. Keep install.sh pinned to the stable release.
+# Install a verified local pair.
 set -eu
 umask 077
 app=luci-app-ikev2-manager
 core=ikev2-manager-core
-version=4.0.0_pre4-r5
+version=4.0.0-r1
 fail() { echo "$*" >&2; exit 1; }
 [ "$(id -u)" = 0 ] && [ -f /etc/openwrt_release ] && command -v apk >/dev/null || fail "Requires OpenWrt with apk, as root"
 [ -z "${IPSEC_SITE_DIR:-}" ] || fail 'Migrate custom site rules on v3 before upgrading.'
@@ -41,6 +41,9 @@ for kind in private x509 x509ca x509crl; do
         fail 'Missing state.json for existing VPN credentials. Restore a complete backup first.'
     fi
 done
+if apk info -e "$app" >/dev/null 2>&1 && ! apk info -e "$core" >/dev/null 2>&1; then
+    fail 'Legacy installation detected. Direct migration to v4 is unsupported.'
+fi
 apk update
 apk add --allow-untrusted "$tmp/$core-$version.apk" "$tmp/$app-$version.apk"
 # The package hooks also run for direct and store installs.

@@ -49,3 +49,11 @@ stage 644 usr/libexec/ike-manager compat.uc config.uc firewall.uc identity.uc ln
 stage 644 usr/share/luci/menu.d ike-manager.json
 stage 644 usr/share/rpcd/acl.d ike-manager.json
 stage 644 www/luci-static/resources/view ike-compat.js ike-manager.js ike-setup.js ike-tabs.js
+
+if [ "${2:-}" = istore ]; then
+    share="$app/files/usr/share"
+    mkdir -p "$share/ikev2-manager" "$share/linkease/apps.d"
+    cp openwrt/ikev2-manager-plugin.json "$share/ikev2-manager/"
+    ln -s /usr/share/ikev2-manager/ikev2-manager-plugin.json "$share/linkease/apps.d/30-ikev2-manager.json"
+    awk -f openwrt/istore-hooks.awk openwrt/luci.mk >"$app/Makefile"
+fi

@@ -1,5 +1,6 @@
 """Run package hooks with private paths and simulated services. No router required."""
 from pathlib import Path
+import json
 import subprocess
 import tempfile
 import unittest
@@ -82,6 +83,30 @@ esac
         subprocess.run(["sh", "tools/export-feed.sh", hub, "istore"], check=True)
         meta = hub / "apps/ikev2-manager/app-meta-ikev2-manager/Makefile"
         self.assertIn("META_DEPENDS:=+luci-app-ikev2-manager\n", meta.read_text())
+
+    def test_desktop_registration(self):
+        hub = self.root / "hub"
+        subprocess.run(["sh", "tools/export-feed.sh", hub, "istore"], check=True)
+        app = hub / "apps/ikev2-manager/luci-app-ikev2-manager"
+        entry = app / "files/usr/share/linkease/apps.d/30-ikev2-manager.json"
+        manifest = app / "files" / entry.readlink().relative_to("/")
+        self.assertEqual(json.loads(manifest.read_text())["standalone"]["url"],
+                         "/cgi-bin/luci/admin/vpn/ipsec")
+        legacy = self.root / "usr/share/linkeasefull/desktop-apps.d" / entry.name
+        def run(name, **env):
+            hook = (app / "Makefile").read_text().split("/" + name + "\n")[1].split("endef")[0]
+            subprocess.run(["sh", "-c", hook.replace("$$", "$")], check=True,
+                           env=dict(self.env, IPKG_INSTROOT=str(self.root), **env))
+        run("postinst")
+        run("postinst")
+        run("prerm", PKG_UPGRADE="1")
+        self.assertEqual(entry.readlink(), legacy.readlink())
+        run("prerm")
+        self.assertFalse(legacy.is_symlink())
+        legacy.symlink_to("/missing/custom")
+        run("postinst")
+        run("prerm")
+        self.assertEqual(legacy.readlink(), Path("/missing/custom"))
 
     def test_offline_and_upgrade(self):
         self.invoke("install", IPKG_INSTROOT="/image")

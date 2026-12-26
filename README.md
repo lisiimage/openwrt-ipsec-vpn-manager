@@ -1,8 +1,8 @@
 # OpenWrt IPsec VPN Manager
 
-> 本分支为 [v4.0 开发预览版](docs/v4-preview.md)，已提供无需 Python 的双 APK 构建。下方安装命令仍用于稳定版 v3.4.0-r1。构建和测试见 [v4 开发检查](docs/v4-development.md)。
+> **4.0.0-r1** · [新手安装](docs/v4-x86-install.md) · [发布说明 / Release notes](docs/release.md) · [测试范围](docs/v4-release-test-results.md) · [源码构建](docs/v4-packaging.md)
 
-[中文使用说明](#中文使用说明) · [English guide](#english-guide) · [v3.4.0-r1](https://github.com/lisiimage/openwrt-ipsec-vpn-manager/releases/tag/v3.4.0-r1)
+[中文使用说明](#中文使用说明) · [English guide](#english-guide) · [v4.0.0-r1](https://github.com/lisiimage/openwrt-ipsec-vpn-manager/releases/tag/v4.0.0-r1)
 
 在 OpenWrt 的 LuCI 网页中管理 IKEv2、L2TP/IPsec 和 Cisco IPsec XAuth。证书签发、吊销、用户管理与加密备份都在路由器本机完成。
 
@@ -14,7 +14,7 @@ Manage IKEv2, L2TP/IPsec and Cisco IPsec XAuth in LuCI. Certificate issuance, re
 
 ### 1. 准备路由器，用 HTTPS 登录 LuCI
 
-- 已验证 **OpenWrt 25.12.7 x86_64**。需要 LuCI、apk、fw4、procd、root 权限、至少 64 MiB 可用系统空间、正确的时间和可用的匹配软件源。仅有 opkg 的旧系统不能直接运行脚本。
+- 目标为 **OpenWrt 25.12.7 或 ImmortalWrt 25.12.2 x86_64**。需要 LuCI、apk、fw4、procd、root 权限、至少 64 MiB 可用系统空间、正确的时间和可用的匹配软件源。仅有 opkg 的旧系统不能直接运行脚本。
 - 电脑连到路由器的可信内网。下文以 `192.168.1.1` 为例，换成自己路由器的管理地址。先在 **系统 → 备份与升级** 备份系统。已有 strongSwan 或 xl2tpd 服务时先核对端口和配置。
 - 从外网连回家，需要能从公网访问的 IPv4。动态 IP 建议先配置 DDNS，让固定域名始终指向当前公网 IP。旁路由或上游有 NAT 时，固定 VPN 路由器的内网 IP，将上游 **UDP 500、4500** 转发到它。原生 ESP 还需要允许 IP 协议 50。不要向公网开放 UDP 1701 或 LuCI。运营商共享公网地址（CGNAT）可能无法接收入站连接。
 
@@ -26,15 +26,15 @@ Manage IKEv2, L2TP/IPsec and Cisco IPsec XAuth in LuCI. Certificate issuance, re
 
 ### 2. 运行一键安装脚本
 
-> 升级前先下载加密备份并单独保存恢复密钥。曾手工修改程序或添加独立 VPN 防火墙规则的用户，请先看[旧版迁移](docs/upgrade.md)。不要直接覆盖 APK。
+> 仅供全新安装。已安装 v3 或预览版请先保留原系统及备份，勿直接覆盖。
 
-在电脑的终端或 Windows PowerShell 输入 `ssh root@192.168.1.1`，核对主机指纹后输入路由器管理员密码。看到路由器的命令提示符后，粘贴下面一行。安装会联网下载依赖并重启 rpcd，请等到显示 `Ready`。
+在电脑的终端或 Windows PowerShell 输入 `ssh root@192.168.1.1`，核对主机指纹后输入路由器管理员密码。看到路由器的命令提示符后，粘贴下面一行。安装会联网下载依赖并重启 rpcd，请等到显示 `Installed 4.0.0-r1`。
 
 ```sh
-wget -O /tmp/ipsec-install.sh https://github.com/lisiimage/openwrt-ipsec-vpn-manager/releases/download/v3.4.0-r1/install.sh && sh /tmp/ipsec-install.sh
+wget -O /tmp/ipsec-install.sh https://github.com/lisiimage/openwrt-ipsec-vpn-manager/releases/download/v4.0.0-r1/install.sh && echo '03164f09411c8642a41527361abd9b890cdbb82ae43da9c37e5eb9ada72aae10  /tmp/ipsec-install.sh' | sha256sum -c - && sh /tmp/ipsec-install.sh
 ```
 
-重新登录 HTTPS LuCI，打开 **VPN → IPsec VPN 管理**。三个标签在同一页切换。看不到新入口时强制刷新浏览器。升级也用这条命令，先下载全量备份，安排在允许 L2TP 重新连接的时段。APK 未签名，脚本会校验固定版本的 SHA-256。无法访问 GitHub 时见文末本地安装。
+重新登录 HTTPS LuCI，打开 **VPN → IPsec VPN 管理**。看不到入口时强制刷新。脚本按固件选择压缩包并校验固定 SHA-256。APK 未由发行版官方签名。无法访问 GitHub 时见文末本地安装。
 
 ### 3. 为什么优先选 IKEv2
 
@@ -135,7 +135,7 @@ _点击查看大图 · 已替换测试身份与日志_
 - **日志** 在 IKEv2 管理查看证书、CRL 和连接记录，在 L2TP/Cisco IPsec管理展开“近期认证与配置日志”查看最近 30 条匹配记录。`result=failed` 表示失败。重启或日志轮转可能清空记录。CRL 每 6 小时检查，剩余不足两天时自动续期。
 - **备份** 在初始化向导选“全量加密备份”，将 `ipsec-manager.enc` 与恢复密钥分开离线保管，密钥丢失无法找回。AES-256-GCM 归档包含三种协议设置、网络权限、证书及可用私钥、吊销记录、PSK 和账号权限，不含系统日志、外部防火墙及其他服务。仅向可信管理员开放本机目录和快照。
 - **恢复** 先停用旧端的签发操作，用最新备份（最大 16 MiB），目标端须为空且具备原网络接口。按第 4 步恢复。旧版仅 PKI 备份仍需补齐网络和账号。
-- **卸载** 先备份，再在路由器运行 `sh /tmp/ipsec-install.sh remove`。若重启后脚本消失，先单独执行第 2 步中 `&&` 前的下载命令。卸载会清理受管规则，保留 `/etc/ike-manager` 中的敏感数据，重装会复用。不要直接用 apk del 跳过清理。
+- **卸载** 先备份，再在路由器运行 `sh /tmp/ipsec-install.sh remove`。若重启后脚本消失，先单独执行第 2 步中最后一个 `&&` 前的下载与校验命令。卸载会清理受管规则，保留 `/etc/ike-manager` 中的敏感数据，重装会复用。标准包卸载也会触发清理钩子。
 
 ## English guide
 
@@ -143,7 +143,7 @@ For a first installation, follow steps 1–5. Use step 6 only for clients that n
 
 ### 1. Prepare OpenWrt and sign in over HTTPS
 
-- Tested on **OpenWrt 25.12.7 x86_64**. You need LuCI, apk, fw4, procd, root access, at least 64 MiB free system space, correct time and accessible package feeds matching your kernel. This script does not support opkg-only firmware.
+- Targets **OpenWrt 25.12.7 or ImmortalWrt 25.12.2 x86_64**. You need LuCI, apk, fw4, procd, root access, at least 64 MiB free system space, correct time and accessible package feeds matching your kernel. This script does not support opkg-only firmware.
 - Connect from a trusted LAN. Replace `192.168.1.1` below with your router's management address. Back up the router under **System → Backup / Flash Firmware**. Check existing strongSwan and xl2tpd installations for conflicts.
 - Remote access requires a reachable public IPv4. For a changing address, configure dynamic DNS (DDNS) first. Behind upstream NAT, reserve a LAN address for the VPN router and forward **UDP 500 and 4500** to it. Native ESP also needs IP protocol 50. Keep UDP 1701 and LuCI off the public Internet. Carrier-grade NAT may prevent incoming connections.
 
@@ -153,17 +153,17 @@ For a first installation, follow steps 1–5. Use step 6 only for clients that n
 2. Check for a custom HTTPS port. With `luci-app-uhttpd` installed, check the HTTPS listener under **Services → uHTTPd**. Include the actual port in the URL, for example `https://192.168.1.1:8443/`. Verify the router address and certificate fingerprint before accepting a self-signed certificate.
 3. **After HTTPS login works**, go to **System → Administration → HTTP(S) Access**, enable **Redirect to HTTPS** and click **Save & Apply**. This redirect is optional. If the option is missing, use the HTTPS URL directly. [OpenWrt HTTPS notes](https://lists.openwrt.org/pipermail/openwrt-announce/2021-September/000021.html)
 
-### 2. Install or upgrade with one command
+### 2. Install on a clean system
 
-> Before upgrading, download an encrypted backup and save the recovery key separately. If you patched the renderer or added custom VPN firewall rules, read the [migration guide](docs/upgrade.md) before replacing the APK.
+> Fresh installs only. Keep your existing firmware and backup if using v3 or preview builds. In-place migration is unsupported.
 
-Open Terminal or Windows PowerShell and run `ssh root@192.168.1.1`. Verify the host fingerprint, then enter the router administrator password. At the router prompt paste the following line. The script downloads dependencies and restarts rpcd. Wait for `Ready`.
+Open Terminal or Windows PowerShell and run `ssh root@192.168.1.1`. Verify the host fingerprint, then enter the router administrator password. At the router prompt paste the following line. The script downloads dependencies and restarts rpcd. Wait for `Installed 4.0.0-r1`.
 
 ```sh
-wget -O /tmp/ipsec-install.sh https://github.com/lisiimage/openwrt-ipsec-vpn-manager/releases/download/v3.4.0-r1/install.sh && sh /tmp/ipsec-install.sh
+wget -O /tmp/ipsec-install.sh https://github.com/lisiimage/openwrt-ipsec-vpn-manager/releases/download/v4.0.0-r1/install.sh && echo '03164f09411c8642a41527361abd9b890cdbb82ae43da9c37e5eb9ada72aae10  /tmp/ipsec-install.sh' | sha256sum -c - && sh /tmp/ipsec-install.sh
 ```
 
-Sign in again over HTTPS and open **VPN → IPsec VPN 管理**. Hard-refresh if the entry is missing. Switch tabs without reloading. To upgrade, make a full backup first, then use the same command during a maintenance window. L2TP clients may need to reconnect. The APK is unsigned. The installer checks its pinned SHA-256. See local installation below if the router cannot reach GitHub.
+Sign in again over HTTPS and open **VPN → IPsec VPN 管理**. Hard-refresh if needed. The installer verifies a pinned SHA-256 for the firmware-specific archive. The packages lack distribution signatures. See local installation below for offline transfer.
 
 ### 3. Start with IKEv2
 
@@ -264,18 +264,15 @@ Full encrypted backups include the new IKEv2 and integration settings. Back up H
 - **Logs**. IKEv2 管理 shows certificate, CRL and connection events. Expand **近期认证与配置日志** under **L2TP/Cisco IPsec管理** for the last 30 matching entries. Look for `result=failed`. Reboots and log rotation may clear events. CRLs are checked every six hours and renewed within two days of expiry.
 - **Backup**. In Setup choose **Backup all**. Store `ipsec-manager.enc` and its recovery key separately offline. Lost keys cannot be recovered. The AES-256-GCM archive includes managed protocol settings, access policies, certificates, available private keys, revocations, PSK and accounts. It excludes system logs, external firewall settings and other services. Limit access to files and snapshots to trusted administrators.
 - **Restore**. Stop issuing on the old server. Use the latest archive (16 MiB maximum) on an empty installation with matching network devices. Follow step 4. Older PKI-only backups need network and account setup.
-- **Remove**. Back up first. Run `sh /tmp/ipsec-install.sh remove` on the router. If the script disappeared after a reboot, rerun only the download portion before `&&` in step 2. Removal cleans up managed rules but retains sensitive state in `/etc/ike-manager` for reinstallation. Direct apk removal skips cleanup.
+- **Remove**. Back up first. Run `sh /tmp/ipsec-install.sh remove` on the router. If the script disappeared after a reboot, rerun the download and verification steps before the final `&&` in step 2. Removal cleans up managed rules but retains sensitive state in `/etc/ike-manager` for reinstallation. Package removal also runs cleanup hooks.
 
 ## 本地安装与诊断 / Local install and diagnostics
 
-从 [Release](https://github.com/lisiimage/openwrt-ipsec-vpn-manager/releases/tag/v3.4.0-r1) 下载脚本、APK 和 SHA256SUMS，核对校验值。将脚本另存为 /tmp/ipsec-install.sh，APK 原名放到路由器 /tmp。第一行执行安装，后面是可选诊断命令。仍需能访问 OpenWrt 软件源。
+参照[分步安装指南](docs/v4-x86-install.md)上传固件对应的压缩包。下列命令用于本机诊断，分享结果前请遮盖敏感信息。
 
-Download the installer, APK and SHA256SUMS from the release and verify both files. Copy the script as /tmp/ipsec-install.sh and the APK under its original name to /tmp on the router. Only the first command installs. The rest are optional diagnostics. OpenWrt feeds must remain reachable.
+Follow the [local installation guide](docs/v4-x86-install.md) for the firmware-specific archive. Redact private data before sharing diagnostics.
 
 ```sh
-# Local files copied from the release
-sh /tmp/ipsec-install.sh /tmp/luci-app-ikev2-manager-3.4.0-r1.apk 9ed22c924981c6298b460d0906ac59cf44506e0007eb206ae4799bd11f319c7a
-
 ubus call ike.setup status
 ubus call ike.compat status
 swanctl --list-conns
@@ -288,9 +285,9 @@ logread -e ike-setup
 
 ## 开发与限制 / Development and limitations
 
-使用 Linux apk-tools 3 的 mkpkg，以 root 或 fakeroot 执行 `APK=/path/to/apk.static sh build.sh`。本地测试需要 Python 3.11+ 和 cryptography 46。执行 `sh tests/run.sh`。有 NSS 工具时测试临时证书库。测试不需要生产数据。
+使用对应 Linux SDK 编译两个软件包。参阅[构建指南](docs/v4-packaging.md)。
 
-Build on Linux using apk-tools 3 with mkpkg as root or under fakeroot. Run `APK=/path/to/apk.static sh build.sh`. Run `sh tests/run.sh` with Python 3.11+ and cryptography 46. NSS utilities enable an extra temporary-database test. The tests require no production data.
+Build both packages using the matching Linux SDK. See the [build guide](docs/v4-packaging.md).
 
 应用配置会重载 fw4 和 swanctl，请持久化自定义规则。保留名称 im-v2、im-l2tp、im-xauth 和 reqid 27101–27103。旧协议含 SHA-1、MODP 1024 兼容提案，按需启用。隔离环境已用 strongSwan 客户端验证，尚未覆盖真实公网和所有厂商客户端。
 

@@ -13,13 +13,14 @@ rm -rf "$root/etc/apk/repositories.d"
 touch "$root/etc/apk/repositories"
 pkg=luci-app-ikev2-manager
 core=ikev2-manager-core
-version=4.0.0_pre4-r5
+version=4.0.0-r1
+out=${OUT_DIR:-$PWD/dist/4.0.0}
 apktest() {
     if [ "$1" = info ]; then apk --root "$root" --no-network "$@"; return; fi
     apk --root "$root" --no-network --no-scripts --force-non-repository --allow-untrusted "$@"
 }
 install_pair() {
-    apktest add "$PWD/dist/$pkg-$version.apk" "$PWD/dist/$core-$version.apk" >"$base/installed"
+    apktest add "$out/$pkg-$version.apk" "$out/$core-$version.apk" >"$base/installed"
     apktest info -v | grep -Fx "$pkg-$version"
     apktest info -v | grep -Fx "$core-$version"
     if grep -rE 'python3|/usr/sbin/ike-pki' "$root/usr/libexec"; then exit 1; fi

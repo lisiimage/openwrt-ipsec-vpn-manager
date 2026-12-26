@@ -1,6 +1,6 @@
-# 4.0 预览版双包构建和商店对接
+# 4.0 正式版双包构建和商店对接
 
-r5 面向提供 apk 的 OpenWrt SDK。版本在 [version.mk](../openwrt/version.mk) 同步定义。无需在路由器安装 Python。目标固件负责提供匹配内核的模块和运行依赖。未承诺 opkg 或任意第三方固件可用。
+4.0.0-r1 面向提供 apk 的 OpenWrt SDK。版本在 [version.mk](../openwrt/version.mk) 同步定义。无需在路由器安装 Python。目标固件负责提供匹配内核的模块和运行依赖。未承诺 opkg 或任意第三方固件可用。
 
 ## 源码包布局
 
@@ -8,8 +8,8 @@ r5 面向提供 apk 的 OpenWrt SDK。版本在 [version.mk](../openwrt/version.
 
 ```sh
 mkdir -p dist
-sh tools/export-feed.sh dist/feed-r5
-sh tools/export-feed.sh dist/apphub-r5 istore
+sh tools/export-feed.sh dist/feed-4.0.0-r1
+sh tools/export-feed.sh dist/apphub-4.0.0-r1 istore
 ```
 
 普通目录生成两个独立源码包，每个目录都自带 Makefile、version.mk 与 LICENSE。核心包包含 src 和三个 C 程序的构建规则。LuCI 包包含 files 文件树及安装、升级和卸载钩子。只允许清单列出的文件进入包，新增运行文件时同步更新 [导出脚本](../tools/export-feed.sh)。
@@ -30,14 +30,26 @@ make defconfig
 在项目根目录设置 SDK 和独立输出目录。构建会更改专用 SDK 的 .config，并短暂使用 package/ike-manager-local。请勿与其他任务并用同一 SDK。
 
 ```sh
-SDK=/absolute/path/to/sdk OUT_DIR="$PWD/dist/openwrt-25.12.7-x86_64-r5" JOBS=2 sh build.sh
+SDK=/absolute/path/to/sdk OUT_DIR="$PWD/dist/4.0.0/openwrt-25.12.7-x86_64" JOBS=2 sh build.sh
 ```
 
 产物包含两个 APK、install-v4.sh 和 SHA256SUMS。不同固件不要写入同一输出目录。页面包是 noarch，但安装要求核心版本一致。构建只打包应用，仍需目标固件仓库提供依赖。
 
+## 发布打包
+
+使用另一套匹配 SDK，指定 OUT_DIR 为 dist/4.0.0/immortalwrt-25.12.2-x86_64。两个目录分别保留 build.sh 的原始输出。以下命令会校验输入、生成压缩包和固定摘要的安装器，使用模拟 apk 验证安装入口。输出目录必须尚不存在。
+
+```sh
+sh tools/bundle-release.sh dist/4.0.0 dist/release-4.0.0-r1
+python3 tests/release_installer.py dist/release-4.0.0-r1
+python3 tests/package_hooks.py
+```
+
+重新打包后压缩包摘要可能改变，需同步更新仓库 install.sh、教程和校验清单。已发布的固定版本不可原地替换。
+
 ## 安装与维护
 
-在已收录两个包的商店和 feed 中直接安装 luci-app-ikev2-manager，由包管理器解析核心和其他依赖。手动安装时，先按可信清单核验两个包和安装脚本，在文件所在目录执行 `sh install-v4.sh 核心包摘要 页面包摘要`，替换两个摘要。r4 指南的摘要不能用于 r5。
+在已收录两个包的商店和 feed 中直接安装 luci-app-ikev2-manager，由包管理器解析核心和其他依赖。手动安装时，先按可信清单核验两个包和安装脚本，在文件所在目录执行 `sh install-v4.sh 核心包摘要 页面包摘要`，替换两个摘要。见[正式包安装](v4-x86-install.md)。
 
 安装时会启用 swanctl 并刷新 rpcd，LuCI 可能需要重新登录。安装器不自动重启正在使用的 strongSwan，也不替用户停用独立 xl2tpd。若要使用 L2TP，先确认没有其他业务占用 UDP 1701，再通过 LuCI 的“释放系统 L2TP 端口”处理空闲默认实例。已配置的独立实例需由管理员安排迁移。
 
@@ -50,27 +62,7 @@ ubus list | grep '^ike[.]'
 
 卸载前导出加密备份。可使用包管理器移除 LuCI 包，手动安装两包的用户也可用匹配版本的 `sh install-v4.sh remove`。卸载清理托管连接、规则、运行凭据和临时传输，保留 /etc/ike-manager 下的状态。卸载后仍需保护这些数据。升级不执行退役操作。不要将这些命令用于生产系统的无人值守升级。
 
-### 本次 x86_64 安装包
-
-本地成品见 `dist/r5/`。同名 APK 不可在两个发行版之间混用。解压前从可信渠道核对压缩包摘要，解压后执行 `sha256sum -c SHA256SUMS`。以下仅用于本次提供的压缩包。重新构建时要使用新摘要。
-
-**immortalwrt-25.12.2-x86_64**
-
-压缩包 `immortalwrt-25.12.2-x86_64-4.0.0_pre4-r5.tar.gz` 的 SHA-256 为 `eeb9ed3735f1966eb3b9d69aaaff73eccbc312fe7f695289d3236503daec57dc`。
-
-```sh
-sh install-v4.sh cde884dedb4357860b775fcce614580edc33a04838dfaa6779155a8dcea20d8a 26763c881be0e5319c35f595b0863535945f92abd34b71bab7b9835c356dd746
-```
-
-**openwrt-25.12.7-x86_64**
-
-压缩包 `openwrt-25.12.7-x86_64-4.0.0_pre4-r5.tar.gz` 的 SHA-256 为 `c2228f271ec4e009925e61ee469ed51a1e7186fc9ac7c17e9bf348d15690b607`。
-
-```sh
-sh install-v4.sh 4d216f22e09651f04deb8c751f50b8feaa29b40e37858ed6dc34b6eaa26074a0 230360a213a47e91c430aa294ddc78f6ee3853155501e4db70817859acb1c6be
-```
-
-## 本轮工程验证
+## r5 历史工程验证
 
 本节只验证包构建与安装生命周期，未重启[已结项的发布测试](v4-release-test-results.md)。r4 与 r5 的压缩包、安装脚本、SHA-256 不可混用。
 

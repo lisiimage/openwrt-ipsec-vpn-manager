@@ -1,8 +1,6 @@
-# 从零安装 IPsec VPN 管理 4.0 预览版
+# 从零安装 IPsec VPN 管理 4.0.0-r1
 
-> 下列校验值仅适用于 r4。拿到 r5 或商店版请先看[标准包安装与维护](v4-packaging.md)，不要套用 r4 命令。
-
-适用于**已经装好固件、能打开管理页面、尚未配置 VPN** 的 x86_64 软路由。以下使用 `4.0.0_pre4-r4`。正式版发布后请使用对应版本的包和校验值。当前仅建议在可恢复的测试设备上安装。
+适用于已经装好 OpenWrt 25.12.7 或 ImmortalWrt 25.12.2 的全新 x86_64 路由器。安装时需要联网获取依赖。不要覆盖旧版。
 
 ## 1. 先确认设备和网络
 
@@ -27,75 +25,40 @@ df -h / /tmp
 
 检查发行版、版本、目标 `x86/64`、处理器 `x86_64`，并确认有 apk 路径。若只有 opkg、固件版本不同或系统已运行其他 IPsec 服务，请停在这里。此指南不覆盖旧版迁移、定制固件和刷机。执行 `exit` 返回电脑终端。
 
-## 2. 只选与固件完全对应的压缩包
+## 2. 选择安装方式
 
-|固件|文件名|
-|---|---|
-|OpenWrt 25.12.7 x86_64|openwrt-x86_64-4.0.0_pre4-r4.tar.gz|
-|ImmortalWrt 25.12.2 x86_64|immortalwrt-x86_64-4.0.0_pre4-r4.tar.gz|
+路由器可访问 GitHub 时，按 [README 第 2 步](../README.md#中文使用说明)执行一键安装，看到 `Installed 4.0.0-r1` 后跳到第 6 步。以下第 3～5 步用于电脑代下载。
 
-本次本地构建在项目的 `dist/r4/`，没有随源码提交。只拿到 GitHub 源码时，请向构建者索取对应压缩包，或查看[发布页](https://github.com/lisiimage/openwrt-ipsec-vpn-manager/releases)是否已有对应版本。不要用 GitHub 的 Source code 压缩包代替。拿不到匹配包就不要继续。不要运行旧版 `install.sh`。
+## 3. 在电脑下载并核验
 
-## 3. 从电脑上传
+打开 [4.0.0-r1 下载页](https://github.com/lisiimage/openwrt-ipsec-vpn-manager/releases/tag/v4.0.0-r1)，在 Assets 下载对应文件。不要选 Source code。
 
-将选好的压缩包放到电脑的下载目录，在该目录打开终端。**下面两条命令只执行一条。** 保留大写字母 O，兼容没有 SFTP 服务的 OpenWrt。
+|固件|文件|SHA-256|
+|---|---|---|
+|OpenWrt 25.12.7|`openwrt-25.12.7-x86_64-4.0.0-r1.tar.gz`|`6a24859fab1d5b260489b6087d37dbb8150ff2621a32a65690057dabd64c6d81`|
+|ImmortalWrt 25.12.2|`immortalwrt-25.12.2-x86_64-4.0.0-r1.tar.gz`|`b4c65097d26724f1f0840114a84cf95bca0513b8ebf71fe07cdeb4444754158a`|
 
-**OpenWrt**
+在下载目录打开终端。以下用 OpenWrt 举例。ImmortalWrt 用户将文件名换成表中第二行。Windows 用 `Get-FileHash 文件名`，macOS 用 `shasum -a 256 文件名`，Linux 用 `sha256sum 文件名`。核对完整摘要，相同才继续。
 
-```sh
-scp -O openwrt-x86_64-4.0.0_pre4-r4.tar.gz root@192.168.1.1:/tmp/ipsec-r4.tar.gz
-```
-
-**ImmortalWrt**
+## 4. 上传至路由器
 
 ```sh
-scp -O immortalwrt-x86_64-4.0.0_pre4-r4.tar.gz root@192.168.1.1:/tmp/ipsec-r4.tar.gz
+scp -O openwrt-25.12.7-x86_64-4.0.0-r1.tar.gz root@192.168.1.1:/tmp/ike4.tar.gz
+ssh root@192.168.1.1
 ```
 
-上传完成后，再从电脑执行 `ssh root@192.168.1.1`。后面的命令都在路由器上执行。
+## 5. 在路由器解压并安装
 
-## 4. 核对文件
+下面命令从随包清单读取两个包的摘要。任一步失败请停止，先看第 7 节。APK 没有发行版签名，请只用核验过的项目发布包。
 
 ```sh
-sha256sum /tmp/ipsec-r4.tar.gz
+mkdir -m 700 /tmp/ike4 && cd /tmp/ike4 &&
+tar -xzf /tmp/ike4.tar.gz &&
+sha256sum -c SHA256SUMS &&
+sh install-v4.sh "$(awk '/  ikev2-manager-core-/ {print $1}' SHA256SUMS)" "$(awk '/  luci-app-ikev2-manager-/ {print $1}' SHA256SUMS)"
 ```
 
-与下表对应行逐字核对。**不一致就停止，不要解压或运行脚本。** 这些值只对应本次提供的压缩包，重新打包可能改变摘要。
-
-|固件|本次压缩包 SHA-256|
-|---|---|
-|OpenWrt|`d0f01f6f44ac828bfb5ae56cdc36e4e6f492444d35b50b51b2bc8f2884da26ae`|
-|ImmortalWrt|`c2a0ccee0e54fc58378178b4b5776d1a8f4b376c6b8e1832338d776d8c9f3ba6`|
-
-确认一致后解压到独立临时目录。
-
-```sh
-work=$(mktemp -d) && cd "$work" && tar -xzf /tmp/ipsec-r4.tar.gz && sha256sum -c SHA256SUMS
-```
-
-两份 APK 和 `install-v4.sh` 均应显示 OK。不要中途退出 SSH 或重启。安装器会联网下载对应固件的依赖，不能仅上传 LuCI 包。
-
-## 5. 选择对应的安装命令
-
-**OpenWrt 25.12.7 x86_64 专用**
-
-```sh
-sh install-v4.sh b1ea320cbabc4d10c151bf160b277974aeb6e3e2c06fed71e39f3afe19fa70fa bef1f522740d9a5d3da1672bf66efb802be7bd94c2982b8e15bfd849ee479ee7
-```
-
-**ImmortalWrt 25.12.2 x86_64 专用**
-
-```sh
-sh install-v4.sh b2111a14ba8c78fc5ed70d99d7ed132cb0a3239763b22c049bc3acad80c3fc4b bef1f522740d9a5d3da1672bf66efb802be7bd94c2982b8e15bfd849ee479ee7
-```
-
-等待出现 `Installed 4.0.0_pre4-r4`，再执行以下命令。
-
-```sh
-ubus list | grep '^ike[.]'
-```
-
-应同时看到 `ike.compat`、`ike.manager`、`ike.setup`。安装器会重启 rpcd，浏览器可能需要重新登录。
+看到 `Installed 4.0.0-r1` 后运行 `ubus list | grep '^ike[.]'`，检查 ike.setup、ike.manager 和 ike.compat。安装会刷新 rpcd，原网页可能需要重新登录。
 
 ## 6. 让第一台设备连上
 
