@@ -235,7 +235,7 @@ export function manage(op, q) {
     }
     require(op == 'export', '未知操作');
     return exportClient(db, info, q);
-}
+};
 
 function hostType(host) {
     require(type(host) == 'string' && length(host) <= 253 && index(host, '.') > 0, '请输入完整服务器域名');
@@ -271,14 +271,14 @@ export function initialize(host) {
     let server = pair(kind, host, now, 60, ca);
     let crl = crypto('rotate', [ca.key, ca.cert, '' + now, '' + (now + 604800), '1', '', '']);
     return {host, ca, server, crl, clients:{}, events:[]};
-}
+};
 
 export function replaceServer(db, q) {
     let info = inventory(db);
     require(q.serial === info.serverSerial, '服务器证书已变化');
     db.server = pair(hostType(q.host), q.host, time(), q.months, db.ca);
     db.host = q.host;
-}
+};
 
 function pemBlock(value, kind) {
     require(type(value) == 'string' && index(value, nul) < 0, 'PEM 格式异常');
@@ -315,7 +315,7 @@ export function verifyIdentity(db, restoring) {
     }
     delete info.caExpired;
     return {...info, revoked:verified.revoked};
-}
+};
 
 // Called under the common state lock. The network commit is the last fallible step.
 export function activateIdentity(db, op, name, commit) {
@@ -349,4 +349,4 @@ export function activateIdentity(db, op, name, commit) {
         require(!failed, '凭据回滚未确认，请检查 strongSwan');
         die(e.message);
     }
-}
+};

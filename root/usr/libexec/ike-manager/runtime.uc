@@ -3,11 +3,11 @@ import * as fs from 'fs';
 
 export function require(ok, reason) {
     if (!ok) die('IKE: ' + reason);
-}
+};
 
 export function message(e) {
     return index(e.message || '', 'IKE: ') == 0 ? substr(e.message, 5) : '操作失败，请检查配置与依赖';
-}
+};
 
 // argv is always passed positionally. Neither secrets nor JSON enter shell text.
 export function command(args, timeout, input, archive, binary) {
@@ -27,13 +27,13 @@ export function command(args, timeout, input, archive, binary) {
     out.close();
     require(length(data) <= limit, '命令输出过大');
     return {rc, data:data || ''};
-}
+};
 
 export function run(args, timeout) {
     let r = command(args, timeout);
     require(r.rc === 0, '执行失败 ' + fs.basename(args[0]));
     return r.data;
-}
+};
 
 export function request(args, input, timeout, archive) {
     let r = command(args, timeout, input, archive);
@@ -42,20 +42,20 @@ export function request(args, input, timeout, archive) {
     require(!reply.error, reply.error);
     require(r.rc === 0, '服务调用失败');
     return reply;
-}
+};
 
 export function directory(path) {
     let st = fs.lstat(path);
     if (!st) require(fs.mkdir(path, 0700), '无法创建配置目录');
     else require(st.type == 'directory', '配置目录无效');
-}
+};
 
 export function acquire(home) {
     directory(home);
     let lock = fs.open(home + '/lock', 'ae', 0600);
     require(lock && lock.lock('x'), '无法锁定配置');
     return lock;
-}
+};
 
 export function read(path, limit) {
     let st = fs.lstat(path);
@@ -64,7 +64,7 @@ export function read(path, limit) {
     let raw = fs.readfile(path, limit + 1);
     require(raw != null && length(raw) == st.size, '读取配置失败');
     return raw;
-}
+};
 
 export function put(path, data, durable) {
     if (data == null) {
@@ -91,4 +91,4 @@ export function put(path, data, durable) {
         die(e.message);
     }
     fs.rmdir(tmp);
-}
+};

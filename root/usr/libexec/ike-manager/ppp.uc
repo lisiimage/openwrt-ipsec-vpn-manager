@@ -50,7 +50,7 @@ export function record(p, args, pid, name) {
     if (!ok) fs.unlink(src);
     fs.rmdir(tmp);
     if (!ok) die('Cannot publish PPP state');
-}
+};
 
 export function rows(p, peers) {
     let result = [];
@@ -76,4 +76,4 @@ export function rows(p, peers) {
         }
     }
     return result;
-}
+};

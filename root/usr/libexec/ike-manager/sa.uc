@@ -51,11 +51,11 @@ export function parse(raw, group) {
     }
     flush();
     return { rows, peers:keys(peers) };
-}
+};
 
 export function inventory(raw, group) {
     let result = parse(raw, group);
     if (group == 'compat' && length(result.peers))
         for (let row in rows(paths, result.peers)) push(result.rows, row);
     return result;
-}
+};

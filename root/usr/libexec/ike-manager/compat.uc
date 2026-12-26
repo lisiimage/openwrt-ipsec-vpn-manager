@@ -20,7 +20,7 @@ export const methods = {
 export function empty() {
     return {v2:false, pool:'10.218.12.0/24', host:'', l2tp:false, xauth:false, psk:'',
             address:'', dns:'', lpool:'10.218.10.0/24', xpool:'10.218.11.0/24', out:'', users:{}};
-}
+};
 
 export function config() {
     let raw = read(state, 262144);
@@ -28,11 +28,11 @@ export function config() {
     let c = json(raw);
     require(type(c) == 'object' && type(c.users) == 'object', '配置文件无效');
     return {...empty(), ...c};
-}
+};
 
 export function enabled(c) {
     return !!(c.v2 || c.l2tp || c.xauth);
-}
+};
 
 function helper(file, op, input, timeout) {
     let args = ['ucode', lib + '/' + file + '.uc'];
@@ -51,7 +51,7 @@ export function detected() {
         result[key] = int(raw, match(raw, /^0[xX]/) ? 16 : 10);
     }
     return result;
-}
+};
 
 function device(name) {
     return type(name) == 'string' && match(name, /^[a-zA-Z0-9_.-]{1,15}$/) &&
@@ -66,13 +66,13 @@ export function resolve(c) {
     let r = helper('network', 'resolve', {addresses});
     require(r.address, '监听设备必须有且仅有一个有效 IPv4 地址');
     c.address = r.address;
-}
+};
 
 export function profile(c) {
     let input = {v2:c.v2, pool:c.pool, access:c.access};
     if ('profile' in c) input.profile = c.profile;
     return helper('validate', 'profile', {config:input}).profile;
-}
+};
 
 export function validate(c) {
     let facts = {};
@@ -86,7 +86,7 @@ export function validate(c) {
         facts.proxy = c.v2 && c.profile?.proxy ? detected() : {};
     }
     return helper('validate', 'validate', {config:c, facts}).profile;
-}
+};
 
 export function stockIdle() {
     try {
@@ -99,7 +99,7 @@ export function stockIdle() {
             index(run(['uci','-q','show','network']), ".proto='l2tp'") < 0 &&
             command(['/etc/init.d/xl2tpd','enabled']).rc === 0;
     } catch (e) { return false; }
-}
+};
 
 function disconnect(c, old, kind) {
     if (!old[kind]) return false;
@@ -193,7 +193,7 @@ export function deploy(next, prior) {
     put(conf, files.swan || null);
     require(helper('reload', null, plan, 90000).ok === true, '服务加载失败');
     if (c.l2tp) lns('start', c.address);
-}
+};
 
 // CLI removal only. Keep the protected JSON state for a later reinstall.
 export function retire() {
@@ -220,7 +220,7 @@ export function retire() {
         die(e.message);
     }
     return {ok:true};
-}
+};
 
 function session(token) {
     let args = [lib + '/sessions', 'compat'];
@@ -279,7 +279,7 @@ export function commitConfig(c, old, autostart) {
         die(e.message);
     }
     return {ok:true};
-}
+};
 
 export function main(op, q) {
     let old = config();
@@ -324,4 +324,4 @@ export function main(op, q) {
         require(command(['/etc/init.d/xl2tpd','enabled']).rc === 1, '请先检查并停用独立 xl2tpd 自启');
     }
     return commitConfig(c, old, op != 'boot' && op != 'rebind');
-}
+};

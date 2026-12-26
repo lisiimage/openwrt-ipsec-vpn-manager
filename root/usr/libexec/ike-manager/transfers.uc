@@ -27,7 +27,7 @@ export function prepare() {
         count++;
     }
     return count;
-}
+};
 
 export function transfer(op, q) {
     let count = op == 'discard' ? 0 : prepare();
@@ -70,7 +70,7 @@ export function transfer(op, q) {
         die('IKE: 写入失败，请重新上传');
     }
     return {ok:true};
-}
+};
 
 // The returned password is never written into the downloadable archive.
 export function seal(helper, pki, config) {
@@ -82,7 +82,7 @@ export function seal(helper, pki, config) {
     require(r.rc === 0 && length(r.data) == size + 32 &&
             substr(r.data, 32, length(header)) === header, '加密备份失败');
     return {blob:substr(r.data, 32), password:b64enc(substr(r.data, 0, 32))};
-}
+};
 
 export function backup(helper, pki, config) {
     require(prepare() < 8, '临时文件过多，稍后再试');
@@ -98,7 +98,7 @@ export function backup(helper, pki, config) {
         fs.unlink(path);
         die(e.message);
     }
-}
+};
 
 // Hash the same bytes passed to OpenSSL, never a second read of the upload.
 
@@ -107,7 +107,7 @@ export function digestOf(blob) {
     let digest = substr(hash.data, 0, 64);
     require(hash.rc === 0 && match(digest, /^[0-9a-f]{64}$/), '无法校验归档');
     return digest;
-}
+};
 
 export function decodeArchive(helper, blob, q, restore) {
     let error = '恢复密钥不匹配或文件已损坏';
@@ -126,7 +126,7 @@ export function decodeArchive(helper, blob, q, restore) {
     require('pki' in data && (data.pki === null || type(data.pki) == 'object') &&
             type(data.config) == 'object', error);
     return {pki:data.pki, config:data.config, digest};
-}
+};
 
 export function clearTransfers() {
     if (!fs.lstat(cache)) return;
@@ -135,9 +135,9 @@ export function clearTransfers() {
         if (length(name) == 48 && match(name, /^[a-f0-9]{48}$/))
             require(fs.unlink(cache + '/' + name), '清理传输文件失败');
     }
-}
+};
 
 export function unpack(helper, q, restore) {
     prepare();
     return decodeArchive(helper, read(entry(q.token).path, limit), q, restore);
-}
+};

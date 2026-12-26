@@ -22,7 +22,7 @@ export function checkConfig(c, db) {
         require(!match(run(['netstat','-lnu']), /:1701[[:space:]]/), 'UDP 1701 已占用');
         require(!stockIdle(), '请先释放系统 L2TP 端口');
     }
-}
+};
 
 function activate(db, c, op, name) {
     let old = config();
@@ -42,7 +42,7 @@ export function configure(q) {
     if (db) verifyIdentity(db, false);
     activate(db, c, !raw && db ? 'init' : null, '');
     return {ok:true};
-}
+};
 
 export function recoverData(data, restore) {
     require(!fs.lstat(file) && !fs.lstat(state), '仅可恢复到空实例，禁止覆盖现有配置');
@@ -62,7 +62,7 @@ export function recoverData(data, restore) {
         result[k] = c[k] ?? '';
     if (restore) activate(db, c, null, '');
     return {...result, digest:data.digest};
-}
+};
 
 function secure(path, kind) {
     let st = fs.lstat(path);
@@ -118,4 +118,4 @@ export function identity(op, q) {
     }
     require(op == 'inspect' || op == 'apply', '未知操作');
     return staged(q, op == 'apply');
-}
+};

@@ -17,11 +17,11 @@ export function listing(op, timeout) {
     f.close();
     if (length(raw) > 4194304) die('Inventory response too large');
     return raw || '';
-}
+};
 
 export function terminate(id) {
     if (!match(id, /^[0-9]+$/)) die('Invalid IKE identifier');
     let cmd = 'exec swanctl --terminate --ike-id "$1" --timeout 2 --force >/dev/null 2>&1';
     // A concurrent disconnect may also remove the SA. Callers recheck inventory.
     return system(['/bin/sh', '-c', cmd, 'terminate', id], 5000);
-}
+};

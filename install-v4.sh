@@ -4,7 +4,7 @@ set -eu
 umask 077
 app=luci-app-ikev2-manager
 core=ikev2-manager-core
-version=4.0.0_pre4-r3
+version=4.0.0_pre4-r4
 fail() { echo "$*" >&2; exit 1; }
 [ "$(id -u)" = 0 ] && [ -f /etc/openwrt_release ] && command -v apk >/dev/null || fail "Requires OpenWrt with apk, as root"
 [ -z "${IPSEC_SITE_DIR:-}" ] || fail 'Migrate custom site rules on v3 before upgrading.'
@@ -37,6 +37,15 @@ if [ -x /usr/libexec/rpcd/ike.compat ]; then
         fail 'Local changes detected. Resolve customizations before upgrading.'
     fi
 fi
+# Older sysupgrade archives may contain rendered credentials but no database.
+if [ -s /etc/swanctl/conf.d/ike-compat.conf ] && [ ! -s /etc/ike-manager/compat.json ]; then
+    fail 'Missing compat.json for existing VPN settings. Restore a complete backup first.'
+fi
+for kind in private x509 x509ca x509crl; do
+    if [ -s "/etc/swanctl/$kind/ike-manager.pem" ] && [ ! -s /etc/ike-manager/state.json ]; then
+        fail 'Missing state.json for existing VPN credentials. Restore a complete backup first.'
+    fi
+done
 new_lns=0
 command -v xl2tpd >/dev/null || new_lns=1
 apk update
@@ -67,8 +76,17 @@ fi
 if /etc/init.d/ike-pki running; then /etc/init.d/ike-pki restart; else /etc/init.d/ike-pki start; fi
 rm -f /tmp/luci-indexcache*
 /etc/init.d/rpcd restart
-sleep 2
-for object in ike.setup ike.manager ike.compat; do
-    ubus list "$object" | grep -Fxq "$object" || fail "rpcd not ready: $object"
+# Slow targets may register the exec plugins several seconds apart.
+n=0
+while :; do
+    ubus list >"$tmp/objects" 2>/dev/null || : >"$tmp/objects"
+    missing=
+    for object in ike.setup ike.manager ike.compat; do
+        grep -Fxq "$object" "$tmp/objects" || missing="$missing $object"
+    done
+    [ -n "$missing" ] || break
+    [ "$n" -lt 30 ] || fail "rpcd not ready:$missing"
+    sleep 1
+    n=$((n+1))
 done
 echo "Installed $version. Use HTTPS LuCI to verify VPN settings."
