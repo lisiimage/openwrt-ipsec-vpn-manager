@@ -37,7 +37,7 @@ SDK=/absolute/path/to/sdk OUT_DIR="$PWD/dist/4.0.0/openwrt-25.12.7-x86_64" JOBS=
 
 ## 发布打包
 
-使用另一套匹配 SDK，指定 OUT_DIR 为 dist/4.0.0/immortalwrt-25.12.2-x86_64。两个目录分别保留 build.sh 的原始输出。以下命令会校验输入、生成压缩包和固定摘要的安装器，使用模拟 apk 验证安装入口。输出目录必须尚不存在。
+使用另一套匹配 SDK，指定 OUT_DIR 为 dist/4.0.0/immortalwrt-25.12.2-x86_64。另用 OpenWrt 25.12.7 armsr/armv8、armsr/armv7、malta/le SDK 构建三次，输出至 dist/4.0.0/openwrt-25.12.7- 加对应 DISTRIB_ARCH 的目录。五个目录分别保留 build.sh 的原始输出。以下命令会校验输入、生成压缩包和固定摘要的安装器，使用模拟 apk 验证安装入口。输出目录必须尚不存在。
 
 ```sh
 sh tools/bundle-release.sh dist/4.0.0 dist/release-4.0.0-r1

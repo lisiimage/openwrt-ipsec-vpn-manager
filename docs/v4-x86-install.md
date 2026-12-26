@@ -1,6 +1,6 @@
 # 从零安装 IPsec VPN 管理 4.0.0-r1
 
-适用于已经装好 OpenWrt 25.12.7 或 ImmortalWrt 25.12.2 的全新 x86_64 路由器。安装时需要联网获取依赖。不要覆盖旧版。
+适用于已经装好 OpenWrt 25.12.7 或 ImmortalWrt 25.12.2 的全新路由器，支持范围见下表。安装时需要联网获取依赖。不要覆盖旧版。
 
 ## 1. 先确认设备和网络
 
@@ -23,7 +23,16 @@ date
 df -h / /tmp
 ```
 
-检查发行版、版本、目标 `x86/64`、处理器 `x86_64`，并确认有 apk 路径。若只有 opkg、固件版本不同或系统已运行其他 IPsec 服务，请停在这里。此指南不覆盖旧版迁移、定制固件和刷机。执行 `exit` 返回电脑终端。
+检查发行版、版本、目标和软件包架构，须逐项匹配下表。
+
+|固件 / Firmware|DISTRIB_TARGET|DISTRIB_ARCH|
+|---|---|---|
+|OpenWrt 25.12.7 / ImmortalWrt 25.12.2|x86/64|x86_64|
+|OpenWrt 25.12.7 ARM64|armsr/armv8|aarch64_generic|
+|OpenWrt 25.12.7 ARMv7|armsr/armv7|arm_cortex-a15_neon-vfpv4|
+|OpenWrt 25.12.7 MIPSLE|malta/le|mipsel_24kc|
+
+ARM 与 MIPSLE 仅验证表中 QEMU 平台。请核对 `DISTRIB_ARCH`，并确认有 apk 路径。若只有 opkg、固件版本不同或系统已运行其他 IPsec 服务，请停在这里。此指南不覆盖旧版迁移、定制固件和刷机。执行 `exit` 返回电脑终端。
 
 ## 2. 选择安装方式
 
@@ -31,14 +40,17 @@ df -h / /tmp
 
 ## 3. 在电脑下载并核验
 
-打开 [4.0.0-r1 下载页](https://github.com/lisiimage/openwrt-ipsec-vpn-manager/releases/tag/v4.0.0-r1)，在 Assets 下载对应文件。不要选 Source code。
+打开 [4.0.0-r1 下载页](https://github.com/lisiimage/openwrt-ipsec-vpn-manager/releases/tag/v4.0.0-r1)，在 Assets 下载对应文件。全平台脚本为 install-multi.sh，校验清单为 SHA256SUMS-multi。旧 install.sh 仅适用于 x86_64。不要选 Source code。
 
 |固件|文件|SHA-256|
 |---|---|---|
 |OpenWrt 25.12.7|`openwrt-25.12.7-x86_64-4.0.0-r1.tar.gz`|`6a24859fab1d5b260489b6087d37dbb8150ff2621a32a65690057dabd64c6d81`|
 |ImmortalWrt 25.12.2|`immortalwrt-25.12.2-x86_64-4.0.0-r1.tar.gz`|`b4c65097d26724f1f0840114a84cf95bca0513b8ebf71fe07cdeb4444754158a`|
+|OpenWrt 25.12.7 armsr/armv8|`openwrt-25.12.7-aarch64_generic-4.0.0-r1.tar.gz`|`3ea8a0526aa76f54873eda78b038ed50f1519a4fb032c64708142652884fba1d`|
+|OpenWrt 25.12.7 armsr/armv7|`openwrt-25.12.7-arm_cortex-a15_neon-vfpv4-4.0.0-r1.tar.gz`|`01682ffb5181bd4cb21ef413c22c135625b17655fe1027ed379ad5c7551608ea`|
+|OpenWrt 25.12.7 malta/le|`openwrt-25.12.7-mipsel_24kc-4.0.0-r1.tar.gz`|`23d4be90581cef40ccf9259d5c26102b43aec7228d77ac7cb3841acd6d2a6c3e`|
 
-在下载目录打开终端。以下用 OpenWrt 举例。ImmortalWrt 用户将文件名换成表中第二行。Windows 用 `Get-FileHash 文件名`，macOS 用 `shasum -a 256 文件名`，Linux 用 `sha256sum 文件名`。核对完整摘要，相同才继续。
+在下载目录打开终端。以下用 OpenWrt x86_64 举例。其他平台请把校验和上传命令中的文件名都换成上表对应项。Windows 用 `Get-FileHash 文件名`，macOS 用 `shasum -a 256 文件名`，Linux 用 `sha256sum 文件名`。核对完整摘要，相同才继续。
 
 ## 4. 上传至路由器
 
@@ -72,6 +84,8 @@ sh install-v4.sh "$(awk '/  ikev2-manager-core-/ {print $1}' SHA256SUMS)" "$(awk
 8. 点 **加密备份**，下载全部协议的备份，将恢复密钥分开保管。固件系统备份也可能包含私钥，不要公开上传。
 
 ## 7. 遇到问题
+
+若 apk 提示重启会丢失本地软件包，请先确认系统已从持久化磁盘启动。不要在临时 initramfs 中强制安装。
 
 |现象|处理|
 |---|---|

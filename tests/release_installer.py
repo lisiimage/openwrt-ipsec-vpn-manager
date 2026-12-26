@@ -11,8 +11,8 @@ with tempfile.TemporaryDirectory() as directory:
     release = work / "openwrt_release"
     for name, body in {
         "id": "echo 0",
-        "uname": "echo x86_64",
-        "wget": 'cp "$ASSETS/${3##*/}" "$2"',
+        "uname": 'echo "$MACHINE"',
+        "wget": '[ "${3##*/}" = "$EXPECTED" ] && cp "$ASSETS/$EXPECTED" "$2"',
         "apk": '''case "$1" in
           info) [ "$3" = luci-app-ikev2-manager ] && [ "$LEGACY" = yes ] ;;
           update) echo update ;;
@@ -29,22 +29,35 @@ with tempfile.TemporaryDirectory() as directory:
 cp "$MOCK_RELEASE" ./openwrt_release
 sed 's|./unused/etc/openwrt_release|./openwrt_release|' mock.sh > local.sh
 sh local.sh "''')
-    def check(system, version, expected, legacy="no", corrupt=False):
-        release.write_text(f"DISTRIB_ID={system}\nDISTRIB_RELEASE={version}\nDISTRIB_TARGET=x86/64\n")
+    def check(system, version, expected, legacy="no", corrupt=False,
+              target="x86/64", arch="x86_64", machine="x86_64"):
+        release.write_text(f"DISTRIB_ID={system}\nDISTRIB_RELEASE={version}\nDISTRIB_TARGET={target}\nDISTRIB_ARCH={arch}\n")
         script = source
         if corrupt:
             script = script.replace('[ "$(sha256sum bundle', 'echo x >>bundle.tar.gz\n[ "$(sha256sum bundle')
         result = subprocess.run(["/bin/sh", "-ec", script], cwd=work, text=True,
             env=dict(PATH=f"{work}:/usr/bin:/bin:/sbin:/usr/sbin", ASSETS=str(assets),
-                     MOCK_RELEASE=str(release), LEGACY=legacy),
+                     MOCK_RELEASE=str(release), LEGACY=legacy, MACHINE=machine,
+                     EXPECTED=f"{system.lower()}-{version}-{arch}-4.0.0-r1.tar.gz"),
             stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
         assert expected in result.stdout, result.stdout
         assert (result.returncode == 0) == (expected == "added"), result.stdout
         if expected != "added":
             assert "update" not in result.stdout and "added" not in result.stdout
-        print(system, version, expected, "OK")
+        print(system, version, target, arch, expected, "OK")
     check("OpenWrt", "25.12.7", "added")
     check("ImmortalWrt", "25.12.2", "added")
     check("OpenWrt", "24.10.0", "Supported firmware")
     check("OpenWrt", "25.12.7", "Legacy installation", legacy="yes")
     check("OpenWrt", "25.12.7", "Archive checksum mismatch", corrupt=True)
+
+    for target, arch, machine in [
+        ("armsr/armv8", "aarch64_generic", "aarch64"),
+        ("armsr/armv7", "arm_cortex-a15_neon-vfpv4", "armv7l"),
+        ("malta/le", "mipsel_24kc", "mips"),
+    ]:
+        check("OpenWrt", "25.12.7", "added", target=target, arch=arch, machine=machine)
+        check("OpenWrt", "25.12.7", "Supported firmware", target=target, arch="wrong", machine=machine)
+        check("ImmortalWrt", "25.12.2", "Supported firmware", target=target, arch=arch, machine=machine)
+    check("OpenWrt", "25.12.7", "Supported firmware", target="rockchip/armv8",
+          arch="aarch64_generic", machine="aarch64")

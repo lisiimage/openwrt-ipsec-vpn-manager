@@ -11,7 +11,9 @@ src=$PWD
 version=$(sed -n 's/^version=//p' install-v4.sh)
 grep -Fxq "version=$version" install.sh
 export COPYFILE_DISABLE=1
-for target in openwrt-25.12.7-x86_64 immortalwrt-25.12.2-x86_64; do
+cp install.sh "$out/install.sh"
+for target in openwrt-25.12.7-x86_64 immortalwrt-25.12.2-x86_64 \
+    openwrt-25.12.7-aarch64_generic openwrt-25.12.7-arm_cortex-a15_neon-vfpv4 openwrt-25.12.7-mipsel_24kc; do
     (
         cd "$base/$target"
         set -- "ikev2-manager-core-$version.apk" "luci-app-ikev2-manager-$version.apk" install-v4.sh
@@ -21,14 +23,12 @@ for target in openwrt-25.12.7-x86_64 immortalwrt-25.12.2-x86_64; do
         test ! -L SHA256SUMS
         tar -czf "$out/$target-$version.tar.gz" "$@" SHA256SUMS
     )
+    digest=$(sha256sum "$out/$target-$version.tar.gz" | cut -d' ' -f1)
+    sed "/ target=$target;/s/digest=[^ ]*/digest=$digest/" "$out/install.sh" >"$out/new.sh"
+    mv "$out/new.sh" "$out/install.sh"
+    grep -Fq " target=$target; digest=$digest " "$out/install.sh"
 done
 cd "$out"
-open=$(sha256sum openwrt-*.tar.gz | cut -d' ' -f1)
-imm=$(sha256sum immortalwrt-*.tar.gz | cut -d' ' -f1)
-sed -e "/OpenWrt-25[.]12[.]7)/s/digest=[^ ]*/digest=$open/" \
-    -e "/ImmortalWrt-25[.]12[.]2)/s/digest=[^ ]*/digest=$imm/" "$src/install.sh" >install.sh
-grep -Fq "digest=$open " install.sh
-grep -Fq "digest=$imm " install.sh
 sh -n install.sh
 sha256sum *.tar.gz install.sh >SHA256SUMS
 sha256sum -c SHA256SUMS
