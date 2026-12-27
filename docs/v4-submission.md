@@ -1,6 +1,6 @@
-# 4.0.0-r1 上架材料
+# 4.0.0-r2 上架材料
 
-[项目](https://github.com/lisiimage/openwrt-ipsec-vpn-manager) · [问题反馈](https://github.com/lisiimage/openwrt-ipsec-vpn-manager/issues) · [固定版本](https://github.com/lisiimage/openwrt-ipsec-vpn-manager/releases/tag/v4.0.0-r1) · [MIT](../LICENSE) · [安装教程](v4-x86-install.md) · [包测试](v4-packaging.md)
+[项目](https://github.com/lisiimage/openwrt-ipsec-vpn-manager) · [问题反馈](https://github.com/lisiimage/openwrt-ipsec-vpn-manager/issues) · [固定版本](https://github.com/lisiimage/openwrt-ipsec-vpn-manager/releases/tag/v4.0.0-r2) · [MIT](../LICENSE) · [安装教程](v4-x86-install.md) · [包测试](v4-packaging.md)
 
 ## iStore
 
@@ -36,6 +36,8 @@ go -C "$HUB/tools" build -o "$work/syncapps" ./cmd/syncapps
 使用 App Hub 的 syncapps，对独立检出的两个目标仓库完成推送预演，3 组映射，3 次 rsync，0 警告。核对[投稿进度记录](istore-submission-progress.md)中的基线、验收范围和发布条件。
 
 ## ImmortalWrt
+
+[packages #2039](https://github.com/immortalwrt/packages/pull/2039) 已提交，[LuCI #757](https://github.com/immortalwrt/luci/pull/757) 保持 Draft，待核心可用后转正式评审。两份 PR 均已披露「100% by GPT 6.3 Astra」。上游 LuCI 的翻译和打包配方独立维护。下文保留早期投稿草稿，以实际 PR 为准。
 
 按 [packages AI 说明](https://github.com/immortalwrt/packages/blob/master/AI_POLICY.md)及 [LuCI AI 说明](https://github.com/immortalwrt/luci/blob/master/AI_POLICY.md)，由贡献者本人审阅、验证并签署，按 PR 模板勾选并披露实际 AI 辅助范围，不给工具添加作者身份。可据实补充以下草稿，不要声称未做的人工测试。
 

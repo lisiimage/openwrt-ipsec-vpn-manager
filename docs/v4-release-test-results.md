@@ -1,8 +1,23 @@
 # OpenWrt IPsec VPN Manager 4.0 发布候选测试结果
 
+## 4.0.0-r2 升级与重装验证
+
+2026-12-27。在八个独立 QEMU 实例先装 r1，再用对应架构的 r2 发布包原地升级、卸载和重装。各列按这三个步骤列出 apk 报告的系统包总数。八组退出码均为 0。
+
+| 目标 | OpenWrt 25.12.7 | ImmortalWrt 25.12.2 |
+|---|---|---|
+| x86_64 | 246 / 182 / 246 | 309 / 254 / 309 |
+| ARM64 | 256 / 205 / 256 | 286 / 237 / 286 |
+| ARMv7 | 255 / 203 / 255 | 285 / 236 / 285 |
+| MIPSLE | 204 / 152 / 204 | 223 / 174 / 223 |
+
+- 逐包校验外层压缩包、内部清单及 APK。升级和重装后检查两个版本、三个原生助手、ready 和三个 RPC status。卸载后检查双包、助手、RPC 及菜单移除。OpenWrt MIPSLE 的 r1 基线首次查询 ike.compat 超时，延长等待后通过。ARM 和 MIPS 的 r2 测试脚本使用 120 秒 RPC 超时。
+- 解包核对四份 LuCI APK 中的 pki.uc 和 compat.uc 与源码一致。安装器模拟测试 18 项、包钩子测试 8 项及 UI 测试通过。[下载和校验值](v4-x86-install.md)。
+- VPN 证据来自 ImmortalWrt 开发版投稿测试。strongSwan 6.2.0 下更换 CA 后旧客户端收到 AUTHENTICATION_FAILED，新证书连接成功，实验 LAN 探测 3/3，独立文件 CA 保留。未在上述八组发布包逐一重跑 VPN。另见 [iStore 升级记录](istore-submission-progress.md)。
+
 ## 4.0.0-r1 双发行版统一包交叉验证
 
-2026-12-26。同一行两个系统使用相同的 OpenWrt 25.12.7 SDK 构建产物。保留压缩包原始字节，仅按 ABI 重命名，逐对比对完整 SHA-256。见[文件名和校验值](v4-x86-install.md)。表中每格依次列出安装、卸载、重装后三次 apk 报告的系统包总数，八组脚本退出码均为 0。
+2026-12-26。同一行两个系统使用相同的 OpenWrt 25.12.7 SDK 构建产物。保留压缩包原始字节，仅按 ABI 重命名，逐对比对完整 SHA-256。见 [r1 发布页](https://github.com/lisiimage/openwrt-ipsec-vpn-manager/releases/tag/v4.0.0-r1)。表中每格依次列出安装、卸载、重装后三次 apk 报告的系统包总数，八组脚本退出码均为 0。
 
 |目标|ABI|OpenWrt 25.12.7|ImmortalWrt 25.12.2|
 |---|---|---|---|

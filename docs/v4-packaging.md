@@ -1,6 +1,6 @@
 # 4.0 正式版双包构建和商店对接
 
-4.0.0-r1 面向提供 apk 的 OpenWrt SDK。版本在 [version.mk](../openwrt/version.mk) 同步定义。无需在路由器安装 Python。目标固件负责提供匹配内核的模块和运行依赖。未承诺 opkg 或任意第三方固件可用。
+4.0.0-r2 面向提供 apk 的 OpenWrt SDK。版本在 [version.mk](../openwrt/version.mk) 同步定义。无需在路由器安装 Python。目标固件负责提供匹配内核的模块和运行依赖。未承诺 opkg 或任意第三方固件可用。
 
 ## 源码包布局
 
@@ -8,8 +8,8 @@
 
 ```sh
 mkdir -p dist
-sh tools/export-feed.sh dist/feed-4.0.0-r1
-sh tools/export-feed.sh dist/apphub-4.0.0-r1 istore
+sh tools/export-feed.sh dist/feed-4.0.0-r2
+sh tools/export-feed.sh dist/apphub-4.0.0-r2 istore
 ```
 
 普通目录生成两个独立源码包，每个目录都自带 Makefile、version.mk 与 LICENSE。核心包包含 src 和三个 C 程序的构建规则。LuCI 包包含 files 文件树及安装、升级和卸载钩子。只允许清单列出的文件进入包，新增运行文件时同步更新 [导出脚本](../tools/export-feed.sh)。
@@ -37,13 +37,13 @@ SDK=/absolute/path/to/sdk OUT_DIR="$PWD/dist/4.0.0/x86_64" JOBS=2 sh build.sh
 
 ## 发布打包
 
-4.0.0-r1 以 OpenWrt 25.12.7 SDK 构建为准。针对 x86/64、armsr/armv8、armsr/armv7 和 malta/le 使用独立 SDK，分别将 OUT_DIR 设为 dist/4.0.0 下的 x86_64、aarch64_generic、arm_cortex-a15_neon-vfpv4 和 mipsel_24kc 目录。每个目录要保留 build.sh 的原始输出。打包后每个 ABI 只对应一个压缩包。将相同字节的压缩包分别放入 OpenWrt 25.12.7 和 ImmortalWrt 25.12.2 隔离实例，按[验证记录](v4-release-test-results.md)完成双端安装、卸载和重装。软件源必须与各自固件匹配。
+4.0.0-r2 以 OpenWrt 25.12.7 SDK 构建为准。针对 x86/64、armsr/armv8、armsr/armv7 和 malta/le 使用独立 SDK，分别将 OUT_DIR 设为 dist/4.0.0 下的 x86_64、aarch64_generic、arm_cortex-a15_neon-vfpv4 和 mipsel_24kc 目录。每个目录要保留 build.sh 的原始输出。打包后每个 ABI 只对应一个压缩包。将相同字节的压缩包分别放入 OpenWrt 25.12.7 和 ImmortalWrt 25.12.2 隔离实例，按[验证记录](v4-release-test-results.md)完成双端安装、卸载和重装。软件源必须与各自固件匹配。
 
 脚本会生成 install.sh 和 SHA256SUMS。下列 Python 测试模拟下载与 apk，不能代替来宾验证。输出目录须不存在。
 
 ```sh
-sh tools/bundle-release.sh dist/4.0.0 dist/release-4.0.0-r1
-python3 tests/release_installer.py dist/release-4.0.0-r1
+sh tools/bundle-release.sh dist/4.0.0 dist/release-4.0.0-r2
+python3 tests/release_installer.py dist/release-4.0.0-r2
 python3 tests/package_hooks.py
 ```
 

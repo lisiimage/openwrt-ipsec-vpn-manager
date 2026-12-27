@@ -38,7 +38,7 @@ sh local.sh "''')
         result = subprocess.run(["/bin/sh", "-ec", script], cwd=work, text=True,
             env=dict(PATH=f"{work}:/usr/bin:/bin:/sbin:/usr/sbin", ASSETS=str(assets),
                      MOCK_RELEASE=str(release), LEGACY=legacy, MACHINE=machine,
-                     EXPECTED=f"ikev2-manager-4.0.0-r1-{arch}.tar.gz"),
+                     EXPECTED=f"ikev2-manager-4.0.0-r2-{arch}.tar.gz"),
             stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
         assert expected in result.stdout, result.stdout
         assert (result.returncode == 0) == (expected == "added"), result.stdout

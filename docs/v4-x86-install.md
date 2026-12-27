@@ -1,6 +1,6 @@
-# 从零安装 IPsec VPN 管理 4.0.0-r1
+# 安装或升级 IPsec VPN 管理 4.0.0-r2
 
-适用于已经装好 OpenWrt 25.12.7 或 ImmortalWrt 25.12.2 的全新路由器，支持范围见下表。安装时需要联网获取依赖。
+适用于已经装好 OpenWrt 25.12.7 或 ImmortalWrt 25.12.2 的路由器，支持范围见下表。安装时需要联网获取依赖。4.0.0-r1 用户请先备份并阅读[凭据重载注意事项](release.md)，然后直接运行新版安装器，无需卸载。
 
 ## 1. 先确认设备和网络
 
@@ -36,25 +36,25 @@ df -h / /tmp
 
 ## 2. 选择安装方式
 
-路由器可访问 GitHub 时，按 [README 第 2 步](../README.md#中文使用说明)执行一键安装，看到 `Installed 4.0.0-r1` 后跳到第 6 步。以下第 3～5 步用于电脑代下载。
+路由器可访问 GitHub 时，按 [README 第 2 步](../README.md#中文使用说明)执行一键安装，看到 `Installed 4.0.0-r2` 后跳到第 6 步。以下第 3～5 步用于电脑代下载。
 
 ## 3. 在电脑下载并核验
 
-打开 [4.0.0-r1 下载页](https://github.com/lisiimage/openwrt-ipsec-vpn-manager/releases/tag/v4.0.0-r1)，在 Assets 下载对应文件。推荐下载 install.sh 或下表中一个压缩包，核验 SHA256SUMS。不要选 Source code。两个发行版共用下表，安装依赖时必须保留各自的匹配软件源。
+打开 [4.0.0-r2 下载页](https://github.com/lisiimage/openwrt-ipsec-vpn-manager/releases/tag/v4.0.0-r2)，在 Assets 下载对应文件。推荐下载 install.sh 或下表中一个压缩包，核验 SHA256SUMS。不要选 Source code。两个发行版共用下表，安装依赖时必须保留各自的匹配软件源。
 
 |DISTRIB_ARCH|文件|SHA-256|
 |---|---|---|
-|aarch64_generic|`ikev2-manager-4.0.0-r1-aarch64_generic.tar.gz`|`3ea8a0526aa76f54873eda78b038ed50f1519a4fb032c64708142652884fba1d`|
-|arm_cortex-a15_neon-vfpv4|`ikev2-manager-4.0.0-r1-arm_cortex-a15_neon-vfpv4.tar.gz`|`01682ffb5181bd4cb21ef413c22c135625b17655fe1027ed379ad5c7551608ea`|
-|mipsel_24kc|`ikev2-manager-4.0.0-r1-mipsel_24kc.tar.gz`|`23d4be90581cef40ccf9259d5c26102b43aec7228d77ac7cb3841acd6d2a6c3e`|
-|x86_64|`ikev2-manager-4.0.0-r1-x86_64.tar.gz`|`6a24859fab1d5b260489b6087d37dbb8150ff2621a32a65690057dabd64c6d81`|
+|aarch64_generic|`ikev2-manager-4.0.0-r2-aarch64_generic.tar.gz`|`e33c832a0967ca97336f7dfb32f0be74a536a3491b2f313306a191bea62178eb`|
+|arm_cortex-a15_neon-vfpv4|`ikev2-manager-4.0.0-r2-arm_cortex-a15_neon-vfpv4.tar.gz`|`1c83fb555b1ed78a1087d2627c87e72dcbb4b4f0c7efa9ba12dae892d81de4f3`|
+|mipsel_24kc|`ikev2-manager-4.0.0-r2-mipsel_24kc.tar.gz`|`1b2b9af94f624e23f51d999279ffb797614d12f18905bc1fc1c7f19dc45c41c9`|
+|x86_64|`ikev2-manager-4.0.0-r2-x86_64.tar.gz`|`f392a2a1b04bcc14303dd8b3da0e18e8eaed2529a95ef9bad9e4d82b67416be4`|
 
 在下载目录打开终端。以下用 OpenWrt x86_64 举例。其他平台请把校验和上传命令中的文件名都换成上表对应项。Windows 用 `Get-FileHash 文件名`，macOS 用 `shasum -a 256 文件名`，Linux 用 `sha256sum 文件名`。核对完整摘要，相同才继续。
 
 ## 4. 上传至路由器
 
 ```sh
-scp -O ikev2-manager-4.0.0-r1-x86_64.tar.gz root@192.168.1.1:/tmp/ike4.tar.gz
+scp -O ikev2-manager-4.0.0-r2-x86_64.tar.gz root@192.168.1.1:/tmp/ike4.tar.gz
 ssh root@192.168.1.1
 ```
 
@@ -69,7 +69,7 @@ sha256sum -c SHA256SUMS &&
 sh install-v4.sh "$(awk '/  ikev2-manager-core-/ {print $1}' SHA256SUMS)" "$(awk '/  luci-app-ikev2-manager-/ {print $1}' SHA256SUMS)"
 ```
 
-看到 `Installed 4.0.0-r1` 后运行 `ubus list | grep '^ike[.]'`，检查 ike.setup、ike.manager 和 ike.compat。安装会刷新 rpcd，原网页可能需要重新登录。
+看到 `Installed 4.0.0-r2` 后运行 `ubus list | grep '^ike[.]'`，检查 ike.setup、ike.manager 和 ike.compat。安装会刷新 rpcd，原网页可能需要重新登录。
 
 ## 6. 让第一台设备连上
 

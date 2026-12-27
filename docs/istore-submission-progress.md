@@ -1,6 +1,14 @@
 # iStoreOS 投稿进度
 
-首轮目标为 iStoreOS 25.12、x86_64、APK。维护者为 Lisiimage <lisiimage@gmail.com>，GitHub 为 lisiimage，负责应用及其软件包的后续维护。沿用通用图标。ImmortalWrt 投稿暂缓。
+首轮目标为 iStoreOS 25.12、x86_64、APK。维护者为 Lisiimage <lisiimage@gmail.com>，GitHub 为 lisiimage，负责应用及其软件包的后续维护。商店使用自定义图标，桌面沿用通用图标。
+
+## 2026-12-27 · CA 修复同步
+
+[App Hub #13](https://github.com/istoreos/istoreos-app-hub/pull/13) 已更新至 [6a6e893](https://github.com/lisiimage/istoreos-app-hub/commit/6a6e893eb834e38c6f447e6c4c4b56f79b72e6c6)，仍待评审。下文的实验 r2 仅为早期升级测试。
+
+在 iStoreOS x86_64 测试盘副本中使用隔离签名源，通过商店 HTTPS 升级接口将核心和 LuCI 从 4.0.0-r1 升至 r2，元包从 r2 升至 r3。任务退出码为 0，重新登录后商店显示 release 3。state.json 和 compat.json 的 SHA-256 均未变化，ready 及三个 RPC status 通过。公共商店收录待验。
+
+## 历史步骤
 
 | 步骤 | 状态 | 记录 |
 |---|---|---|

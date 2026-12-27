@@ -1,6 +1,6 @@
 # 4.0 正式发布与软件仓库提交清单
 
-**当前状态**　[4.0.0-r1](release.md) 提供四个 ABI 的统一包，见[平台表](v4-x86-install.md)。iStore 与 ImmortalWrt 尚未提交。参阅[上架材料、权限说明和 PR 草稿](v4-submission.md)。
+**当前状态**　[4.0.0-r2](release.md) 提供四个 ABI 的统一包，见[平台表](v4-x86-install.md)。已提交 [iStore #13](https://github.com/istoreos/istoreos-app-hub/pull/13)、[packages #2039](https://github.com/immortalwrt/packages/pull/2039) 和 [LuCI Draft #757](https://github.com/immortalwrt/luci/pull/757)。参阅[上架材料、权限说明和 PR 草稿](v4-submission.md)。
 
 ## 一、先确定对外承诺
 

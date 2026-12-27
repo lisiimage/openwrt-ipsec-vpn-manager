@@ -206,7 +206,10 @@ export function retire() {
     try {
         if (active) deploy(empty(), old);
         for (let path in keys(saved)) put(path, null);
-        run(['swanctl','--load-creds','--noprompt']);
+        // Incremental loads retain CA certificates even after their files disappear.
+        let args = ['swanctl','--load-creds','--noprompt'];
+        if (saved['/etc/swanctl/x509ca/ike-manager.pem']) push(args, '--clear');
+        run(args);
     } catch (e) {
         let failed = false;
         for (let path, raw in saved) {

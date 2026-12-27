@@ -1,8 +1,8 @@
 # OpenWrt IPsec VPN Manager
 
-> **4.0.0-r1** · [新手安装](docs/v4-x86-install.md) · [发布说明 / Release notes](docs/release.md) · [测试范围](docs/v4-release-test-results.md) · [源码构建](docs/v4-packaging.md)
+> **4.0.0-r2** · [新手安装](docs/v4-x86-install.md) · [发布说明 / Release notes](docs/release.md) · [测试范围](docs/v4-release-test-results.md) · [源码构建](docs/v4-packaging.md)
 
-[中文使用说明](#中文使用说明) · [English guide](#english-guide) · [v4.0.0-r1](https://github.com/lisiimage/openwrt-ipsec-vpn-manager/releases/tag/v4.0.0-r1)
+[中文使用说明](#中文使用说明) · [English guide](#english-guide) · [v4.0.0-r2](https://github.com/lisiimage/openwrt-ipsec-vpn-manager/releases/tag/v4.0.0-r2)
 
 在 OpenWrt 的 LuCI 网页中管理 IKEv2、L2TP/IPsec 和 Cisco IPsec XAuth。证书签发、吊销、用户管理与加密备份都在路由器本机完成。
 
@@ -39,12 +39,12 @@ OpenWrt 25.12.7 and ImmortalWrt 25.12.2 share one archive per ABI. Match both ta
 
 ### 2. 运行一键安装脚本
 
-> 仅供全新安装。
+> 支持全新安装或从 4.0.0-r1 原地升级。升级前请备份，并阅读[共用 strongSwan 的凭据重载风险](docs/release.md)。
 
-在电脑的终端或 Windows PowerShell 输入 `ssh root@192.168.1.1`，核对主机指纹后输入路由器管理员密码。看到路由器的命令提示符后，粘贴下面一行。安装会联网下载依赖并重启 rpcd，请等到显示 `Installed 4.0.0-r1`。
+在电脑的终端或 Windows PowerShell 输入 `ssh root@192.168.1.1`，核对主机指纹后输入路由器管理员密码。看到路由器的命令提示符后，粘贴下面一行。安装会联网下载依赖并重启 rpcd，请等到显示 `Installed 4.0.0-r2`。
 
 ```sh
-wget -O /tmp/ipsec-install.sh https://github.com/lisiimage/openwrt-ipsec-vpn-manager/releases/download/v4.0.0-r1/install.sh && echo 'e202d4a98535c9bb448f6462ee53205ca833032bfe501db8a8bf9b46a1120d9a  /tmp/ipsec-install.sh' | sha256sum -c - && sh /tmp/ipsec-install.sh
+wget -O /tmp/ipsec-install.sh https://github.com/lisiimage/openwrt-ipsec-vpn-manager/releases/download/v4.0.0-r2/install.sh && echo '1e33c5290c44797a1da4fff2ec18b1b0ef5505afca2419e6eb6d347d25d594ae  /tmp/ipsec-install.sh' | sha256sum -c - && sh /tmp/ipsec-install.sh
 ```
 
 重新登录 HTTPS LuCI，打开 **VPN → IPsec VPN 管理**。看不到入口时强制刷新。脚本核对固件与目标后按 ABI 选择压缩包并校验固定 SHA-256。APK 未由发行版官方签名。无法访问 GitHub 时见文末本地安装。
@@ -166,14 +166,14 @@ For a first installation, follow steps 1–5. Use step 6 only for clients that n
 2. Check for a custom HTTPS port. With `luci-app-uhttpd` installed, check the HTTPS listener under **Services → uHTTPd**. Include the actual port in the URL, for example `https://192.168.1.1:8443/`. Verify the router address and certificate fingerprint before accepting a self-signed certificate.
 3. **After HTTPS login works**, go to **System → Administration → HTTP(S) Access**, enable **Redirect to HTTPS** and click **Save & Apply**. This redirect is optional. If the option is missing, use the HTTPS URL directly. [OpenWrt HTTPS notes](https://lists.openwrt.org/pipermail/openwrt-announce/2021-September/000021.html)
 
-### 2. Install on a clean system
+### 2. Install or upgrade
 
-> Fresh installs only.
+> For fresh installs or upgrades from 4.0.0-r1. Back up first. When a managed CA changes or is removed, reloading credentials can drop VICI-only credentials from other services.
 
-Open Terminal or Windows PowerShell and run `ssh root@192.168.1.1`. Verify the host fingerprint, then enter the router administrator password. At the router prompt paste the following line. The script downloads dependencies and restarts rpcd. Wait for `Installed 4.0.0-r1`.
+Open Terminal or Windows PowerShell and run `ssh root@192.168.1.1`. Verify the host fingerprint, then enter the router administrator password. At the router prompt paste the following line. The script downloads dependencies and restarts rpcd. Wait for `Installed 4.0.0-r2`.
 
 ```sh
-wget -O /tmp/ipsec-install.sh https://github.com/lisiimage/openwrt-ipsec-vpn-manager/releases/download/v4.0.0-r1/install.sh && echo 'e202d4a98535c9bb448f6462ee53205ca833032bfe501db8a8bf9b46a1120d9a  /tmp/ipsec-install.sh' | sha256sum -c - && sh /tmp/ipsec-install.sh
+wget -O /tmp/ipsec-install.sh https://github.com/lisiimage/openwrt-ipsec-vpn-manager/releases/download/v4.0.0-r2/install.sh && echo '1e33c5290c44797a1da4fff2ec18b1b0ef5505afca2419e6eb6d347d25d594ae  /tmp/ipsec-install.sh' | sha256sum -c - && sh /tmp/ipsec-install.sh
 ```
 
 Sign in again over HTTPS and open **VPN → IPsec VPN 管理**. Hard-refresh if needed. The installer verifies a pinned SHA-256 for the ABI-specific archive. The packages lack distribution signatures. See local installation below for offline transfer.

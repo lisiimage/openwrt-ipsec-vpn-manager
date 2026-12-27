@@ -161,13 +161,19 @@ function swanctl(args) {
     return r.data;
 }
 
-function publish(db, result, version) {
+function loadCredentials(clear) {
+    let args = ['--load-creds','--noprompt'];
+    if (clear) push(args, '--clear');
+    swanctl(args);
+}
+
+function publish(db, result, version, clear) {
     try {
         checkVersion(db);
         require(db.server.key, '服务器私钥缺失');
         for (let kind, value in {x509ca:db.ca.cert, private:db.server.key, x509:db.server.cert, x509crl:db.crl})
             put(swan + kind + '/ike-manager.pem', value);
-        swanctl(['--load-creds','--noprompt']);
+        loadCredentials(clear);
         swanctl(['--flush-certs','--type','x509_crl']);
         let active = swanctl(['--list-certs','--type','x509_crl','--pem']);
         crypto('active-crl', [db.ca.cert, db.crl, active]);
@@ -325,6 +331,14 @@ export function activateIdentity(db, op, name, commit) {
     saved[path] = read(path, 16777216);
     saved[pending] = read(pending, 4096);
     checkVersion(db);
+    let previous = saved[swan + 'x509ca/ike-manager.pem'];
+    // Older releases could leave the managed CA in charon after uninstall.
+    let replacing = previous && previous != db.ca.cert;
+    if (!previous && !saved[path]) {
+        let loaded = swanctl(['--list-certs','--type','x509','--flag','ca']);
+        replacing = !!match(loaded, /subject:[[:space:]]+"CN=IKEv2 VPN CA"/);
+    }
+    let publishing = false;
     try {
         put(pending, '1');
         if (op) save(db, op, name, time());
@@ -333,7 +347,9 @@ export function activateIdentity(db, op, name, commit) {
             require(length(raw) <= 16777216, '证书数据库过大');
             put(path, raw, true);
         }
-        let result = publish(db, {ok:true}, inventory(db).crlNumber);
+        let version = inventory(db).crlNumber;
+        publishing = true;
+        let result = publish(db, {ok:true}, version, replacing);
         require(result.loaded, 'strongSwan 加载未确认');
         if (commit) commit();
         return result;
@@ -343,7 +359,7 @@ export function activateIdentity(db, op, name, commit) {
             try { put(target, value, true); } catch (ignored) { failed = true; }
         }
         try {
-            swanctl(['--load-creds','--noprompt']);
+            loadCredentials(publishing && previous != db.ca.cert);
             swanctl(['--flush-certs','--type','x509_crl']);
         } catch (ignored) { failed = true; }
         require(!failed, '凭据回滚未确认，请检查 strongSwan');

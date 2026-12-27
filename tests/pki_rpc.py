@@ -39,9 +39,15 @@ class NativeRPC(unittest.TestCase):
             (d / "swan" / kind).mkdir(parents=True)
         (d / "swanctl").write_text("""#!/bin/sh
 case "$1" in
-    --load-creds) [ ! -f "$LAB/fault" ];;
+    --load-creds)
+        echo "$*" >> "$LAB/loads"
+        [ ! -f "$LAB/fault" ];;
     --flush-certs) [ "$3" = x509_crl ];;
     --list-certs)
+        if [ "$3" = x509 ]; then
+            echo '  subject:  "CN=IKEv2 VPN CA"'
+            exit 0
+        fi
         /bin/cat "$LAB/swan/x509crl/ike-manager.pem"
         if [ -f "$LAB/stale" ]; then /bin/cat "$LAB/stale"; fi;;
     *) exit 2;;
@@ -180,6 +186,18 @@ esac
         self.assertEqual(result["crlNumber"], 2)
         self.assertTrue(self.call("list")["clients"][1]["revoked"])
         self.assertEqual(self.call("refresh")["crlNumber"], 2)
+
+    def test_cached_ca_replacement(self):
+        self.state.unlink()
+        (self.swan / "x509ca/ike-manager.pem").unlink(missing_ok=True)
+        loads = self.base / "loads"
+        loads.write_text("")
+        self.assertTrue(self.call("init", host="vpn.example.test")["loaded"])
+        self.assertTrue(self.call("refresh")["loaded"])
+        self.assertEqual(loads.read_text().splitlines(), [
+            "--load-creds --noprompt --clear",
+            "--load-creds --noprompt",
+        ])
 
     def test_host_and_import(self):
         self.state.unlink()

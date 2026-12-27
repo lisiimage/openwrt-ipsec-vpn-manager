@@ -13,7 +13,7 @@ rm -rf "$root/etc/apk/repositories.d"
 touch "$root/etc/apk/repositories"
 pkg=luci-app-ikev2-manager
 core=ikev2-manager-core
-version=4.0.0-r1
+version=4.0.0-r2
 out=${OUT_DIR:-$PWD/dist/4.0.0}
 apktest() {
     if [ "$1" = info ]; then apk --root "$root" --no-network "$@"; return; fi

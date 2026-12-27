@@ -17,13 +17,13 @@ case "${DISTRIB_ID:-}-${DISTRIB_RELEASE:-}" in
     *) fail 'Supported firmware: OpenWrt 25.12.7 or ImmortalWrt 25.12.2' ;;
 esac
 case "${DISTRIB_TARGET:-}:${DISTRIB_ARCH:-}:$(uname -m)" in
-    armsr/armv8:aarch64_generic:aarch64) target=aarch64_generic; digest=3ea8a0526aa76f54873eda78b038ed50f1519a4fb032c64708142652884fba1d ;;
-    armsr/armv7:arm_cortex-a15_neon-vfpv4:armv7l) target=arm_cortex-a15_neon-vfpv4; digest=01682ffb5181bd4cb21ef413c22c135625b17655fe1027ed379ad5c7551608ea ;;
-    malta/le:mipsel_24kc:mips) target=mipsel_24kc; digest=23d4be90581cef40ccf9259d5c26102b43aec7228d77ac7cb3841acd6d2a6c3e ;;
-    x86/64:x86_64:x86_64) target=x86_64; digest=6a24859fab1d5b260489b6087d37dbb8150ff2621a32a65690057dabd64c6d81 ;;
+    armsr/armv8:aarch64_generic:aarch64) target=aarch64_generic; digest=e33c832a0967ca97336f7dfb32f0be74a536a3491b2f313306a191bea62178eb ;;
+    armsr/armv7:arm_cortex-a15_neon-vfpv4:armv7l) target=arm_cortex-a15_neon-vfpv4; digest=1c83fb555b1ed78a1087d2627c87e72dcbb4b4f0c7efa9ba12dae892d81de4f3 ;;
+    malta/le:mipsel_24kc:mips) target=mipsel_24kc; digest=1b2b9af94f624e23f51d999279ffb797614d12f18905bc1fc1c7f19dc45c41c9 ;;
+    x86/64:x86_64:x86_64) target=x86_64; digest=f392a2a1b04bcc14303dd8b3da0e18e8eaed2529a95ef9bad9e4d82b67416be4 ;;
     *) fail 'Supported firmware, target and ABI must match a published build. Check /etc/openwrt_release.' ;;
 esac
-version=4.0.0-r1
+version=4.0.0-r2
 work=$(mktemp -d /tmp/ike-install.XXXXXX)
 trap 'rm -rf "$work"' EXIT
 cd "$work"
