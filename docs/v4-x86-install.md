@@ -1,6 +1,6 @@
-# 安装或升级 IPsec VPN 管理 4.0.0-r2
+# 安装或升级 IPsec VPN 管理 4.0.0-r3
 
-适用于已经装好 OpenWrt 25.12.7 或 ImmortalWrt 25.12.2 的路由器，支持范围见下表。安装时需要联网获取依赖。4.0.0-r1 用户请先备份并阅读[凭据重载注意事项](release.md)，然后直接运行新版安装器，无需卸载。
+适用于已经装好 OpenWrt 25.12.7 或 ImmortalWrt 25.12.2 的路由器，支持范围见下表。安装时需要联网获取依赖。4.0.0-r1、r2 用户请先备份并阅读[凭据重载注意事项](release.md)，然后直接运行新版安装器，无需卸载。
 
 ## 1. 先确认设备和网络
 
@@ -39,26 +39,26 @@ df -h / /tmp
 
 ## 2. 选择安装方式
 
-路由器可访问 GitHub 时，按 [README 第 2 步](../README.md#中文使用说明)执行一键安装，看到 `Installed 4.0.0-r2` 后跳到第 6 步。以下第 3～5 步用于电脑代下载。
+路由器可访问 GitHub 时，按 [README 第 2 步](../README.md#中文使用说明)执行一键安装，看到 `Installed 4.0.0-r3` 后跳到第 6 步。以下第 3～5 步用于电脑代下载。
 
 ## 3. 在电脑下载并核验
 
-打开 [v4.0.0-r2.1 下载页](https://github.com/lisiimage/openwrt-ipsec-vpn-manager/releases/tag/v4.0.0-r2.1)，在 Assets 下载下表中对应的压缩包和 SHA256SUMS。单独下载 install.sh 仍需路由器访问 GitHub。不要选 Source code。树莓派包仅适用 OpenWrt，其余包两种发行版共用，安装依赖时必须保留各自的匹配软件源。
+打开 [v4.0.0-r3 下载页](https://github.com/lisiimage/openwrt-ipsec-vpn-manager/releases/tag/v4.0.0-r3)，在 Assets 下载下表中对应的压缩包和 SHA256SUMS。单独下载 install.sh 仍需路由器访问 GitHub。不要选 Source code。树莓派包仅适用 OpenWrt，其余包两种发行版共用，安装依赖时必须保留各自的匹配软件源。
 
 |DISTRIB_ARCH|文件|SHA-256|
 |---|---|---|
-|aarch64_cortex-a72|`ikev2-manager-4.0.0-r2-aarch64_cortex-a72.tar.gz`|`47c85c1cf5bc8f4e423f4dcaa6741134e10ffe4cb12c6c49a0020030b7b8bddf`|
-|aarch64_generic|`ikev2-manager-4.0.0-r2-aarch64_generic.tar.gz`|`e33c832a0967ca97336f7dfb32f0be74a536a3491b2f313306a191bea62178eb`|
-|arm_cortex-a15_neon-vfpv4|`ikev2-manager-4.0.0-r2-arm_cortex-a15_neon-vfpv4.tar.gz`|`1c83fb555b1ed78a1087d2627c87e72dcbb4b4f0c7efa9ba12dae892d81de4f3`|
-|mipsel_24kc|`ikev2-manager-4.0.0-r2-mipsel_24kc.tar.gz`|`1b2b9af94f624e23f51d999279ffb797614d12f18905bc1fc1c7f19dc45c41c9`|
-|x86_64|`ikev2-manager-4.0.0-r2-x86_64.tar.gz`|`f392a2a1b04bcc14303dd8b3da0e18e8eaed2529a95ef9bad9e4d82b67416be4`|
+|aarch64_cortex-a72|`ikev2-manager-4.0.0-r3-aarch64_cortex-a72.tar.gz`|`e63a857d43898bb1e73405d5d2c36d5ef7763966f2aebf873654f673ba7a6dff`|
+|aarch64_generic|`ikev2-manager-4.0.0-r3-aarch64_generic.tar.gz`|`c1f88895e25e0c25816f24f5eb386437baeaf6323afb103787566ed6b5d16cc8`|
+|arm_cortex-a15_neon-vfpv4|`ikev2-manager-4.0.0-r3-arm_cortex-a15_neon-vfpv4.tar.gz`|`abe7a45a8b33d11c44013ffb196a72c88330bfff98cc9e24b33e77aa4cd696ca`|
+|mipsel_24kc|`ikev2-manager-4.0.0-r3-mipsel_24kc.tar.gz`|`62c2bda2a5a2f727ec19e916e1f050659aaa42b14de3d72a8b781681a1694a67`|
+|x86_64|`ikev2-manager-4.0.0-r3-x86_64.tar.gz`|`6e806ba8d5bc13266c286d8fc08c618cae4ee304ad13c5a80b3d3f4f4738635c`|
 
 在下载目录打开终端。以下用 OpenWrt x86_64 举例。其他平台请把校验和上传命令中的文件名都换成上表对应项。Windows 用 `Get-FileHash 文件名`，macOS 用 `shasum -a 256 文件名`，Linux 用 `sha256sum 文件名`。核对完整摘要，相同才继续。
 
 ## 4. 上传至路由器
 
 ```sh
-scp -O ikev2-manager-4.0.0-r2-x86_64.tar.gz root@192.168.1.1:/tmp/ike4.tar.gz
+scp -O ikev2-manager-4.0.0-r3-x86_64.tar.gz root@192.168.1.1:/tmp/ike4.tar.gz
 ssh root@192.168.1.1
 ```
 
@@ -73,14 +73,14 @@ sha256sum -c SHA256SUMS &&
 sh install-v4.sh "$(awk '/  ikev2-manager-core-/ {print $1}' SHA256SUMS)" "$(awk '/  luci-app-ikev2-manager-/ {print $1}' SHA256SUMS)"
 ```
 
-看到 `Installed 4.0.0-r2` 后运行 `ubus list | grep '^ike[.]'`，检查 ike.setup、ike.manager 和 ike.compat。安装会刷新 rpcd，原网页可能需要重新登录。
+看到 `Installed 4.0.0-r3` 后运行 `ubus list | grep '^ike[.]'`，检查 ike.setup、ike.manager 和 ike.compat。安装会刷新 rpcd，原网页可能需要重新登录。
 
 ## 6. 让第一台设备连上
 
 1. 用 HTTPS 重新登录，打开 **VPN → IPsec VPN 管理 → 初始化向导**。菜单没有更新时强制刷新，或打开 `https://192.168.1.1/cgi-bin/luci/admin/vpn/ipsec`。
 2. 第一次建议先只选 **IKEv2**。动态公网 IPv4 先配置 DDNS，填写自己的域名，不加协议和端口。固定公网 IPv4 可以直接选固定地址。不要填示例域名或路由器的 LAN 地址。
 3. 主路由通常以 WAN 为监听与互联网出口，以 LAN 为家庭接口。PPPoE 常见设备名为 `pppoe-wan`。按用途选择家庭局域网和互联网权限，只开需要的权限。选择客户端能访问的 DNS，地址池不与家里、外出端和其他 VPN 网段重叠。首装可暂不启用代理。
-4. 点 **核对配置 → 确认应用**。已有备份需要恢复时，在空实例选 **从备份恢复**，不要另建 CA。
+4. 点 **核对配置 → 确认应用**。勾选 L2TP/IPsec 后，若系统默认 xl2tpd 占用 UDP 1701 或已开启自启，向导会检查是否可接管。确认没有其他 L2TP 业务后，点 **释放端口并继续初始化**。取消会保留表单。应用失败时程序尝试恢复原服务和自启状态，请留意回滚提示。也可在 **L2TP/Cisco IPsec管理 → 释放系统 L2TP 端口** 手动处理。看到 **初始化成功** 后点 **完成**。已有备份需要恢复时，在空实例选 **从备份恢复**，不要另建 CA。
 5. 在 **IKEv2 管理 → 新增设备** 输入独立名称，如 `Phone-01`，选择对应格式，点 **签发并生成配置**。下载加密配置，另存只显示一次的密码。不要给多台设备共用证书。
 6. 在客户端导入并信任自己的测试 CA，按所选客户端配置 VPN。P12 是证书容器，Windows 还需要另建 IKEv2 连接并配置认证参数。各客户端验证范围见[报告](v4-release-test-results.md)。
 7. 从外部网络连接，查看管理页在线设备和收发字节，再尝试访问授权的内网设备。上游有 NAT 时，需将 UDP 500、4500 转发至 VPN 路由器；使用原生 ESP 时还需允许 IP 协议 50。不要开放公网 UDP 1701、SSH 或 LuCI。运营商共享地址可能无法入站，DDNS 本身不能解决该问题。

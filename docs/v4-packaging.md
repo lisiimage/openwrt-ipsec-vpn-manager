@@ -1,6 +1,6 @@
 # 4.0 正式版双包构建和商店对接
 
-4.0.0-r2 面向提供 apk 的 OpenWrt SDK。版本在 [version.mk](../openwrt/version.mk) 同步定义。无需在路由器安装 Python。目标固件负责提供匹配内核的模块和运行依赖。未承诺 opkg 或任意第三方固件可用。
+4.0.0-r3 面向提供 apk 的 OpenWrt SDK。版本在 [version.mk](../openwrt/version.mk) 同步定义。无需在路由器安装 Python。目标固件负责提供匹配内核的模块和运行依赖。未承诺 opkg 或任意第三方固件可用。
 
 ## 源码包布局
 
@@ -8,8 +8,8 @@
 
 ```sh
 mkdir -p dist
-sh tools/export-feed.sh dist/feed-4.0.0-r2
-sh tools/export-feed.sh dist/apphub-4.0.0-r2 istore
+sh tools/export-feed.sh dist/feed-4.0.0-r3
+sh tools/export-feed.sh dist/apphub-4.0.0-r3 istore
 ```
 
 普通目录生成两个独立源码包，每个目录都自带 Makefile、version.mk 与 LICENSE。核心包包含 src 和三个 C 程序的构建规则。LuCI 包包含 files 文件树及安装、升级和卸载钩子。只允许清单列出的文件进入包，新增运行文件时同步更新 [导出脚本](../tools/export-feed.sh)。
@@ -37,13 +37,13 @@ SDK=/absolute/path/to/sdk OUT_DIR="$PWD/dist/4.0.0/x86_64" JOBS=2 sh build.sh
 
 ## 发布打包
 
-4.0.0-r2 以 OpenWrt 25.12.7 SDK 构建为准。针对 x86/64、armsr/armv8、bcm27xx/bcm2711、armsr/armv7 和 malta/le 使用独立 SDK，分别将 OUT_DIR 设为 dist/4.0.0 下的 x86_64、aarch64_generic、aarch64_cortex-a72、arm_cortex-a15_neon-vfpv4 和 mipsel_24kc 目录。每个目录要保留 build.sh 的原始输出。打包后每个 ABI 只对应一个压缩包。树莓派 4B 的核心包必须用 bcm2711 SDK 编译，使用 SDK 的 `apk adbdump` 核对架构为 `aarch64_cortex-a72`，在 OpenWrt 25.12.7 实机验证。NanoPi 三款复用 aarch64_generic。其余四个 QEMU 目标将相同字节的压缩包分别放入 OpenWrt 25.12.7 和 ImmortalWrt 25.12.2 隔离实例，按[验证记录](v4-release-test-results.md)完成双端安装、卸载和重装。软件源必须与各自固件匹配。
+4.0.0-r3 以 OpenWrt 25.12.7 SDK 构建为准。针对 x86/64、armsr/armv8、bcm27xx/bcm2711、armsr/armv7 和 malta/le 使用独立 SDK，分别将 OUT_DIR 设为 dist/4.0.0 下的 x86_64、aarch64_generic、aarch64_cortex-a72、arm_cortex-a15_neon-vfpv4 和 mipsel_24kc 目录。每个目录要保留 build.sh 的原始输出。打包后每个 ABI 只对应一个压缩包。树莓派 4B 的核心包必须用 bcm2711 SDK 编译，使用 SDK 的 `apk adbdump` 核对架构为 `aarch64_cortex-a72`，在 OpenWrt 25.12.7 实机验证。NanoPi 三款复用 aarch64_generic。其余四个 QEMU 目标将相同字节的压缩包分别放入 OpenWrt 25.12.7 和 ImmortalWrt 25.12.2 隔离实例，按[验证记录](v4-release-test-results.md)完成双端安装、卸载和重装。软件源必须与各自固件匹配。
 
 脚本会生成 install.sh 和 SHA256SUMS。下列 Python 测试模拟下载与 apk，不能代替来宾验证。输出目录须不存在。
 
 ```sh
-PATH="$SDK/staging_dir/host/bin:$PATH" sh tools/bundle-release.sh dist/4.0.0 dist/release-4.0.0-r2.1
-python3 tests/release_installer.py dist/release-4.0.0-r2.1
+PATH="$SDK/staging_dir/host/bin:$PATH" sh tools/bundle-release.sh dist/4.0.0 dist/release-4.0.0-r3
+python3 tests/release_installer.py dist/release-4.0.0-r3
 python3 tests/package_hooks.py
 ```
 
@@ -53,7 +53,7 @@ python3 tests/package_hooks.py
 
 在已收录两个包的商店和 feed 中直接安装 luci-app-ikev2-manager，由包管理器解析核心和其他依赖。手动安装时，先按可信清单核验两个包和安装脚本，在文件所在目录执行 `sh install-v4.sh 核心包摘要 页面包摘要`，替换两个摘要。见[正式包安装](v4-x86-install.md)。
 
-安装时会启用 swanctl 并刷新 rpcd，LuCI 可能需要重新登录。安装器不自动重启正在使用的 strongSwan，也不替用户停用独立 xl2tpd。若要使用 L2TP，先确认没有其他业务占用 UDP 1701，再通过 LuCI 的“释放系统 L2TP 端口”处理空闲默认实例。已配置的独立实例需由管理员安排迁移。
+安装时会启用 swanctl 并刷新 rpcd，LuCI 可能需要重新登录。安装器不自动重启正在使用的 strongSwan，也不替用户停用独立 xl2tpd。若要使用 L2TP，先确认没有其他业务占用 UDP 1701，再通过初始化向导确认接管，或手动释放空闲默认实例。已配置的独立实例需由管理员安排迁移。
 
 若出现残留身份文件、CRL 未加载、旧插件未激活或网络接口不匹配，请先排除原因。保留两份 JSON，切勿通过删除管理目录绕过检查。包文件已装好时可运行以下命令重新执行激活流程。
 

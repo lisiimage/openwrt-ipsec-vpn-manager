@@ -2,7 +2,7 @@
 # iStore App Hub draft. Build with openwrt-app-meta after synchronization.
 include $(TOPDIR)/rules.mk
 include ./version.mk
-PKG_RELEASE:=3
+PKG_RELEASE:=4
 
 META_TITLE:=IPsec VPN 管理
 META_TITLE.en:=IPsec VPN Manager

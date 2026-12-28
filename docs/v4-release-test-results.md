@@ -1,5 +1,9 @@
 # OpenWrt IPsec VPN Manager 4.0 发布候选测试结果
 
+## 4.0.0-r3 初始化向导
+
+树莓派 4B、OpenWrt 25.12.7，用户在部署新版向导和后端后确认手动初始化通过。五个目标均重新构建，逐包解压核对四个运行文件。34 项安装器模拟和 8 项包钩子测试通过。浏览器模拟 RPC 检查取消、表单保留、冲突提示与保存成功。隔离 ucode 测试覆盖接管、拒绝非默认实例、应用失败恢复和恢复失败告警。未在真实业务上注入故障，未重跑全部客户端连接矩阵。
+
 ## v4.0.0-r2.1 安装器与 ARM64 平台
 
 - 树莓派 4B，OpenWrt 25.12.7，`bcm27xx/bcm2711`。使用[官方 SDK](https://downloads.openwrt.org/releases/25.12.7/targets/bcm27xx/bcm2711/) 和固定 feeds 从 r2 源码构建，SDK SHA256 为 `8b3a13f5ab99037556db6bd52e3c0e337b44f817d222e65cddde322cf31c4d50`，发布压缩包为 `47c85c1cf5bc8f4e423f4dcaa6741134e10ffe4cb12c6c49a0020030b7b8bddf`。在实机预置待发布压缩包，使用安装脚本全新安装。检查三个 ubus 对象、初始化和兼容接口、swanctl、临时 CA 生成、归档加解密。未配置正式 VPN 或测试公网客户端。

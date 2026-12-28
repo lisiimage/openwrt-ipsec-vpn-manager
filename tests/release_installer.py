@@ -12,7 +12,7 @@ with tempfile.TemporaryDirectory() as directory:
     for name, body in {
         "id": "echo 0",
         "uname": 'echo "$MACHINE"',
-        "wget": '[ "$3" = "https://github.com/lisiimage/openwrt-ipsec-vpn-manager/releases/download/v4.0.0-r2.1/$EXPECTED" ] && cp "$ASSETS/$EXPECTED" "$2"',
+        "wget": '[ "$3" = "https://github.com/lisiimage/openwrt-ipsec-vpn-manager/releases/download/v4.0.0-r3/$EXPECTED" ] && cp "$ASSETS/$EXPECTED" "$2"',
         "apk": '''case "$1" in
           info) [ "$3" = luci-app-ikev2-manager ] && [ "$LEGACY" = yes ] ;;
           update) echo update ;;
@@ -41,7 +41,7 @@ sh local.sh "''')
         result = subprocess.run(["/bin/sh", "-ec", script], cwd=work, text=True,
             env=dict(PATH=f"{work}:/usr/bin:/bin:/sbin:/usr/sbin", ASSETS=str(assets),
                      MOCK_RELEASE=str(release), LEGACY=legacy, MACHINE=machine,
-                     EXPECTED=f"ikev2-manager-4.0.0-r2-{arch}.tar.gz"),
+                     EXPECTED=f"ikev2-manager-4.0.0-r3-{arch}.tar.gz"),
             stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
         assert expected in result.stdout, result.stdout
         assert (result.returncode == 0) == (expected == "added"), result.stdout

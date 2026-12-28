@@ -1,8 +1,8 @@
 # OpenWrt IPsec VPN Manager
 
-> **4.0.0-r2** · [新手安装](docs/v4-x86-install.md) · [发布说明 / Release notes](docs/release.md) · [测试范围](docs/v4-release-test-results.md) · [源码构建](docs/v4-packaging.md)
+> **4.0.0-r3** · [新手安装](docs/v4-x86-install.md) · [发布说明 / Release notes](docs/release.md) · [测试范围](docs/v4-release-test-results.md) · [源码构建](docs/v4-packaging.md)
 
-[中文使用说明](#中文使用说明) · [English guide](#english-guide) · [v4.0.0-r2.1](https://github.com/lisiimage/openwrt-ipsec-vpn-manager/releases/tag/v4.0.0-r2.1)
+[中文使用说明](#中文使用说明) · [English guide](#english-guide) · [v4.0.0-r3](https://github.com/lisiimage/openwrt-ipsec-vpn-manager/releases/tag/v4.0.0-r3)
 
 在 OpenWrt 的 LuCI 网页中管理 IKEv2、L2TP/IPsec 和 Cisco IPsec XAuth。证书签发、吊销、用户管理与加密备份都在路由器本机完成。
 
@@ -17,9 +17,9 @@ Manage IKEv2, L2TP/IPsec and Cisco IPsec XAuth in LuCI. Certificate issuance, re
 |ARMv7|armsr/armv7|arm_cortex-a15_neon-vfpv4|
 |MIPSLE|malta/le|mipsel_24kc|
 
-**一键安装支持 OpenWrt 25.12.7 和 ImmortalWrt 25.12.2，树莓派 4B 仅支持 OpenWrt 25.12.7。** 安装器 v4.0.0-r2.1 对应应用 4.0.0-r2。树莓派 4B 已实机验证安装。NanoPi 三款已核对官方固件并模拟测试脚本，未做实机验证。其他型号及定制固件请勿强装。
+**一键安装支持 OpenWrt 25.12.7 和 ImmortalWrt 25.12.2，树莓派 4B 仅支持 OpenWrt 25.12.7。** 安装器 v4.0.0-r3 对应应用 4.0.0-r3。树莓派 4B 已实机验证安装。NanoPi 三款已核对官方固件并模拟测试脚本，未做实机验证。其他型号及定制固件请勿强装。
 
-**Installer v4.0.0-r2.1 installs app 4.0.0-r2.** Use OpenWrt 25.12.7 or ImmortalWrt 25.12.2. Pi 4B was tested on hardware with OpenWrt 25.12.7 only. NanoPi coverage is limited to official firmware metadata and simulated installer tests. Check the exact target, ABI and board ID.
+**Installer v4.0.0-r3 installs app 4.0.0-r3.** Use OpenWrt 25.12.7 or ImmortalWrt 25.12.2. Pi 4B was tested on hardware with OpenWrt 25.12.7 only. NanoPi coverage is limited to official firmware metadata and simulated installer tests. Check the exact target, ABI and board ID.
 
 ## 中文使用说明
 
@@ -39,12 +39,12 @@ Manage IKEv2, L2TP/IPsec and Cisco IPsec XAuth in LuCI. Certificate issuance, re
 
 ### 2. 运行一键安装脚本
 
-> 支持全新安装或从 4.0.0-r1 原地升级。升级前请备份，并阅读[共用 strongSwan 的凭据重载风险](docs/release.md)。
+> 支持全新安装或从 4.0.0-r1、r2 原地升级。升级前请备份，并阅读[共用 strongSwan 的凭据重载风险](docs/release.md)。
 
-在电脑的终端或 Windows PowerShell 输入 `ssh root@192.168.1.1`，核对主机指纹后输入路由器管理员密码。先执行 `cat /etc/openwrt_release`、`uname -m` 和 `cat /tmp/sysinfo/board_name`。只有版本、目标和软件包架构都符合上表时才粘贴下面一行。报错中的 `/etc/openwrt_release` 是文件名，末尾不加句点。安装会联网下载依赖并重启 rpcd，请等到显示 `Installed 4.0.0-r2`。
+在电脑的终端或 Windows PowerShell 输入 `ssh root@192.168.1.1`，核对主机指纹后输入路由器管理员密码。先执行 `cat /etc/openwrt_release`、`uname -m` 和 `cat /tmp/sysinfo/board_name`。只有版本、目标和软件包架构都符合上表时才粘贴下面一行。报错中的 `/etc/openwrt_release` 是文件名，末尾不加句点。安装会联网下载依赖并重启 rpcd，请等到显示 `Installed 4.0.0-r3`。
 
 ```sh
-wget -O /tmp/ipsec-install.sh https://github.com/lisiimage/openwrt-ipsec-vpn-manager/releases/download/v4.0.0-r2.1/install.sh && echo '00ee67ef0bbbd487be9de70b578ae1ba38d2473a8080f8e39769e2dd1972b99e  /tmp/ipsec-install.sh' | sha256sum -c - && sh /tmp/ipsec-install.sh
+wget -O /tmp/ipsec-install.sh https://github.com/lisiimage/openwrt-ipsec-vpn-manager/releases/download/v4.0.0-r3/install.sh && echo '3ddcf495b19f096cfbc5b3a028fa933aced6d4f612fffb973db912ca577902f1  /tmp/ipsec-install.sh' | sha256sum -c - && sh /tmp/ipsec-install.sh
 ```
 
 运行 `ubus list | grep '^ike[.]'`，确认有 `ike.setup`、`ike.manager` 和 `ike.compat`。重新登录 HTTPS LuCI，打开 **VPN → IPsec VPN 管理**。看不到入口时强制刷新。脚本核对固件与目标后按 ABI 选择压缩包并校验固定 SHA-256。APK 未由发行版官方签名。无法访问 GitHub 时见文末本地安装。
@@ -62,6 +62,8 @@ _点击查看大图 · 已替换测试身份与日志_
 **已有备份先恢复，不要新建 CA。** CA 是给设备签发证书的根证书。空实例点 **从备份恢复**，选备份文件，填恢复密钥，点 **预览恢复**，核对 CA 指纹、设备和吊销记录后确认。
 
 全新安装的常见选择是只勾 **IKEv2**，选 **域名**，填自己的 DDNS 域名。检查访问范围和自动识别的接口后，点 **核对配置 → 确认应用**。
+
+勾选 L2TP/IPsec 后，若系统默认 xl2tpd 占用 UDP 1701 或已开启自启，向导会检查是否可接管。确认没有其他 L2TP 业务后，点 **释放端口并继续初始化**。取消会保留表单。应用失败时程序尝试恢复原服务和自启状态，请留意回滚提示。也可在 **L2TP/Cisco IPsec管理 → 释放系统 L2TP 端口** 手动处理。看到 **初始化成功** 后点 **完成**。
 
 | 向导选项 | 怎么填 |
 |---|---|
@@ -168,12 +170,12 @@ For a first installation, follow steps 1–5. Use step 6 only for clients that n
 
 ### 2. Install or upgrade
 
-> For fresh installs or upgrades from 4.0.0-r1. Back up first. When a managed CA changes or is removed, reloading credentials can drop VICI-only credentials from other services.
+> For fresh installs or upgrades from 4.0.0-r1 or r2. Back up first. When a managed CA changes or is removed, reloading credentials can drop VICI-only credentials from other services.
 
-Open Terminal or Windows PowerShell and run `ssh root@192.168.1.1`. Verify the host fingerprint, then enter the router administrator password. Run `cat /etc/openwrt_release`, `uname -m` and `cat /tmp/sysinfo/board_name`. Paste the following line only for an exact match in the release table. The script downloads dependencies and restarts rpcd. Wait for `Installed 4.0.0-r2`.
+Open Terminal or Windows PowerShell and run `ssh root@192.168.1.1`. Verify the host fingerprint, then enter the router administrator password. Run `cat /etc/openwrt_release`, `uname -m` and `cat /tmp/sysinfo/board_name`. Paste the following line only for an exact match in the release table. The script downloads dependencies and restarts rpcd. Wait for `Installed 4.0.0-r3`.
 
 ```sh
-wget -O /tmp/ipsec-install.sh https://github.com/lisiimage/openwrt-ipsec-vpn-manager/releases/download/v4.0.0-r2.1/install.sh && echo '00ee67ef0bbbd487be9de70b578ae1ba38d2473a8080f8e39769e2dd1972b99e  /tmp/ipsec-install.sh' | sha256sum -c - && sh /tmp/ipsec-install.sh
+wget -O /tmp/ipsec-install.sh https://github.com/lisiimage/openwrt-ipsec-vpn-manager/releases/download/v4.0.0-r3/install.sh && echo '3ddcf495b19f096cfbc5b3a028fa933aced6d4f612fffb973db912ca577902f1  /tmp/ipsec-install.sh' | sha256sum -c - && sh /tmp/ipsec-install.sh
 ```
 
 Sign in again over HTTPS and open **VPN → IPsec VPN 管理**. Hard-refresh if needed. The installer verifies a pinned SHA-256 for the ABI-specific archive. The packages lack distribution signatures. See local installation below for offline transfer.
@@ -191,6 +193,8 @@ _Click to enlarge · Demo identities and abbreviated logs_
 **Restore before creating a new certificate authority (CA).** On an empty installation choose **Restore backup**, select the archive, enter its recovery key, then **Preview**. Check the CA fingerprint, devices and revocations before confirming.
 
 For a typical new setup, leave only **IKEv2** enabled, select **Domain** and enter your DDNS hostname. Check access and detected interfaces, then click **Review → Apply**.
+
+When L2TP/IPsec is selected, review any prompt to take over the idle system xl2tpd service. Confirm only if no other L2TP service needs it. Cancel keeps your input. On failure the wizard attempts to restore the previous service and startup state. Check the rollback message. Manual release remains on the L2TP/Cisco tab. After **初始化成功** (setup complete), click **完成** (Done).
 
 | Option | What to choose |
 |---|---|

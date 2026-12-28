@@ -5,7 +5,7 @@
 
 const calls={};
 for(const [method,params] of Object.entries({
-    status:[],save:['host','address','out','dns','pool','lpool','xpool','v2','xauth','l2tp','psk','name','password','internet','home','lan','profile'],
+    status:['checkPort'],save:['host','address','out','dns','pool','lpool','xpool','v2','xauth','l2tp','psk','name','password','internet','home','lan','profile','takeover'],
     backup:[],begin:[],append:['token','data','offset'],read:['token','offset'],
     preview:['token','key'],restore:['token','key','digest'],discard:['token']
 })) {
@@ -94,7 +94,7 @@ async function preview(file,key){
 }
 return baseclass.extend({
     handleSave:null,handleSaveApply:null,handleReset:null,
-    load(){return calls.status();},
+    load(){return calls.status(false);},
     render(d){
         const root=E('div',{},[label('h2','IPsec Setup / 初始化向导')]);
         if(d.configured||d.initialized)root.append(...summary(d));
@@ -207,7 +207,7 @@ return baseclass.extend({
             label('p','Save generated credentials before applying. 先保存生成的凭据。已有账号可留空，独立权限在“L2TP/Cisco IPsec管理”页管理。')]);
         const sync=()=>{identity.style.display=v.checked?"":"none";auth.hidden=!(l.checked||x.checked);auth.style.display=auth.hidden?'none':'';};
         v.onchange=l.onchange=x.onchange=sync;sync();
-        root.append(auth,row(button('Review / 核对配置',()=>{
+        root.append(auth,row(button('Review / 核对配置',async()=>{
             const values=[host,addr,out,dns,pool,lp,xp].map(e=>e.value.trim());
             if(!v.checked&&!d.initialized)values[0]="";
             const [h,a,o,r,p,b,c]=values;
@@ -225,11 +225,30 @@ return baseclass.extend({
                 throw Error('Enter both IPv4 endpoints / 请同时填写起止地址');
             const flags=[v.checked,x.checked,l.checked];
             const credentials=auth.hidden?['','','']:[psk.value,name.value.trim(),password.value];
+            const port=flags[2]?await calls.status(true):{};
+            if(port.blocked)throw Error(port.blocked);
+            const takeover=port.takeover||'';
+            const first=!d.configured&&!d.initialized;
+            const warning=takeover?[
+                label('h4','检测到系统 L2TP 服务'),
+                label('p',takeover==='running'?'系统 xl2tpd 正在占用 UDP 1701。':'系统 xl2tpd 已开启自启，重启后可能占用 UDP 1701。'),
+                label('p','请确认没有其他 L2TP 业务。继续将停用系统实例及其开机自启，由插件管理 L2TP。应用失败时将尝试恢复原状态。')
+            ]:[];
+            const submit=takeover?(first?'释放端口并继续初始化':'释放端口并应用'):'Apply / 确认应用';
             ui.showModal('Confirm / 确认配置',[
-                ...summary({profile,access,host:h,address:a,out:o,dns:r,pool:p,lpool:b,xpool:c,v2:v.checked,xauth:x.checked,l2tp:l.checked}),
+                ...summary({profile,access,host:h,address:a,out:o,dns:r,pool:p,lpool:b,xpool:c,v2:flags[0],xauth:flags[1],l2tp:flags[2]}),
                 label('p','Changes may disconnect VPN clients. 应用后可能断开受影响的 VPN 会话。'),
-                row(button('Cancel / 取消',close),button('Apply / 确认应用',async()=>{
-                    await calls.save(...values,...flags,...credentials,access.internet,access.home,access.lan,JSON.stringify(profile));location.reload();
+                ...warning,
+                row(button('Cancel / 取消',close),button(submit,async()=>{
+                    ui.showModal('正在应用配置',[label('p','请稍候，完成前请勿刷新页面。')]);
+                    try{
+                        const result=await calls.save(...values,...flags,...credentials,access.internet,access.home,access.lan,JSON.stringify(profile),takeover);
+                        if(result.ok!==true)throw Error('未确认保存结果，请检查当前配置');
+                    }catch(e){close();throw e;}
+                    ui.showModal(first?'初始化成功':'配置已更新',[
+                        label('p',flags[0]?'配置已保存。可前往 IKEv2 管理签发客户端证书。':'配置已保存并应用。'),
+                        button('完成',()=>location.reload(),true)
+                    ]);
                 },true))
             ]);
         },true)),label('p','Next, issue client certificates under IKEv2. 初始化后可前往 IKEv2 页面签发客户端证书。'));
