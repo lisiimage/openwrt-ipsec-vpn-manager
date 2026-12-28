@@ -12,11 +12,15 @@ version=$(sed -n 's/^version=//p' install-v4.sh)
 grep -Fxq "version=$version" install.sh
 export COPYFILE_DISABLE=1
 cp install.sh "$out/install.sh"
-for target in x86_64 aarch64_generic arm_cortex-a15_neon-vfpv4 mipsel_24kc; do
+for target in x86_64 aarch64_generic aarch64_cortex-a72 arm_cortex-a15_neon-vfpv4 mipsel_24kc; do
     (
         cd "$base/$target"
         set -- "ikev2-manager-core-$version.apk" "luci-app-ikev2-manager-$version.apk" install-v4.sh
         for file do test -f "$file" && test ! -L "$file" || exit 1; done
+        apk adbdump "$1" | grep -Fxq "  arch: $target" || {
+            echo "Unexpected core APK architecture for $target" >&2
+            exit 1
+        }
         cmp install-v4.sh "$src/install-v4.sh"
         sha256sum "$@" | cmp - SHA256SUMS
         test ! -L SHA256SUMS

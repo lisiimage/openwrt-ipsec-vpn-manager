@@ -12,7 +12,7 @@ with tempfile.TemporaryDirectory() as directory:
     for name, body in {
         "id": "echo 0",
         "uname": 'echo "$MACHINE"',
-        "wget": '[ "${3##*/}" = "$EXPECTED" ] && cp "$ASSETS/$EXPECTED" "$2"',
+        "wget": '[ "$3" = "https://github.com/lisiimage/openwrt-ipsec-vpn-manager/releases/download/v4.0.0-r2.1/$EXPECTED" ] && cp "$ASSETS/$EXPECTED" "$2"',
         "apk": '''case "$1" in
           info) [ "$3" = luci-app-ikev2-manager ] && [ "$LEGACY" = yes ] ;;
           update) echo update ;;
@@ -25,12 +25,15 @@ with tempfile.TemporaryDirectory() as directory:
         script.chmod(0o755)
     # No host root paths or actual package operations.
     source = (assets / "install.sh").read_text().replace("/etc/openwrt_release", str(release))
+    board_file = work / "board_name"
+    source = source.replace("/tmp/sysinfo/board_name", str(board_file))
     source = source.replace('sh install-v4.sh "', '''sed -e 's|/etc/|./unused/etc/|g' -e 's|/usr/libexec/|./unused/libexec/|g' -e '/^# The package hooks/,$d' install-v4.sh > mock.sh
 cp "$MOCK_RELEASE" ./openwrt_release
 sed 's|./unused/etc/openwrt_release|./openwrt_release|' mock.sh > local.sh
 sh local.sh "''')
     def check(system, version, expected, legacy="no", corrupt=False,
-              target="x86/64", arch="x86_64", machine="x86_64"):
+              target="x86/64", arch="x86_64", machine="x86_64", board=""):
+        board_file.write_text(board + "\n")
         release.write_text(f"DISTRIB_ID={system}\nDISTRIB_RELEASE={version}\nDISTRIB_TARGET={target}\nDISTRIB_ARCH={arch}\n")
         script = source
         if corrupt:
@@ -62,3 +65,18 @@ sh local.sh "''')
         check("ImmortalWrt", "25.12.2", "Supported firmware", target=target, arch=arch, machine="wrong")
     check("OpenWrt", "25.12.7", "Supported firmware", target="rockchip/armv8",
           arch="aarch64_generic", machine="aarch64")
+
+    pi = dict(target="bcm27xx/bcm2711", arch="aarch64_cortex-a72", machine="aarch64",
+              board="raspberrypi,4-model-b")
+    check("OpenWrt", "25.12.7", "added", **pi)
+    check("OpenWrt", "25.12.7", "Archive checksum mismatch", corrupt=True, **pi)
+    check("ImmortalWrt", "25.12.2", "Supported firmware", **pi)
+    for mismatch in [dict(board=""), dict(board="raspberrypi,400"),
+                     dict(arch="aarch64_generic"), dict(machine="armv7l")]:
+        check("OpenWrt", "25.12.7", "Supported firmware", **{**pi, **mismatch})
+    for model in ("r2s", "r4s", "r5s"):
+        nano = dict(target="rockchip/armv8", arch="aarch64_generic", machine="aarch64",
+                    board="friendlyarm,nanopi-" + model)
+        check("OpenWrt", "25.12.7", "added", **nano)
+        check("ImmortalWrt", "25.12.2", "added", **nano)
+        check("OpenWrt", "25.12.7", "Supported firmware", **dict(nano, arch="aarch64_cortex-a72"))

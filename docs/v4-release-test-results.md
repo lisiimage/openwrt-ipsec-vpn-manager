@@ -1,5 +1,11 @@
 # OpenWrt IPsec VPN Manager 4.0 发布候选测试结果
 
+## v4.0.0-r2.1 安装器与 ARM64 平台
+
+- 树莓派 4B，OpenWrt 25.12.7，`bcm27xx/bcm2711`。使用[官方 SDK](https://downloads.openwrt.org/releases/25.12.7/targets/bcm27xx/bcm2711/) 和固定 feeds 从 r2 源码构建，SDK SHA256 为 `8b3a13f5ab99037556db6bd52e3c0e337b44f817d222e65cddde322cf31c4d50`，发布压缩包为 `47c85c1cf5bc8f4e423f4dcaa6741134e10ffe4cb12c6c49a0020030b7b8bddf`。在实机预置待发布压缩包，使用安装脚本全新安装。检查三个 ubus 对象、初始化和兼容接口、swanctl、临时 CA 生成、归档加解密。未配置正式 VPN 或测试公网客户端。
+- NanoPi R2S、R4S、R5S。核对 [OpenWrt 25.12.7](https://downloads.openwrt.org/releases/25.12.7/targets/rockchip/armv8/profiles.json) 和 [ImmortalWrt 25.12.2](https://downloads.immortalwrt.org/releases/25.12.2/targets/rockchip/armv8/profiles.json) 的设备清单。三个板名分别模拟选包。使用两套对应的 rockchip/armv8 软件源索引及内核模块索引，在空的独立 apk 根目录对两个 APK 执行 `apk add --simulate`，均可解析全部依赖。未验证真机运行。
+- 原有四个架构包与 r2 发布文件的 SHA256 一致。安装器测试包含未知板名、ABI 不符和压缩包损坏时拒绝安装。
+
 ## 4.0.0-r2 升级与重装验证
 
 2026-12-27。在八个独立 QEMU 实例先装 r1，再用对应架构的 r2 发布包原地升级、卸载和重装。各列按这三个步骤列出 apk 报告的系统包总数。八组退出码均为 0。

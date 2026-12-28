@@ -2,7 +2,7 @@
 
 > **4.0.0-r2** · [新手安装](docs/v4-x86-install.md) · [发布说明 / Release notes](docs/release.md) · [测试范围](docs/v4-release-test-results.md) · [源码构建](docs/v4-packaging.md)
 
-[中文使用说明](#中文使用说明) · [English guide](#english-guide) · [v4.0.0-r2](https://github.com/lisiimage/openwrt-ipsec-vpn-manager/releases/tag/v4.0.0-r2)
+[中文使用说明](#中文使用说明) · [English guide](#english-guide) · [v4.0.0-r2.1](https://github.com/lisiimage/openwrt-ipsec-vpn-manager/releases/tag/v4.0.0-r2.1)
 
 在 OpenWrt 的 LuCI 网页中管理 IKEv2、L2TP/IPsec 和 Cisco IPsec XAuth。证书签发、吊销、用户管理与加密备份都在路由器本机完成。
 
@@ -12,14 +12,14 @@ Manage IKEv2, L2TP/IPsec and Cisco IPsec XAuth in LuCI. Certificate issuance, re
 |---|---|---|
 |x86_64|x86/64|x86_64|
 |ARM64|armsr/armv8|aarch64_generic|
+|树莓派 4B / Pi 4B (OpenWrt 25.12.7)|bcm27xx/bcm2711|aarch64_cortex-a72|
+|NanoPi R2S / R4S / R5S|rockchip/armv8|aarch64_generic|
 |ARMv7|armsr/armv7|arm_cortex-a15_neon-vfpv4|
 |MIPSLE|malta/le|mipsel_24kc|
 
-**OpenWrt 25.12.7 与 ImmortalWrt 25.12.2 共用上表四种架构包。** 每台设备只安装对应的一个压缩包，依赖取自本机固件软件源。推荐使用 `install.sh` 和 `SHA256SUMS`。
+**一键安装支持 OpenWrt 25.12.7 和 ImmortalWrt 25.12.2，树莓派 4B 仅支持 OpenWrt 25.12.7。** 安装器 v4.0.0-r2.1 对应应用 4.0.0-r2。树莓派 4B 已实机验证安装。NanoPi 三款已核对官方固件并模拟测试脚本，未做实机验证。其他型号及定制固件请勿强装。
 
-用 `cat /etc/openwrt_release` 核对发行版、目标和 ABI。ARM 与 MIPSLE 仅验证表中 QEMU 平台，勿按 CPU 名称强装。
-
-OpenWrt 25.12.7 and ImmortalWrt 25.12.2 share one archive per ABI. Match both target and ABI. Use **install.sh** and **SHA256SUMS**. Tests used QEMU, not physical routers.
+**Installer v4.0.0-r2.1 installs app 4.0.0-r2.** Use OpenWrt 25.12.7 or ImmortalWrt 25.12.2. Pi 4B was tested on hardware with OpenWrt 25.12.7 only. NanoPi coverage is limited to official firmware metadata and simulated installer tests. Check the exact target, ABI and board ID.
 
 ## 中文使用说明
 
@@ -27,7 +27,7 @@ OpenWrt 25.12.7 and ImmortalWrt 25.12.2 share one archive per ABI. Match both ta
 
 ### 1. 准备路由器，用 HTTPS 登录 LuCI
 
-- 目标为上表中的四种平台和上述两个固件版本。需要 LuCI、apk、fw4、procd、root 权限、至少 64 MiB 可用系统空间、正确的时间和可用的匹配软件源。仅有 opkg 的旧系统不能直接运行脚本。
+- 按上表核对平台和固件版本。需要 LuCI、apk、fw4、procd、root 权限、至少 64 MiB 可用系统空间、正确的时间和可用的匹配软件源。仅有 opkg 的旧系统不能直接运行脚本。
 - 电脑连到路由器的可信内网。下文以 `192.168.1.1` 为例，换成自己路由器的管理地址。先在 **系统 → 备份与升级** 备份系统。已有 strongSwan 或 xl2tpd 服务时先核对端口和配置。
 - 从外网连回家，需要能从公网访问的 IPv4。动态 IP 建议先配置 DDNS，让固定域名始终指向当前公网 IP。旁路由或上游有 NAT 时，固定 VPN 路由器的内网 IP，将上游 **UDP 500、4500** 转发到它。原生 ESP 还需要允许 IP 协议 50。不要向公网开放 UDP 1701 或 LuCI。运营商共享公网地址（CGNAT）可能无法接收入站连接。
 
@@ -41,13 +41,13 @@ OpenWrt 25.12.7 and ImmortalWrt 25.12.2 share one archive per ABI. Match both ta
 
 > 支持全新安装或从 4.0.0-r1 原地升级。升级前请备份，并阅读[共用 strongSwan 的凭据重载风险](docs/release.md)。
 
-在电脑的终端或 Windows PowerShell 输入 `ssh root@192.168.1.1`，核对主机指纹后输入路由器管理员密码。看到路由器的命令提示符后，粘贴下面一行。安装会联网下载依赖并重启 rpcd，请等到显示 `Installed 4.0.0-r2`。
+在电脑的终端或 Windows PowerShell 输入 `ssh root@192.168.1.1`，核对主机指纹后输入路由器管理员密码。先执行 `cat /etc/openwrt_release`、`uname -m` 和 `cat /tmp/sysinfo/board_name`。只有版本、目标和软件包架构都符合上表时才粘贴下面一行。报错中的 `/etc/openwrt_release` 是文件名，末尾不加句点。安装会联网下载依赖并重启 rpcd，请等到显示 `Installed 4.0.0-r2`。
 
 ```sh
-wget -O /tmp/ipsec-install.sh https://github.com/lisiimage/openwrt-ipsec-vpn-manager/releases/download/v4.0.0-r2/install.sh && echo '1e33c5290c44797a1da4fff2ec18b1b0ef5505afca2419e6eb6d347d25d594ae  /tmp/ipsec-install.sh' | sha256sum -c - && sh /tmp/ipsec-install.sh
+wget -O /tmp/ipsec-install.sh https://github.com/lisiimage/openwrt-ipsec-vpn-manager/releases/download/v4.0.0-r2.1/install.sh && echo '00ee67ef0bbbd487be9de70b578ae1ba38d2473a8080f8e39769e2dd1972b99e  /tmp/ipsec-install.sh' | sha256sum -c - && sh /tmp/ipsec-install.sh
 ```
 
-重新登录 HTTPS LuCI，打开 **VPN → IPsec VPN 管理**。看不到入口时强制刷新。脚本核对固件与目标后按 ABI 选择压缩包并校验固定 SHA-256。APK 未由发行版官方签名。无法访问 GitHub 时见文末本地安装。
+运行 `ubus list | grep '^ike[.]'`，确认有 `ike.setup`、`ike.manager` 和 `ike.compat`。重新登录 HTTPS LuCI，打开 **VPN → IPsec VPN 管理**。看不到入口时强制刷新。脚本核对固件与目标后按 ABI 选择压缩包并校验固定 SHA-256。APK 未由发行版官方签名。无法访问 GitHub 时见文末本地安装。
 
 ### 3. 为什么优先选 IKEv2
 
@@ -170,10 +170,10 @@ For a first installation, follow steps 1–5. Use step 6 only for clients that n
 
 > For fresh installs or upgrades from 4.0.0-r1. Back up first. When a managed CA changes or is removed, reloading credentials can drop VICI-only credentials from other services.
 
-Open Terminal or Windows PowerShell and run `ssh root@192.168.1.1`. Verify the host fingerprint, then enter the router administrator password. At the router prompt paste the following line. The script downloads dependencies and restarts rpcd. Wait for `Installed 4.0.0-r2`.
+Open Terminal or Windows PowerShell and run `ssh root@192.168.1.1`. Verify the host fingerprint, then enter the router administrator password. Run `cat /etc/openwrt_release`, `uname -m` and `cat /tmp/sysinfo/board_name`. Paste the following line only for an exact match in the release table. The script downloads dependencies and restarts rpcd. Wait for `Installed 4.0.0-r2`.
 
 ```sh
-wget -O /tmp/ipsec-install.sh https://github.com/lisiimage/openwrt-ipsec-vpn-manager/releases/download/v4.0.0-r2/install.sh && echo '1e33c5290c44797a1da4fff2ec18b1b0ef5505afca2419e6eb6d347d25d594ae  /tmp/ipsec-install.sh' | sha256sum -c - && sh /tmp/ipsec-install.sh
+wget -O /tmp/ipsec-install.sh https://github.com/lisiimage/openwrt-ipsec-vpn-manager/releases/download/v4.0.0-r2.1/install.sh && echo '00ee67ef0bbbd487be9de70b578ae1ba38d2473a8080f8e39769e2dd1972b99e  /tmp/ipsec-install.sh' | sha256sum -c - && sh /tmp/ipsec-install.sh
 ```
 
 Sign in again over HTTPS and open **VPN → IPsec VPN 管理**. Hard-refresh if needed. The installer verifies a pinned SHA-256 for the ABI-specific archive. The packages lack distribution signatures. See local installation below for offline transfer.

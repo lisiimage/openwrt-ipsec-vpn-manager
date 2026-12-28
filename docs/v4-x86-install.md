@@ -18,6 +18,7 @@ ssh root@192.168.1.1
 ```sh
 cat /etc/openwrt_release
 uname -m
+cat /tmp/sysinfo/board_name
 command -v apk
 date
 df -h / /tmp
@@ -29,10 +30,12 @@ df -h / /tmp
 |---|---|---|
 |x86_64|x86/64|x86_64|
 |ARM64|armsr/armv8|aarch64_generic|
+|树莓派 4B / Pi 4B (OpenWrt 25.12.7)|bcm27xx/bcm2711|aarch64_cortex-a72|
+|NanoPi R2S / R4S / R5S|rockchip/armv8|aarch64_generic|
 |ARMv7|armsr/armv7|arm_cortex-a15_neon-vfpv4|
 |MIPSLE|malta/le|mipsel_24kc|
 
-两种固件均在表中的 QEMU 平台验证。相同 CPU 大类或相同 ABI 不代表其他目标也受支持。请核对 `DISTRIB_ARCH`，并确认有 apk 路径。若只有 opkg、固件版本不同或系统已运行其他 IPsec 服务，请停在这里。此指南不覆盖定制固件和刷机。执行 `exit` 返回电脑终端。
+树莓派 4B 仅支持 OpenWrt 25.12.7，板名须为 `raspberrypi,4-model-b`。NanoPi 三款须为 `friendlyarm,nanopi-r2s`、`friendlyarm,nanopi-r4s` 或 `friendlyarm,nanopi-r5s`，两种固件均使用 aarch64_generic。以上设备的 `uname -m` 应为 `aarch64`。NanoPi 只验证了官方固件信息和安装器选包逻辑。若不匹配，请勿强装。老版本安装器不识别这些设备，请使用新版命令。手动下载前执行 `exit` 返回电脑终端。
 
 ## 2. 选择安装方式
 
@@ -40,10 +43,11 @@ df -h / /tmp
 
 ## 3. 在电脑下载并核验
 
-打开 [4.0.0-r2 下载页](https://github.com/lisiimage/openwrt-ipsec-vpn-manager/releases/tag/v4.0.0-r2)，在 Assets 下载对应文件。推荐下载 install.sh 或下表中一个压缩包，核验 SHA256SUMS。不要选 Source code。两个发行版共用下表，安装依赖时必须保留各自的匹配软件源。
+打开 [v4.0.0-r2.1 下载页](https://github.com/lisiimage/openwrt-ipsec-vpn-manager/releases/tag/v4.0.0-r2.1)，在 Assets 下载下表中对应的压缩包和 SHA256SUMS。单独下载 install.sh 仍需路由器访问 GitHub。不要选 Source code。树莓派包仅适用 OpenWrt，其余包两种发行版共用，安装依赖时必须保留各自的匹配软件源。
 
 |DISTRIB_ARCH|文件|SHA-256|
 |---|---|---|
+|aarch64_cortex-a72|`ikev2-manager-4.0.0-r2-aarch64_cortex-a72.tar.gz`|`47c85c1cf5bc8f4e423f4dcaa6741134e10ffe4cb12c6c49a0020030b7b8bddf`|
 |aarch64_generic|`ikev2-manager-4.0.0-r2-aarch64_generic.tar.gz`|`e33c832a0967ca97336f7dfb32f0be74a536a3491b2f313306a191bea62178eb`|
 |arm_cortex-a15_neon-vfpv4|`ikev2-manager-4.0.0-r2-arm_cortex-a15_neon-vfpv4.tar.gz`|`1c83fb555b1ed78a1087d2627c87e72dcbb4b4f0c7efa9ba12dae892d81de4f3`|
 |mipsel_24kc|`ikev2-manager-4.0.0-r2-mipsel_24kc.tar.gz`|`1b2b9af94f624e23f51d999279ffb797614d12f18905bc1fc1c7f19dc45c41c9`|
