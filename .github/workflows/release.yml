@@ -22,7 +22,7 @@ jobs:
   check:
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
         with:
           persist-credentials: false
       - run: |
@@ -42,7 +42,7 @@ jobs:
           git diff --check
           git diff > candidate.patch
       - if: github.event_name == 'workflow_dispatch'
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v5
         with:
           name: candidate
           path: candidate.patch
@@ -56,10 +56,10 @@ jobs:
       matrix:
         abi: [x86_64, aarch64_generic, aarch64_cortex-a72, arm_cortex-a15_neon-vfpv4, mipsel_24kc]
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
         with:
           persist-credentials: false
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v6
         with:
           name: candidate
       - run: |
@@ -67,10 +67,7 @@ jobs:
           sudo apt-get update -q
           sudo apt-get install -y build-essential clang flex bison gawk gettext libncurses-dev libssl-dev python3-setuptools rsync swig unzip zstd libelf-dev
           bash tools/build-sdk.sh "${{ matrix.abi }}"
-          if [ "${{ matrix.abi }}" = x86_64 ]; then
-            cp -L "$RUNNER_TEMP/sdk/staging_dir/host/bin/apk" builds/x86_64/apk
-          fi
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v5
         with:
           name: abi-${{ matrix.abi }}
           path: builds/
@@ -79,27 +76,28 @@ jobs:
     needs: build
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
         with:
           persist-credentials: false
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v6
         with:
           name: candidate
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v6
         with:
           pattern: abi-*
           merge-multiple: true
           path: builds
       - run: |
           git apply candidate.patch
-          chmod +x builds/x86_64/apk builds/*/install-v4.sh
-          PATH="$PWD/builds/x86_64:$PATH" sh tools/bundle-release.sh builds assets
+          bash tools/build-sdk.sh x86_64 extract-only
+          chmod +x builds/*/install-v4.sh
+          PATH="$RUNNER_TEMP/sdk/staging_dir/host/bin:$PATH" sh tools/bundle-release.sh builds assets
           python3 tests/release_installer.py assets
           python3 tools/release.py finish assets
           python3 tools/istore.py check --upstream
           git diff --check
           git diff > release.patch
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v5
         with:
           name: tested
           path: |
@@ -119,10 +117,10 @@ jobs:
     env:
       TAG: ${{ inputs.tag }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
         with:
           fetch-depth: 0
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v6
         with:
           name: tested
           path: tested
@@ -162,7 +160,7 @@ jobs:
     env:
       TAG: ${{ inputs.tag }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
         with:
           persist-credentials: false
       - name: Prepare App Hub update from the published tag
@@ -171,7 +169,7 @@ jobs:
         run: |
           python3 tools/istore.py prepare "$TAG" review --tests "GitHub Actions – five SDK builds, package hooks and simulated installer tests. No device tests in CI. $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
           git -C review/hub diff --cached --binary > review/update.patch
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v5
         with:
           name: istore-review
           path: |

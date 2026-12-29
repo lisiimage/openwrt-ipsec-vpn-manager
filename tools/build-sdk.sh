@@ -19,9 +19,11 @@ archive="openwrt-sdk-25.12.7-${target//\//-}_gcc-14.3.0_$suffix.Linux-x86_64.tar
   curl -fsSL --retry 4 "https://downloads.openwrt.org/releases/25.12.7/targets/$target/$archive" -o sdk.tar.zst
   echo "$hash  sdk.tar.zst" | sha256sum -c -
   tar --zstd -xf sdk.tar.zst --strip-components=1
+  if [ "${2:-}" = extract-only ]; then exit 0; fi
   ./scripts/feeds update base packages luci
   ./scripts/feeds install openssl strongswan xl2tpd luci-base rpcd firewall4 ucode jsonfilter ppp
   make defconfig
 )
+if [ "${2:-}" = extract-only ]; then exit 0; fi
 sh build.sh
 "$SDK/staging_dir/host/bin/apk" adbdump "$OUT_DIR"/ikev2-manager-core-*.apk | grep -Fx "  arch: $abi"
