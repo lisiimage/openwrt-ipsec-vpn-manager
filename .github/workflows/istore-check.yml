@@ -1,0 +1,16 @@
+name: iStore credential check
+on: workflow_dispatch
+permissions:
+  contents: read
+jobs:
+  verify:
+    if: github.ref == 'refs/heads/main' && github.repository == 'lisiimage/openwrt-ipsec-vpn-manager'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Verify iStore permissions without pushing or opening a PR
+        env:
+          GH_TOKEN: ${{ secrets.ISTORE_PR_TOKEN }}
+        run: bash tools/check-istore-token.sh

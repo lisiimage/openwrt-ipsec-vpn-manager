@@ -172,23 +172,37 @@ jobs:
       - uses: actions/upload-artifact@v5
         with:
           name: istore-review
+          overwrite: true
           path: |
             review/PR.md
             review/title.txt
             review/update.patch
-      - name: Open draft PR when cross-repository credentials are configured
+      - name: Open iStore draft PR
         env:
           GH_TOKEN: ${{ secrets.ISTORE_PR_TOKEN }}
         working-directory: review/hub
         run: |
-          if [ -z "$GH_TOKEN" ]; then
-            echo '未配置 ISTORE_PR_TOKEN，请下载 istore-review 人工提交。' >> "$GITHUB_STEP_SUMMARY"
+          bash "$GITHUB_WORKSPACE/tools/check-istore-token.sh"
+          branch="update/ikev2-manager-$TAG"
+          upstream=istoreos/istoreos-app-hub
+          existing=$(gh api "repos/$upstream/pulls?head=lisiimage:$branch&base=main&state=open" --jq '.[0].html_url // empty')
+          if [ -n "$existing" ]; then
+            echo "Already open: $existing" >> "$GITHUB_STEP_SUMMARY"
             exit 0
           fi
+          git fetch --unshallow origin main
           gh auth setup-git
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
           git commit -F ../title.txt
           git remote add fork https://github.com/lisiimage/istoreos-app-hub.git
-          git push fork HEAD
+          if git ls-remote --exit-code --heads fork "refs/heads/$branch" >/dev/null; then
+            git fetch fork "refs/heads/$branch"
+            git diff --exit-code --quiet HEAD FETCH_HEAD || {
+              echo '::error::Existing fork branch differs. Review it manually.'
+              exit 1
+            }
+          else
+            git push fork "HEAD:refs/heads/$branch"
+          fi
           gh pr create --draft --repo istoreos/istoreos-app-hub --base main --head "lisiimage:update/ikev2-manager-$TAG" --title "$(cat ../title.txt)" --body-file ../PR.md

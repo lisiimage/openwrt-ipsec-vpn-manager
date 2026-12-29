@@ -12,10 +12,19 @@ GitHub 标签去掉开头的 v，就是核心、LuCI、iStore 元包和安装脚
 
 只有决定发布时，才在确认栏填写 `PUBLISH`、一个空格和同一完整标签。正式运行会重新构建，检查 main 未变化、标签不存在、安装脚本和校验码匹配，生成提交摘要，推送版本提交与标签，上传草稿附件，再将 GitHub Release 公开。如果已经推送标签后上传失败，检查远端标签和草稿，手工补齐缺失附件，禁止覆盖现有标签。
 
-发布成功后，工作流从正式标签准备 iStore 更新，保留 App Hub 对旧版 OpenSSL 和 Linux UAPI 的兼容补丁。若需要同时修改这两个文件，先人工合并。工作流上传 istore-review，包含 update.patch、title.txt 和 PR.md。未配置凭据时，到此结束。可在最新 App Hub main 的干净副本运行 git apply --index 检查并应用补丁，再向上游申请合并。
+发布成功后，工作流从正式标签准备 iStore 更新，保留 App Hub 对旧版 OpenSSL 和 Linux UAPI 的兼容补丁。若需要同时修改这两个文件，先人工合并。工作流上传 istore-review，包含 update.patch、title.txt 和 PR.md。凭据缺失时保留补丁并标记商店任务失败。可在最新 App Hub main 的干净副本运行 git apply --index 检查并应用补丁，再向上游申请合并。
 
 若要自动发起草稿 PR，须在本仓库 Actions secrets 中配置 ISTORE_PR_TOKEN，能够向 lisiimage/istoreos-app-hub 的新分支推送并向 istoreos/istoreos-app-hub 创建 PR。请勿把令牌写入仓库。审核与商店发布由上游执行。商店步骤失败不会撤销已公开的 GitHub 版本，可用以下命令单独重新准备。
 
 ```sh
 python3 tools/istore.py prepare "$TAG" "dist/istore-$TAG" --tests "$TEST_RESULTS"
 ```
+
+
+## 检查 iStore 凭据
+
+在 GitHub Actions secrets 中保存专用的 classic PAT，仅选 public_repo，名称为 ISTORE_PR_TOKEN。此权限可以写入账号有权修改的公开仓库，请设置到期时间并定期轮换。不要复用日常登录令牌。
+
+在 Actions 选择 iStore credential check，使用 main 运行。检查只读取身份、令牌范围、fork 权限和上游可见性，不会创建分支、PR 或版本。上游是否接受 PR 仍以实际提交为准。
+
+若正式发布后的商店任务失败，修正凭据后在原运行页面选择 Re-run failed jobs。已有同名开放 PR 时跳过，已推送同名分支时核对内容，不会强推。
