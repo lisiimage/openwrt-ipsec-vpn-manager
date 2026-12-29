@@ -35,6 +35,19 @@ class Update(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "inconsistent"):
             store.versions(self.hub / store.APP)
 
+    def test_independent_upstream_revisions(self):
+        for pkg, revision in ((store.CORE, 5), (store.UI, 3), (store.META, 3)):
+            mk = self.hub / store.APP / pkg / "version.mk"
+            mk.write_text(f"PKG_VERSION:=4.0.0\nPKG_RELEASE:={revision}\n")
+        meta = self.hub / store.APP / store.META / "Makefile"
+        meta.write_text(meta.read_text().replace(f"PKG_RELEASE:={self.current[2]}", "PKG_RELEASE:=6"))
+        with self.assertRaisesRegex(ValueError, "inconsistent"):
+            store.versions(self.hub / store.APP)
+        prior = store.versions(self.hub / store.APP, upstream=True)
+        store.upgrade(prior, ("4.0.0", 7, 7))
+        with self.assertRaisesRegex(ValueError, "expected unified"):
+            store.upgrade(prior, ("4.0.1", 1, 1))
+
     def test_installer_mismatch(self):
         (self.tmp / "install.sh").write_text("version=0.0.0-r1\n")
         with patch.object(store, "run"), self.assertRaisesRegex(ValueError, "install.sh"):

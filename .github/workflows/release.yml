@@ -106,3 +106,91 @@ jobs:
             assets/
             release.patch
           if-no-files-found: error
+  publish:
+    needs: bundle
+    if: >-
+      github.event_name == 'workflow_dispatch' &&
+      github.ref == 'refs/heads/main' &&
+      github.repository == 'lisiimage/openwrt-ipsec-vpn-manager' &&
+      inputs.confirm == format('PUBLISH {0}', inputs.tag)
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    env:
+      TAG: ${{ inputs.tag }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/download-artifact@v4
+        with:
+          name: tested
+          path: tested
+      - name: Verify the exact release and reject stale runs
+        env:
+          CONFIRM: ${{ inputs.confirm }}
+        run: |
+          test "$CONFIRM" = "PUBLISH $TAG"
+          test "$(git rev-parse origin/main)" = "$GITHUB_SHA"
+          if git rev-parse --verify --quiet "refs/tags/$TAG"; then exit 1; fi
+          git apply --index tested/release.patch
+          git diff --cached --check
+          grep -Fx "release=$TAG" install.sh
+          cmp install.sh tested/assets/install.sh
+          (cd tested/assets && sha256sum -c SHA256SUMS)
+          python3 tools/istore.py check --upstream
+          python3 tests/release_installer.py tested/assets
+      - name: Publish only after verification
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          previous=$(gh release view --json tagName -q .tagName)
+          git log --format='- %s (%h)' "$previous..HEAD" > changes.txt
+          test -s changes.txt
+          { echo "# IPsec VPN Manager $TAG"; echo; cat changes.txt; } > docs/release.md
+          git add docs/release.md
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -m "Release $TAG"
+          git tag "$TAG"
+          git push --atomic origin HEAD:main "refs/tags/$TAG"
+          gh release create "$TAG" tested/assets/* --verify-tag --draft --title "IPsec VPN Manager $TAG" --notes-file changes.txt
+          gh release edit "$TAG" --draft=false --latest
+  istore:
+    needs: publish
+    runs-on: ubuntu-24.04
+    env:
+      TAG: ${{ inputs.tag }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Prepare App Hub update from the published tag
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python3 tools/istore.py prepare "$TAG" review --tests "GitHub Actions – five SDK builds, package hooks and simulated installer tests. No device tests in CI. $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+          git -C review/hub diff --cached --binary > review/update.patch
+      - uses: actions/upload-artifact@v4
+        with:
+          name: istore-review
+          path: |
+            review/PR.md
+            review/title.txt
+            review/update.patch
+      - name: Open draft PR when cross-repository credentials are configured
+        env:
+          GH_TOKEN: ${{ secrets.ISTORE_PR_TOKEN }}
+        working-directory: review/hub
+        run: |
+          if [ -z "$GH_TOKEN" ]; then
+            echo '未配置 ISTORE_PR_TOKEN，请下载 istore-review 人工提交。' >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          gh auth setup-git
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -F ../title.txt
+          git remote add fork https://github.com/lisiimage/istoreos-app-hub.git
+          git push fork HEAD
+          gh pr create --draft --repo istoreos/istoreos-app-hub --base main --head "lisiimage:update/ikev2-manager-$TAG" --title "$(cat ../title.txt)" --body-file ../PR.md

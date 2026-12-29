@@ -1,6 +1,7 @@
 """Check package versions and prepare a local iStore App Hub update."""
 # SPDX-License-Identifier: MIT
 import argparse
+import hashlib
 import json
 from pathlib import Path
 import re
@@ -97,6 +98,27 @@ def clone(repo, ref, dest):
         f"https://github.com/{repo}.git", dest)
 
 
+def preserve_compat(feed, hub):
+    # App Hub commits 22d0b2e9 and de3ebdc9 support older OpenWrt SDKs.
+    # Keep those fixes on later releases until the source trees converge.
+    for name, base, patched in (
+        ("crypto.c", "e3d0ad69e23f985b63847fdf6f9c16f43408522017a8f8c08de2a04956dc5f87",
+         "e4ae454ca6bfcc001d86aef3231d452c97b90b6e9ce0696a0c8e25a5c60732e2"),
+        ("ppp-disconnect.c", "64cbf050b495d6b85ca1c1ed2f7bfda322003194bcfa63cd87aa47293a3e9fef",
+         "dc2e3c91a94c5d09fcb4ef1e63e4fef8942b68859afa0de6cba7c3bfe1a63ecf"),
+    ):
+        rel = APP / CORE / "src" / name
+        local, remote = feed / rel, hub / rel
+        if local.read_bytes() == remote.read_bytes():
+            continue
+        if hashlib.sha256(remote.read_bytes()).hexdigest() == patched:
+            require(hashlib.sha256(local.read_bytes()).hexdigest() == base,
+                    f"merge App Hub compatibility fixes manually in {name}")
+            shutil.copyfile(remote, local)
+        elif hashlib.sha256(local.read_bytes()).hexdigest() == base:
+            raise ValueError(f"unexpected upstream change in {name}")
+
+
 def prepare(args, tmp, hub):
     tag = args.tag
     require(re.fullmatch(TAG, tag), "expected stable tag vX.Y.Z-rN")
@@ -113,21 +135,7 @@ def prepare(args, tmp, hub):
     new = check(src, tmp / "feed", tag)
     old = versions(hub / APP, upstream=True)
     upgrade(old, new)
-    if old == ("4.0.0", 5, 6):
-        # Keep upstream Linux UAPI and OpenSSL 1.1.1 fixes. Never silently
-        # discard new changes in either source when both sides have edited it.
-        import hashlib
-        for name, base in {
-            "crypto.c": "e3d0ad69e23f985b63847fdf6f9c16f43408522017a8f8c08de2a04956dc5f87",
-            "ppp-disconnect.c": "64cbf050b495d6b85ca1c1ed2f7bfda322003194bcfa63cd87aa47293a3e9fef",
-        }.items():
-            rel = APP / CORE / "src" / name
-            local = tmp / "feed" / rel
-            remote = hub / rel
-            require(local.read_bytes() == remote.read_bytes() or
-                    hashlib.sha256(local.read_bytes()).hexdigest() == base,
-                    f"merge App Hub compatibility fixes manually in {name}")
-            shutil.copyfile(remote, local)
+    preserve_compat(tmp / "feed", hub)
     branch = "update/ikev2-manager-" + tag
     run("git", "switch", "-c", branch, cwd=hub)
     for pkg in (CORE, UI, META):
@@ -183,6 +191,7 @@ def main():
             prepare(args, tmp, hub)
         else:
             upgrade(versions(hub / APP, upstream=True), new)
+            preserve_compat(tmp / "feed", hub)
             print("App Hub upgrade OK")
 
 

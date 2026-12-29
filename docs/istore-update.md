@@ -7,3 +7,15 @@ GitHub 标签去掉开头的 v，就是核心、LuCI、iStore 元包和安装脚
 试构建会在临时目录更新版本，核对商店上游，使用固定 SHA256 的 OpenWrt 25.12.7 SDK 编译五种架构，生成校验文件和安装脚本，模拟安装并更新 README 和安装教程。成功后从运行页面下载 tested，内含 assets 和源码差异 release.patch。试构建不会创建标签、发布、推送代码或提交 PR。模拟测试无法替代设备验证。
 
 本地离线检查用 python3 tools/istore.py check。正式候选版可追加 --upstream 检查上游；在已发布版本运行会被拒绝。构建机需要 Python 3.9+。ImmortalWrt 的独立上游包不随此流程修改。
+
+## 正式发布与商店申请
+
+只有决定发布时，才在确认栏填写 `PUBLISH`、一个空格和同一完整标签。正式运行会重新构建，检查 main 未变化、标签不存在、安装脚本和校验码匹配，生成提交摘要，推送版本提交与标签，上传草稿附件，再将 GitHub Release 公开。如果已经推送标签后上传失败，检查远端标签和草稿，手工补齐缺失附件，禁止覆盖现有标签。
+
+发布成功后，工作流从正式标签准备 iStore 更新，保留 App Hub 对旧版 OpenSSL 和 Linux UAPI 的兼容补丁。若需要同时修改这两个文件，先人工合并。工作流上传 istore-review，包含 update.patch、title.txt 和 PR.md。未配置凭据时，到此结束。可在最新 App Hub main 的干净副本运行 git apply --index 检查并应用补丁，再向上游申请合并。
+
+若要自动发起草稿 PR，须在本仓库 Actions secrets 中配置 ISTORE_PR_TOKEN，能够向 lisiimage/istoreos-app-hub 的新分支推送并向 istoreos/istoreos-app-hub 创建 PR。请勿把令牌写入仓库。审核与商店发布由上游执行。商店步骤失败不会撤销已公开的 GitHub 版本，可用以下命令单独重新准备。
+
+```sh
+python3 tools/istore.py prepare "$TAG" "dist/istore-$TAG" --tests "$TEST_RESULTS"
+```
