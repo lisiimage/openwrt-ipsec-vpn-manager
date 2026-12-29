@@ -35,7 +35,7 @@ def field(path, name, pattern, sep=":="):
     return lines[0].split("=", 1)[1]
 
 
-def versions(app):
+def versions(app, upstream=False):
     values = []
     for pkg in (CORE, UI, META):
         mk = app / pkg / "Makefile"
@@ -55,6 +55,9 @@ def versions(app):
             if pkg == UI:
                 field(mk, "EXTRA_DEPENDS", re.escape(CORE + " (=$(PKG_VERSION)-r$(PKG_RELEASE))"))
         values.append((v, int(r)))
+    # App Hub independently patched core and meta after v4.0.0-r3.
+    if upstream and values == [("4.0.0", 5), ("4.0.0", 3), ("4.0.0", 6)]:
+        return ("4.0.0", 5, 6)
     require(values[0] == values[1] and values[0][0] == values[2][0],
             f"inconsistent package versions: {values}")
     return (*values[0], values[2][1])
@@ -108,8 +111,23 @@ def prepare(args, tmp, hub):
     require(run("git", "rev-parse", "HEAD", cwd=src) ==
             run("git", "rev-parse", f"refs/tags/{tag}^{{commit}}", cwd=src), "tag mismatch")
     new = check(src, tmp / "feed", tag)
-    old = versions(hub / APP)
+    old = versions(hub / APP, upstream=True)
     upgrade(old, new)
+    if old == ("4.0.0", 5, 6):
+        # Keep upstream Linux UAPI and OpenSSL 1.1.1 fixes. Never silently
+        # discard new changes in either source when both sides have edited it.
+        import hashlib
+        for name, base in {
+            "crypto.c": "e3d0ad69e23f985b63847fdf6f9c16f43408522017a8f8c08de2a04956dc5f87",
+            "ppp-disconnect.c": "64cbf050b495d6b85ca1c1ed2f7bfda322003194bcfa63cd87aa47293a3e9fef",
+        }.items():
+            rel = APP / CORE / "src" / name
+            local = tmp / "feed" / rel
+            remote = hub / rel
+            require(local.read_bytes() == remote.read_bytes() or
+                    hashlib.sha256(local.read_bytes()).hexdigest() == base,
+                    f"merge App Hub compatibility fixes manually in {name}")
+            shutil.copyfile(remote, local)
     branch = "update/ikev2-manager-" + tag
     run("git", "switch", "-c", branch, cwd=hub)
     for pkg in (CORE, UI, META):
@@ -164,7 +182,7 @@ def main():
         if args.action == "prepare":
             prepare(args, tmp, hub)
         else:
-            upgrade(versions(hub / APP), new)
+            upgrade(versions(hub / APP, upstream=True), new)
             print("App Hub upgrade OK")
 
 
