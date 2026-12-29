@@ -1,18 +1,20 @@
 """Exercise release selection and integrity checks with local archives and mock apk."""
 import os
+import re
 from pathlib import Path
 import subprocess
 import sys
 import tempfile
 
 assets = Path(sys.argv[1]).resolve()
+app_version = re.search(r"^version=(.+)$", Path("install-v4.sh").read_text(), re.M)[1]
 with tempfile.TemporaryDirectory() as directory:
     work = Path(directory)
     release = work / "openwrt_release"
     for name, body in {
         "id": "echo 0",
         "uname": 'echo "$MACHINE"',
-        "wget": '[ "$3" = "https://github.com/lisiimage/openwrt-ipsec-vpn-manager/releases/download/v4.0.0-r3/$EXPECTED" ] && cp "$ASSETS/$EXPECTED" "$2"',
+        "wget": '[ "$3" = "https://github.com/lisiimage/openwrt-ipsec-vpn-manager/releases/download/v$VERSION/$EXPECTED" ] && cp "$ASSETS/$EXPECTED" "$2"',
         "apk": '''case "$1" in
           info) [ "$3" = luci-app-ikev2-manager ] && [ "$LEGACY" = yes ] ;;
           update) echo update ;;
@@ -39,9 +41,9 @@ sh local.sh "''')
         if corrupt:
             script = script.replace('[ "$(sha256sum bundle', 'echo x >>bundle.tar.gz\n[ "$(sha256sum bundle')
         result = subprocess.run(["/bin/sh", "-ec", script], cwd=work, text=True,
-            env=dict(PATH=f"{work}:/usr/bin:/bin:/sbin:/usr/sbin", ASSETS=str(assets),
+            env=dict(PATH=f"{work}:/usr/bin:/bin:/sbin:/usr/sbin", ASSETS=str(assets), VERSION=app_version,
                      MOCK_RELEASE=str(release), LEGACY=legacy, MACHINE=machine,
-                     EXPECTED=f"ikev2-manager-4.0.0-r3-{arch}.tar.gz"),
+                     EXPECTED=f"ikev2-manager-{app_version}-{arch}.tar.gz"),
             stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
         assert expected in result.stdout, result.stdout
         assert (result.returncode == 0) == (expected == "added"), result.stdout

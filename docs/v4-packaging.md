@@ -1,5 +1,7 @@
 # 4.0 正式版双包构建和商店对接
 
+维护者请参阅 [iStore 版本检查与更新 PR 流程](istore-update.md)。构建和打包需要 Python 3.9+。
+
 4.0.0-r3 面向提供 apk 的 OpenWrt SDK。版本在 [version.mk](../openwrt/version.mk) 同步定义。无需在路由器安装 Python。目标固件负责提供匹配内核的模块和运行依赖。未承诺 opkg 或任意第三方固件可用。
 
 ## 源码包布局

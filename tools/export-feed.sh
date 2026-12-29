@@ -14,15 +14,25 @@ if [ "${2:-}" = istore ]; then
     out="$out/apps/ikev2-manager"
     meta="$out/app-meta-ikev2-manager"
     mkdir -p "$meta"
-    cp openwrt/istore.mk "$meta/Makefile"
-    cp openwrt/version.mk LICENSE "$meta/"
+    release=$(sed -n 's/^PKG_RELEASE:=//p' openwrt/version.mk)
+    # Preserve the already shipped App Hub revision for this tag only.
+    if grep -Fxq 'PKG_VERSION:=4.0.0' openwrt/version.mk && [ "$release" = 3 ]; then
+        release=4
+    fi
+    case "$release" in ''|0*|*[!0-9]*) echo 'Invalid PKG_RELEASE' >&2; exit 1;; esac
+    # App Hub expects a literal release in the exported meta Makefile.
+    sed 's/$(ISTORE_RELEASE)/'"$release"'/g' openwrt/istore.mk >"$meta/Makefile"
+    grep -Fxq "PKG_RELEASE:=$release" "$meta/Makefile"
+    cp openwrt/version.mk "$meta/version.mk"
+    cp LICENSE "$meta/"
     install -m 644 openwrt/istore-logo.png "$meta/logo.png"
 fi
 core="$out/ikev2-manager-core"
 app="$out/luci-app-ikev2-manager"
 mkdir -p "$core/src" "$app/files"
 for d in "$core" "$app"; do
-    cp LICENSE openwrt/version.mk "$d/"
+    cp LICENSE "$d/"
+    cp openwrt/version.mk "$d/version.mk"
 done
 cp openwrt/Makefile "$core/"
 cp src/Makefile src/archive.c src/crypto.c src/ppp-disconnect.c "$core/src/"

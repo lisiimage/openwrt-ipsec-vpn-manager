@@ -13,6 +13,7 @@ sdk=$(cd "$SDK" && pwd)
     { echo 'Prepare SDK feeds and run make defconfig first' >&2; exit 1; }
 grep -qx 'CONFIG_USE_APK=y' "$sdk/.config" ||
     { echo 'This build helper targets apk SDKs' >&2; exit 1; }
+python3 tools/istore.py check
 dest="$sdk/package/ike-manager-local"
 if [ -e "$dest" ]; then
     echo "Use a fresh SDK package directory; already present: $dest" >&2
@@ -21,10 +22,10 @@ fi
 sh tools/export-feed.sh "$dest"
 trap 'rm -rf "$dest"' EXIT
 src=$PWD
-mkdir -p "${OUT_DIR:-dist/4.0.0}"
-out=$(cd "${OUT_DIR:-dist/4.0.0}" && pwd)
-version=$(sed -n 's/^PKG_VERSION:=//p' openwrt/version.mk)-r$(sed -n 's/^PKG_RELEASE:=//p' openwrt/version.mk)
-grep -Fxq "version=$version" install-v4.sh || { echo 'Installer version mismatch' >&2; exit 1; }
+pkg_version=$(sed -n 's/^PKG_VERSION:=//p' openwrt/version.mk)
+mkdir -p "${OUT_DIR:-dist/$pkg_version}"
+out=$(cd "${OUT_DIR:-dist/$pkg_version}" && pwd)
+version=$pkg_version-r$(sed -n 's/^PKG_RELEASE:=//p' openwrt/version.mk)
 cd "$sdk"
 for pkg in ikev2-manager-core luci-app-ikev2-manager; do
     sed -i "/^CONFIG_PACKAGE_$pkg=/d; /^# CONFIG_PACKAGE_$pkg is not set$/d" .config

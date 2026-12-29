@@ -1,0 +1,108 @@
+name: VPN build and release
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: '候选版本，例如 v4.0.0-r5'
+        type: string
+        required: true
+      confirm:
+        description: '留空只试构建。正式发布时填写 PUBLISH 加空格及完整标签'
+        type: string
+        required: false
+permissions:
+  contents: read
+concurrency:
+  group: vpn-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: |
+          python3 tools/istore.py check
+          python3 tests/istore_update.py
+          python3 tests/package_hooks.py
+          for f in build.sh install*.sh tools/*.sh; do bash -n "$f"; done
+      - if: github.event_name == 'workflow_dispatch'
+        env:
+          TAG: ${{ inputs.tag }}
+          CONFIRM: ${{ inputs.confirm }}
+        run: |
+          test "$GITHUB_REF" = refs/heads/main
+          test -z "$CONFIRM" || test "$CONFIRM" = "PUBLISH $TAG"
+          python3 tools/release.py stage "$TAG"
+          python3 tools/istore.py check --upstream
+          git diff --check
+          git diff > candidate.patch
+      - if: github.event_name == 'workflow_dispatch'
+        uses: actions/upload-artifact@v4
+        with:
+          name: candidate
+          path: candidate.patch
+  build:
+    needs: check
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 75
+    strategy:
+      fail-fast: false
+      matrix:
+        abi: [x86_64, aarch64_generic, aarch64_cortex-a72, arm_cortex-a15_neon-vfpv4, mipsel_24kc]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: candidate
+      - run: |
+          git apply candidate.patch
+          sudo apt-get update -q
+          sudo apt-get install -y build-essential clang flex bison gawk gettext libncurses-dev libssl-dev python3-setuptools rsync swig unzip zstd libelf-dev
+          bash tools/build-sdk.sh "${{ matrix.abi }}"
+          if [ "${{ matrix.abi }}" = x86_64 ]; then
+            cp -L "$RUNNER_TEMP/sdk/staging_dir/host/bin/apk" builds/x86_64/apk
+          fi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: abi-${{ matrix.abi }}
+          path: builds/
+          if-no-files-found: error
+  bundle:
+    needs: build
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: candidate
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: abi-*
+          merge-multiple: true
+          path: builds
+      - run: |
+          git apply candidate.patch
+          chmod +x builds/x86_64/apk builds/*/install-v4.sh
+          PATH="$PWD/builds/x86_64:$PATH" sh tools/bundle-release.sh builds assets
+          python3 tests/release_installer.py assets
+          python3 tools/release.py finish assets
+          python3 tools/istore.py check --upstream
+          git diff --check
+          git diff > release.patch
+      - uses: actions/upload-artifact@v4
+        with:
+          name: tested
+          path: |
+            assets/
+            release.patch
+          if-no-files-found: error

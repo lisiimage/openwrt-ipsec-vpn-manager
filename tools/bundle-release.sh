@@ -7,6 +7,7 @@ base=$(cd "$1" && pwd)
 mkdir "$2"
 out=$(cd "$2" && pwd)
 cd "$(dirname "$0")/.."
+python3 tools/istore.py check
 src=$PWD
 version=$(sed -n 's/^version=//p' install-v4.sh)
 grep -Fxq "version=$version" install.sh
