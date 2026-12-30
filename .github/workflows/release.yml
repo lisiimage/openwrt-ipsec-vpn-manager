@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: '候选版本，例如 v4.0.0-r7'
+        description: '候选版本，例如 v4.0.2-r7'
         type: string
         required: true
       confirm:
@@ -29,6 +29,11 @@ jobs:
           python3 tools/istore.py check
           python3 tests/istore_update.py
           python3 tests/package_hooks.py
+          sudo apt-get update -q
+          sudo apt-get install -y gettext
+          python3 tests/shared_sources.py
+          python3 tests/ui.py
+          python3 tests/setup_takeover_ui.py
           for f in build.sh install*.sh tools/*.sh; do bash -n "$f"; done
       - if: github.event_name == 'workflow_dispatch'
         env:

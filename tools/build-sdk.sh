@@ -27,3 +27,24 @@ archive="openwrt-sdk-25.12.7-${target//\//-}_gcc-14.3.0_$suffix.Linux-x86_64.tar
 if [ "${2:-}" = extract-only ]; then exit 0; fi
 sh build.sh
 "$SDK/staging_dir/host/bin/apk" adbdump "$OUT_DIR"/ikev2-manager-core-*.apk | grep -Fx "  arch: $abi"
+# Confirm that the installed APK contains the error module and compiled catalog.
+check_ui() {
+  "$SDK/staging_dir/host/bin/apk" adbdump "$1" > "$RUNNER_TEMP/ui.txt"
+  grep -F 'ike-errors.js' "$RUNNER_TEMP/ui.txt"
+  grep -F 'ikev2-manager.zh-cn.lmo' "$RUNNER_TEMP/ui.txt"
+}
+check_ui "$OUT_DIR"/luci-app-ikev2-manager-*.apk
+if [[ "$abi" == x86_64 ]]; then
+  # Rebuild the iStore UI with its desktop hooks. Do not mix it into release assets.
+  sh tools/export-feed.sh "$RUNNER_TEMP/hub" istore
+  ui=luci-app-ikev2-manager
+  mkdir -p "$SDK/package/ike-manager-local"
+  cp -R "$RUNNER_TEMP/hub/apps/ikev2-manager/"{ikev2-manager-core,"$ui"} "$SDK/package/ike-manager-local/"
+  cd "$SDK"
+  make "package/ike-manager-local/$ui/clean" V=s
+  make -j2 NO_DEPS=1 "package/ike-manager-local/$ui/compile" V=s
+  file=$(find bin/packages -name "$ui-*.apk" -type f)
+  test -f "$file"
+  check_ui "$file"
+  grep -F '30-ikev2-manager.json' "$RUNNER_TEMP/ui.txt"
+fi

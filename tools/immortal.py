@@ -46,6 +46,7 @@ def render(out, ref, archive):
                 mk = mk.replace("@" + k + "@", value)
             require(not re.search("@[A-Z]+@", mk), "unexpanded placeholder")
             (dest / "Makefile").write_text(mk)
+        dest = out / "luci" / PACKAGES["luci"][0]
         shutil.move(str(src / "www"), dest / "htdocs")
         shutil.move(str(src), dest / "root")
         pot = (ROOT / "po/templates/ikev2-manager.pot").read_text()
@@ -67,6 +68,7 @@ def review(out, repo, tag, preview):
         git("fetch", "-q", "--depth=1",
             f"https://github.com/immortalwrt/{repo}.git", ref)
         git("checkout", "-q", "FETCH_HEAD", "--", path)
+        require(not any(f.is_symlink() for f in (base / path).rglob("*")), "unexpected link in PR")
         commit = git("rev-parse", "FETCH_HEAD")
         if info["state"] == "open":
             require(commit == info["head"]["sha"], "PR changed during review")

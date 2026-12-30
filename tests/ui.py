@@ -1,5 +1,6 @@
 """Offline DOM smoke test with simulated LuCI methods, no production writes."""
 from pathlib import Path
+import shutil
 from luci_i18n import runtime
 import subprocess as sp,tempfile
 js=Path('root/www/luci-static/resources/view/ike-manager.js').read_text().replace("location.protocol==='https:'","true")
@@ -34,6 +35,6 @@ if(document.body.innerText.includes('192.0.2.13')&&document.querySelectorAll('se
 for lang in ('en', 'zh-cn'):
     with tempfile.TemporaryDirectory() as d:
         p=Path(d)/'test.html';p.write_text(html)
-        raw=sp.check_output(['/Applications/Google Chrome.app/Contents/MacOS/Google Chrome','--headless','--disable-background-networking','--disable-gpu','--no-first-run','--user-data-dir='+d+'/chrome','--dump-dom',p.as_uri()+'#'+lang],stderr=sp.DEVNULL,timeout=25).decode()
+        raw=sp.check_output([shutil.which('google-chrome') or '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome','--headless','--disable-background-networking','--disable-gpu','--no-first-run','--user-data-dir='+d+'/chrome','--dump-dom',p.as_uri()+'#'+lang],stderr=sp.DEVNULL,timeout=25).decode()
         assert '<body>UI-PASS' in raw,raw[:300]
         print('UI-PASS',lang)

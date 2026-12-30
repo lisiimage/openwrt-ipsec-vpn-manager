@@ -1,5 +1,6 @@
 """Exercise the setup page in an isolated DOM with a fake RPC transport."""
 from pathlib import Path
+import shutil
 from luci_i18n import runtime
 import subprocess
 import tempfile
@@ -51,7 +52,7 @@ for lang in ('en', 'zh-cn'):
     with tempfile.TemporaryDirectory() as d:
         page = Path(d)/'setup.html'
         page.write_text(html)
-        raw = subprocess.check_output(['/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
+        raw = subprocess.check_output([shutil.which('google-chrome') or '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
             '--headless','--disable-background-networking','--disable-gpu','--no-first-run',
             '--user-data-dir='+d+'/chrome','--dump-dom',page.as_uri()+'#'+lang],stderr=subprocess.DEVNULL,timeout=25).decode()
         assert '<body>PASS' in raw,raw[:400]

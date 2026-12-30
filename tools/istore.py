@@ -1,7 +1,6 @@
 """Check package versions and prepare a local iStore App Hub update."""
 # SPDX-License-Identifier: MIT
 import argparse
-import hashlib
 import json
 from pathlib import Path
 import re
@@ -99,24 +98,13 @@ def clone(repo, ref, dest):
 
 
 def preserve_compat(feed, hub):
-    # App Hub commits 22d0b2e9 and de3ebdc9 support older OpenWrt SDKs.
-    # Keep those fixes on later releases until the source trees converge.
-    for name, base, patched in (
-        ("crypto.c", "e3d0ad69e23f985b63847fdf6f9c16f43408522017a8f8c08de2a04956dc5f87",
-         "e4ae454ca6bfcc001d86aef3231d452c97b90b6e9ce0696a0c8e25a5c60732e2"),
-        ("ppp-disconnect.c", "64cbf050b495d6b85ca1c1ed2f7bfda322003194bcfa63cd87aa47293a3e9fef",
-         "dc2e3c91a94c5d09fcb4ef1e63e4fef8942b68859afa0de6cba7c3bfe1a63ecf"),
-    ):
+    # Never substitute upstream C files after the SDK has tested the source.
+    for name, markers in (("crypto.c", (b"generate_rsa_key", b"crl_lookup_serial")),
+                          ("ppp-disconnect.c", (b"__NR_pidfd_open", b"__NR_pidfd_send_signal"))):
         rel = APP / CORE / "src" / name
-        local, remote = feed / rel, hub / rel
-        if local.read_bytes() == remote.read_bytes():
-            continue
-        if hashlib.sha256(remote.read_bytes()).hexdigest() == patched:
-            require(hashlib.sha256(local.read_bytes()).hexdigest() == base,
-                    f"merge App Hub compatibility fixes manually in {name}")
-            shutil.copyfile(remote, local)
-        elif hashlib.sha256(local.read_bytes()).hexdigest() == base:
-            raise ValueError(f"unexpected upstream change in {name}")
+        local, remote = (feed / rel).read_bytes(), (hub / rel).read_bytes()
+        for marker in markers:
+            require(marker not in remote or marker in local, f"review upstream compatibility in {name}")
 
 
 def prepare(args, tmp, hub):
