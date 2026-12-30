@@ -30,14 +30,14 @@ jobs:
           echo "$RUNNER_TEMP/venv/bin" >> "$GITHUB_PATH"
       - name: Exercise disposable state and simulated services
         run: |
-          sh tests/run.sh
+          mkdir -p dist
+          make -C src
+          cp src/ike-archive src/ike-crypto dist/
+          WIZARD_AS_ROOT=1 sh tests/run.sh
           python3 tests/port_takeover.py > "$RUNNER_TEMP/port.uc"
           ucode "$RUNNER_TEMP/port.uc"
       - name: Exercise native helpers
         run: |
-          mkdir -p dist
-          make -C src
-          cp src/ike-archive src/ike-crypto dist/
           cc -Wall -Wextra -DSESSION_VERIFIER='"./sessions"' src/ppp-disconnect.c -o dist/test-ppp-disconnect
           python3 tests/native_archive.py
           python3 tests/native_pki.py

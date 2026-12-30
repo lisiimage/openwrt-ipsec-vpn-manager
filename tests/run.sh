@@ -14,4 +14,8 @@ python3 tests/reload.py
 python3 tests/validation.py
 python3 tests/lifecycle.py
 python3 tests/rpc.py
-python3 tests/wizard.py
+if [ "${WIZARD_AS_ROOT:-0}" = 1 ]; then
+    sudo env TEST_NATIVE_ARCHIVE=1 "$(command -v python3)" tests/wizard.py
+else
+    python3 tests/wizard.py
+fi
