@@ -77,7 +77,7 @@ class Update(unittest.TestCase):
 
         def fixture(repo, ref, src):
             src.mkdir()
-            for directory in ("tools", "openwrt", "src", "root"):
+            for directory in ("tools", "openwrt", "src", "root", "po"):
                 shutil.copytree(store.ROOT / directory, src / directory, symlinks=True,
                                 ignore=shutil.ignore_patterns("__pycache__", ".DS_Store"))
             shutil.copy(store.ROOT / "LICENSE", src)
