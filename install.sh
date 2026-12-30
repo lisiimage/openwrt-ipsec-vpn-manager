@@ -35,15 +35,15 @@ case "$platform" in
         ;;
 esac
 case "$platform" in
-    bcm27xx/bcm2711:aarch64_cortex-a72:aarch64) target=aarch64_cortex-a72; digest=e63a857d43898bb1e73405d5d2c36d5ef7763966f2aebf873654f673ba7a6dff ;;
-    rockchip/armv8:aarch64_generic:aarch64|armsr/armv8:aarch64_generic:aarch64) target=aarch64_generic; digest=c1f88895e25e0c25816f24f5eb386437baeaf6323afb103787566ed6b5d16cc8 ;;
-    armsr/armv7:arm_cortex-a15_neon-vfpv4:armv7l) target=arm_cortex-a15_neon-vfpv4; digest=abe7a45a8b33d11c44013ffb196a72c88330bfff98cc9e24b33e77aa4cd696ca ;;
-    malta/le:mipsel_24kc:mips) target=mipsel_24kc; digest=62c2bda2a5a2f727ec19e916e1f050659aaa42b14de3d72a8b781681a1694a67 ;;
-    x86/64:x86_64:x86_64) target=x86_64; digest=6e806ba8d5bc13266c286d8fc08c618cae4ee304ad13c5a80b3d3f4f4738635c ;;
+    bcm27xx/bcm2711:aarch64_cortex-a72:aarch64) target=aarch64_cortex-a72; digest=96783d9b3aaa9d5bdf070de7fe1ab6195a1c0c2ba76046c95d062c1480a2bdc0 ;;
+    rockchip/armv8:aarch64_generic:aarch64|armsr/armv8:aarch64_generic:aarch64) target=aarch64_generic; digest=a17bed7e09ea7e38cf85d880a2be73f98e7e360eeac4e60e4512b910237dc17d ;;
+    armsr/armv7:arm_cortex-a15_neon-vfpv4:armv7l) target=arm_cortex-a15_neon-vfpv4; digest=854af8e7b17ddee6945ffc9c4184e7a07a5e782e57b0f1cce033e3b07bb4ac2b ;;
+    malta/le:mipsel_24kc:mips) target=mipsel_24kc; digest=8e2732d20f74aae247d2fb0dbe45cb2b30ff33250d903ab61471ad6684ec6ad1 ;;
+    x86/64:x86_64:x86_64) target=x86_64; digest=72374d58cdc6b7a05b13416cf84ff00ed1b4801dc225ecd7bf4fcf5631bc2b14 ;;
     *) unsupported ;;
 esac
-version=4.0.0-r3
-release=v4.0.0-r3
+version=4.0.2-r7
+release=v4.0.2-r7
 work=$(mktemp -d /tmp/ike-install.XXXXXX)
 trap 'rm -rf "$work"' EXIT
 cd "$work"
