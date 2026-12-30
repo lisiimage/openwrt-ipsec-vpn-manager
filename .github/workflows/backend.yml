@@ -1,0 +1,44 @@
+name: Shared backend regression
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['src/**', 'root/usr/**', 'tests/**', '.github/workflows/backend.yml']
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Install Linux test dependencies
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y busybox libjson-c-dev libssl-dev libmd-dev
+          git init -q "$RUNNER_TEMP/ucode"
+          git -C "$RUNNER_TEMP/ucode" fetch --depth=1 https://github.com/jow-/ucode.git c26214c683b6b1ff3d2b1ec1a37a4796b456d7db
+          git -C "$RUNNER_TEMP/ucode" checkout -q FETCH_HEAD
+          cmake -S "$RUNNER_TEMP/ucode" -B "$RUNNER_TEMP/build" -DCMAKE_INSTALL_PREFIX=/usr
+          cmake --build "$RUNNER_TEMP/build" -j2
+          sudo cmake --install "$RUNNER_TEMP/build"
+          sudo ldconfig
+          python3 -m venv "$RUNNER_TEMP/venv"
+          "$RUNNER_TEMP/venv/bin/pip" install 'cryptography>=44,<48'
+          echo "$RUNNER_TEMP/venv/bin" >> "$GITHUB_PATH"
+      - name: Exercise disposable state and simulated services
+        run: |
+          sh tests/run.sh
+          python3 tests/port_takeover.py > "$RUNNER_TEMP/port.uc"
+          ucode "$RUNNER_TEMP/port.uc"
+      - name: Exercise native helpers
+        run: |
+          mkdir -p dist
+          make -C src
+          cp src/ike-archive src/ike-crypto dist/
+          cc -Wall -Wextra -DSESSION_VERIFIER='"./sessions"' src/ppp-disconnect.c -o dist/test-ppp-disconnect
+          python3 tests/native_archive.py
+          python3 tests/native_pki.py
+          python3 tests/native_ppp.py
