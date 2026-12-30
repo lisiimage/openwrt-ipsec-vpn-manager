@@ -1,0 +1,60 @@
+name: ImmortalWrt review only
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        type: string
+        required: true
+        description: '完整版本，例如 v4.0.2-r7。只生成审核材料。'
+      published:
+        type: boolean
+        default: false
+        description: '从已公开的正式标签重新生成材料'
+  workflow_call:
+    inputs:
+      tag:
+        required: true
+        type: string
+      published:
+        required: true
+        type: boolean
+permissions:
+  contents: read
+jobs:
+  prepare:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    env:
+      TAG: ${{ inputs.tag }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ inputs.published && format('refs/tags/{0}', inputs.tag) || github.sha }}
+          persist-credentials: false
+      - name: Validate shared translations
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y build-essential clang flex bison gawk gettext libncurses-dev libssl-dev python3-setuptools rsync swig unzip zstd libelf-dev
+          msgfmt --check -o /dev/null po/zh_Hans/ikev2-manager.po
+          msgcmp po/zh_Hans/ikev2-manager.po po/templates/ikev2-manager.pot
+          for f in root/www/luci-static/resources/{,view/}*.js; do node --check "$f"; done
+      - name: Prepare and check patches without writing upstream
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PUBLISHED: ${{ inputs.published }}
+        run: |
+          ref="$TAG"
+          if [ "$PUBLISHED" != true ]; then
+            python3 tools/release.py stage "$TAG"
+            python3 tools/istore.py check --upstream
+            ref=$(git rev-parse HEAD)
+          fi
+          python3 tools/immortal.py "$ref" review
+      - name: Compile both packages
+        run: bash tools/build-immortal.sh
+      - uses: actions/upload-artifact@v5
+        with:
+          name: immortal-review
+          path: review/
+          if-no-files-found: error

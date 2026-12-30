@@ -206,3 +206,11 @@ jobs:
             git push fork "HEAD:refs/heads/$branch"
           fi
           gh pr create --draft --repo istoreos/istoreos-app-hub --base main --head "lisiimage:update/ikev2-manager-$TAG" --title "$(cat ../title.txt)" --body-file ../PR.md
+  immortal:
+    needs: publish
+    permissions:
+      contents: read
+    uses: ./.github/workflows/immortal.yml
+    with:
+      tag: ${{ inputs.tag }}
+      published: true
