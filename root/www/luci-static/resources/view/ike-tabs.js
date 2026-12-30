@@ -2,9 +2,9 @@
 'require view';
 
 const pages=[
-    ['setup','初始化向导','ike-setup'],
-    ['manager','IKEv2 管理','ike-manager'],
-    ['compat','L2TP/Cisco IPsec管理','ike-compat']
+    ['setup',_('Setup wizard'),'ike-setup'],
+    ['manager',_('IKEv2 management'),'ike-manager'],
+    ['compat',_('L2TP and Cisco IPsec'),'ike-compat']
 ];
 const message=value=>document.createTextNode(value);
 return view.extend({
@@ -30,7 +30,7 @@ return view.extend({
                 return;
             }
             tab.loading=true;
-            pane.replaceChildren(message('正在加载…'));
+            pane.replaceChildren(message(_('Loading…')));
             try{
                 const module=await L.require('view.'+tab.path);
                 const data=tab.key==='setup'&&initial?initial:await module.load();
@@ -39,9 +39,9 @@ return view.extend({
                 pane.replaceChildren(panel);
                 tab.ready=true;
             }catch(e){
-                pane.replaceChildren(message('加载失败，请重试。 '),E('button',{
+                pane.replaceChildren(message(_('Unable to load.') + ' '),E('button',{
                     type:'button',class:'btn',click:()=>mount(tab)
-                },[message('重新加载')]));
+                },[message(_('Retry'))]));
             }finally{tab.loading=false;}
         }
         function show(){

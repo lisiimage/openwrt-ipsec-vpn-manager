@@ -1,0 +1,1947 @@
+msgid ""
+msgstr ""
+"Project-Id-Version: luci-app-ikev2-manager\n"
+"PO-Revision-Date: 2026-12-30 10:58+0800\n"
+"Last-Translator: IPsec VPN Manager contributors\n"
+"Language-Team: Chinese (Simplified)\n"
+"Language: zh_CN\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+#: root/www/luci-static/resources/view/ike-setup.js:137
+msgid "%s (fixed)"
+msgstr "%s（固定）"
+
+#: root/www/luci-static/resources/ike-errors.js:193
+msgid ""
+"%s System xl2tpd rollback unconfirmed. Check the service, startup settings "
+"and UDP 1701."
+msgstr "%s；系统 xl2tpd 回滚未确认，请检查服务、自启和 UDP 1701。"
+
+#: root/www/luci-static/resources/ike-errors.js:192
+msgid "%s System xl2tpd was restored to its previous state."
+msgstr "%s；已恢复系统 xl2tpd 原状态。"
+
+#: root/www/luci-static/resources/view/ike-setup.js:115
+msgid "%s · Check"
+msgstr "%s · 请核对"
+
+#: root/www/luci-static/resources/view/ike-setup.js:198
+msgid "1 · Protocols"
+msgstr "1 · 选择协议"
+
+#: root/www/luci-static/resources/view/ike-setup.js:200
+msgid "2 · Client access"
+msgstr "2 · 客户端访问"
+
+#: root/www/luci-static/resources/view/ike-setup.js:206
+msgid "3 · Shared access"
+msgstr "3 · 共享访问设置"
+
+#: root/www/luci-static/resources/view/ike-compat.js:81
+#: root/www/luci-static/resources/view/ike-compat.js:138
+#: root/www/luci-static/resources/view/ike-manager.js:117
+#: root/www/luci-static/resources/view/ike-manager.js:138
+msgid "Actions"
+msgstr "操作"
+
+#: root/www/luci-static/resources/view/ike-compat.js:80
+#: root/www/luci-static/resources/view/ike-manager.js:112
+msgid "Active sessions"
+msgstr "在线会话"
+
+#: root/www/luci-static/resources/ike-errors.js:144
+msgid ""
+"Add an authorized user first. Disable the protocol before removing its last "
+"user."
+msgstr "请先添加授权用户，移除最后一名用户前请先关闭协议"
+
+#: root/www/luci-static/resources/view/ike-manager.js:180
+msgid "Add device"
+msgstr "新增设备"
+
+#: root/www/luci-static/resources/view/ike-compat.js:118
+#: root/www/luci-static/resources/view/ike-compat.js:131
+msgid "Add user"
+msgstr "新增用户"
+
+#: root/www/luci-static/resources/view/ike-setup.js:180
+msgid "Additional DNS servers (space-separated)"
+msgstr "其他 DNS 服务器（空格分隔）"
+
+#: root/www/luci-static/resources/ike-errors.js:154
+msgid "Additional listening address is not local."
+msgstr "额外监听地址不在本机"
+
+#: root/www/luci-static/resources/view/ike-manager.js:141
+msgid "Address pool"
+msgstr "地址池"
+
+#: root/www/luci-static/resources/ike-errors.js:150
+msgid "Address pool overlaps an existing route"
+msgstr "地址池与现有路由重叠"
+
+#: root/www/luci-static/resources/ike-errors.js:145
+msgid "Address pools overlap"
+msgstr "地址池重叠"
+
+#: root/www/luci-static/resources/view/ike-setup.js:132
+msgid "Address type"
+msgstr "地址类型"
+
+#: root/www/luci-static/resources/view/ike-setup.js:157
+msgid "Advanced settings"
+msgstr "高级设置"
+
+#: root/www/luci-static/resources/ike-errors.js:169
+msgid "Advanced settings too large"
+msgstr "高级设置过长"
+
+#: root/www/luci-static/resources/view/ike-compat.js:145
+msgid ""
+"All protocols share the listener, DNS and outbound interface. Select a "
+"device to follow IP changes. Use separate private /24 networks. Set access "
+"and routing in the setup wizard."
+msgstr "所有协议共用监听地址、DNS 和出口接口。选择设备可自动跟随 IP 变化。各地址池请使用不同的私有 /24 子网。访问权限和路由在初始化向导中设置。"
+
+#: root/www/luci-static/resources/view/ike-compat.js:117
+msgid "Allow L2TP"
+msgstr "允许 L2TP"
+
+#: root/www/luci-static/resources/view/ike-compat.js:117
+msgid "Allow XAuth"
+msgstr "允许 XAuth"
+
+#: root/www/luci-static/resources/view/ike-compat.js:136
+msgid "Allowed"
+msgstr "允许"
+
+#: root/www/luci-static/resources/ike-errors.js:38
+msgid "Already initialized. Cannot overwrite."
+msgstr "已初始化，禁止覆盖"
+
+#: root/www/luci-static/resources/view/ike-compat.js:140
+msgid "Already set. Leave blank to keep it."
+msgstr "已设置，留空保留原值。"
+
+#: root/www/luci-static/resources/view/ike-setup.js:172
+msgid "Also listen on"
+msgstr "额外监听地址"
+
+#: root/www/luci-static/resources/ike-errors.js:177
+msgid "Another process is using UDP 1701."
+msgstr "UDP 1701 已被其他进程占用"
+
+#: root/www/luci-static/resources/view/ike-setup.js:238
+msgid "Apply"
+msgstr "确认应用"
+
+#: root/www/luci-static/resources/view/ike-compat.js:147
+msgid "Apply connection settings"
+msgstr "应用连接设置"
+
+#: root/www/luci-static/resources/view/ike-setup.js:244
+msgid "Applying settings"
+msgstr "正在应用配置"
+
+#: root/www/luci-static/resources/ike-errors.js:121
+msgid "Archive exceeds 16 MiB"
+msgstr "归档超出 16 MiB"
+
+#: root/www/luci-static/resources/view/ike-compat.js:116
+msgid "At least 12 characters"
+msgstr "至少 12 个字符"
+
+#: root/www/luci-static/resources/view/ike-compat.js:140
+msgid "At least 24 characters"
+msgstr "至少 24 个字符"
+
+#: root/www/luci-static/resources/ike-errors.js:139
+msgid "At most 128 users are allowed."
+msgstr "最多允许 128 名用户"
+
+#: root/www/luci-static/resources/ike-errors.js:137
+msgid "At most eight additional DNS addresses are allowed."
+msgstr "最多 8 个额外 DNS 地址"
+
+#: root/www/luci-static/resources/view/ike-manager.js:167
+msgid "Automatically renew when fewer than two days remain."
+msgstr "剩余有效期不足两天时自动续期。"
+
+#: root/www/luci-static/resources/view/ike-manager.js:180
+msgid "Back up all protocols"
+msgstr "备份所有协议"
+
+#: root/www/luci-static/resources/view/ike-setup.js:110
+msgid "Backup"
+msgstr "备份"
+
+#: root/www/luci-static/resources/view/ike-setup.js:106
+msgid "Backup all"
+msgstr "全部备份"
+
+#: root/www/luci-static/resources/ike-errors.js:126
+msgid "Backup changed after preview"
+msgstr "预览后备份文件已变化"
+
+#: root/www/luci-static/resources/ike-errors.js:122
+msgid "Backup encryption failed"
+msgstr "加密备份失败"
+
+#: root/www/luci-static/resources/view/ike-manager.js:140
+msgid "CA validity"
+msgstr "CA 有效期"
+
+#: root/www/luci-static/resources/view/ike-manager.js:150
+msgid ""
+"CRL loading is unconfirmed. Revoked certificates may still work. The "
+"maintenance service will retry."
+msgstr "尚未确认 CRL 是否加载成功，已吊销的证书可能仍可使用。维护服务将重试。"
+
+#: root/www/luci-static/resources/view/ike-manager.js:113
+msgid "CRL number"
+msgstr "CRL 编号"
+
+#: root/www/luci-static/resources/view/ike-compat.js:61
+#: root/www/luci-static/resources/view/ike-compat.js:121
+#: root/www/luci-static/resources/view/ike-compat.js:129
+#: root/www/luci-static/resources/view/ike-compat.js:135
+#: root/www/luci-static/resources/view/ike-setup.js:90
+#: root/www/luci-static/resources/view/ike-setup.js:243
+msgid "Cancel"
+msgstr "取消"
+
+#: root/www/luci-static/resources/view/ike-manager.js:139
+msgid "Certificate and network settings"
+msgstr "证书和网络设置"
+
+#: root/www/luci-static/resources/ike-errors.js:58
+msgid "Certificate database too large"
+msgstr "证书数据库过大"
+
+#: root/www/luci-static/resources/view/ike-manager.js:51
+#: root/www/luci-static/resources/view/ike-manager.js:64
+msgid "Certificate issuer unreachable"
+msgstr "无法连接证书签发服务"
+
+#: root/www/luci-static/resources/view/ike-manager.js:143
+msgid "Certificate operations · UTC"
+msgstr "证书操作 · UTC"
+
+#: root/www/luci-static/resources/ike-errors.js:49
+msgid "Certificate processing failed"
+msgstr "证书处理失败"
+
+#: root/www/luci-static/resources/view/ike-manager.js:138
+msgid "Certificate status"
+msgstr "证书状态"
+
+#: root/www/luci-static/resources/view/ike-setup.js:87
+msgid "Certificates %s · CRL #%s · Revoked %s · Accounts %s"
+msgstr "证书 %s · CRL #%s · 已吊销 %s · 账户 %s"
+
+#: root/www/luci-static/resources/view/ike-setup.js:127
+msgid "Change via IKEv2 certificate renewal"
+msgstr "通过 IKEv2 证书换发修改"
+
+#: root/www/luci-static/resources/view/ike-setup.js:241
+msgid "Changes may disconnect VPN clients."
+msgstr "应用后可能断开 VPN 客户端连接。"
+
+#: root/www/luci-static/resources/ike-errors.js:155
+msgid "Check HomeProxy ports and mark."
+msgstr "请核对 HomeProxy 的端口和 mark"
+
+#: root/www/luci-static/resources/ike-errors.js:23
+msgid ""
+"Check and disable automatic startup of the standalone xl2tpd service first."
+msgstr "请先检查并停用独立 xl2tpd 自启"
+
+#: root/www/luci-static/resources/view/ike-manager.js:167
+msgid "Check and load CRL"
+msgstr "检查并加载 CRL"
+
+#: root/www/luci-static/resources/view/ike-setup.js:219
+msgid "Check interfaces and DNS"
+msgstr "请核对接口和 DNS 设置"
+
+#: root/www/luci-static/resources/view/ike-setup.js:216
+msgid "Check server address and type"
+msgstr "请核对服务器地址和地址类型"
+
+#: root/www/luci-static/resources/view/ike-setup.js:236
+msgid ""
+"Check that no other service needs L2TP. Continuing stops the system instance "
+"and disables it at startup so this app can manage L2TP. If applying the "
+"settings fails, the app will try to restore the previous state."
+msgstr "请确认没有其他 L2TP 业务。继续将停用系统实例及其开机自启，由插件管理 L2TP。应用失败时将尝试恢复原状态。"
+
+#: root/www/luci-static/resources/view/ike-compat.js:129
+msgid ""
+"Check that no other service uses xl2tpd. This stops the system instance and "
+"disables it at startup."
+msgstr "请确认没有其他服务使用 xl2tpd。此操作将停止系统实例并禁用其开机自启。"
+
+#: root/www/luci-static/resources/ike-errors.js:64
+msgid "Check the clock, CRL signature and revocation list version."
+msgstr "请检查系统时间、CRL 签名和吊销列表版本"
+
+#: root/www/luci-static/resources/view/ike-compat.js:141
+msgid "Client DNS"
+msgstr "客户端 DNS"
+
+#: root/www/luci-static/resources/view/ike-manager.js:138
+msgid "Client certificates"
+msgstr "客户端证书"
+
+#: root/www/luci-static/resources/view/ike-setup.js:74
+msgid "Close"
+msgstr "关闭"
+
+#: root/www/luci-static/resources/ike-errors.js:187
+msgid "Command failed: %s"
+msgstr "命令执行失败：%s"
+
+#: root/www/luci-static/resources/ike-errors.js:91
+msgid "Command output too large"
+msgstr "命令输出过大"
+
+#: root/www/luci-static/resources/ike-errors.js:27
+msgid "Configuration file too large"
+msgstr "配置文件过大"
+
+#: root/www/luci-static/resources/ike-errors.js:102
+msgid "Configuration file write incomplete"
+msgstr "配置文件写入不完整"
+
+#: root/www/luci-static/resources/ike-errors.js:160
+msgid "Configuration or network status too large"
+msgstr "配置或网络状态过大"
+
+#: root/www/luci-static/resources/view/ike-setup.js:239
+msgid "Confirm"
+msgstr "确认"
+
+#: root/www/luci-static/resources/view/ike-compat.js:129
+msgid "Confirm and disable"
+msgstr "确认停用"
+
+#: root/www/luci-static/resources/view/ike-compat.js:135
+#: root/www/luci-static/resources/view/ike-manager.js:127
+msgid "Confirm deletion"
+msgstr "确认删除"
+
+#: root/www/luci-static/resources/view/ike-compat.js:61
+#: root/www/luci-static/resources/view/ike-manager.js:118
+msgid "Confirm disconnection"
+msgstr "确认断开"
+
+#: root/www/luci-static/resources/view/ike-manager.js:164
+msgid "Confirm import"
+msgstr "确认导入"
+
+#: root/www/luci-static/resources/view/ike-manager.js:160
+msgid "Confirm offline import"
+msgstr "确认离线导入"
+
+#: root/www/luci-static/resources/view/ike-manager.js:179
+msgid "Confirm replacement"
+msgstr "确认更换"
+
+#: root/www/luci-static/resources/view/ike-manager.js:131
+msgid "Confirm revocation"
+msgstr "确认吊销"
+
+#: root/www/luci-static/resources/view/ike-compat.js:81
+#: root/www/luci-static/resources/view/ike-manager.js:117
+msgid "Connected for"
+msgstr "在线时间"
+
+#: root/www/luci-static/resources/view/ike-manager.js:138
+msgid "Connection"
+msgstr "连接状态"
+
+#: root/www/luci-static/resources/view/ike-compat.js:148
+msgid "Connection help and logs"
+msgstr "连接帮助和日志"
+
+#: root/www/luci-static/resources/view/ike-compat.js:144
+msgid "Connection settings"
+msgstr "连接设置"
+
+#: root/www/luci-static/resources/view/ike-manager.js:155
+msgid "Create CA and server certificate"
+msgstr "创建 CA 和服务器证书"
+
+#: root/www/luci-static/resources/view/ike-manager.js:181
+msgid "Create encrypted backup"
+msgstr "创建加密备份"
+
+#: root/www/luci-static/resources/ike-errors.js:84
+msgid "Credential rollback unconfirmed. Check strongSwan."
+msgstr "凭据回滚未确认，请检查 strongSwan"
+
+#: root/www/luci-static/resources/view/ike-manager.js:139
+msgid "Current value"
+msgstr "当前值"
+
+#: root/www/luci-static/resources/ike-errors.js:67
+msgid ""
+"Database saved. Check strongSwan and refresh the CRL to confirm loading."
+msgstr "数据库已保存，strongSwan 加载未确认，请检查服务后重试刷新 CRL"
+
+#: root/www/luci-static/resources/ike-errors.js:59
+msgid "Database written. Refresh to verify persistent storage."
+msgstr "数据库已写入，请刷新核对持久化状态"
+
+#: root/www/luci-static/resources/view/ike-compat.js:134
+#: root/www/luci-static/resources/view/ike-manager.js:127
+msgid "Delete"
+msgstr "删除"
+
+#: root/www/luci-static/resources/view/ike-manager.js:127
+msgid "Delete %s"
+msgstr "删除 %s"
+
+#: root/www/luci-static/resources/view/ike-compat.js:135
+msgid "Delete %s?"
+msgstr "确定删除 %s 吗？"
+
+#: root/www/luci-static/resources/view/ike-compat.js:134
+msgid "Delete user"
+msgstr "删除用户"
+
+#: root/www/luci-static/resources/view/ike-compat.js:136
+msgid "Denied"
+msgstr "拒绝"
+
+#: root/www/luci-static/resources/view/ike-manager.js:138
+#: root/www/luci-static/resources/view/ike-manager.js:163
+msgid "Device"
+msgstr "设备"
+
+#: root/www/luci-static/resources/ike-errors.js:60
+msgid "Device name already in use"
+msgstr "设备名已使用"
+
+#: root/www/luci-static/resources/view/ike-manager.js:131
+msgid "Device name does not match"
+msgstr "设备名称不匹配"
+
+#: root/www/luci-static/resources/view/ike-manager.js:161
+msgid "Devices: %s"
+msgstr "设备：%s"
+
+#: root/www/luci-static/resources/view/ike-compat.js:120
+msgid ""
+"Disable both protocols to deactivate this user. Changing the password or "
+"revoking access disconnects affected sessions."
+msgstr "同时禁用两种协议即可停用此用户。修改密码或撤销权限会断开受影响的会话。"
+
+#: root/www/luci-static/resources/view/ike-compat.js:129
+msgid "Disable system xl2tpd"
+msgstr "停用系统 xl2tpd"
+
+#: root/www/luci-static/resources/view/ike-manager.js:112
+msgid "Disabled"
+msgstr "未启用"
+
+#: root/www/luci-static/resources/view/ike-compat.js:86
+#: root/www/luci-static/resources/view/ike-manager.js:118
+msgid "Disconnect"
+msgstr "断开"
+
+#: root/www/luci-static/resources/view/ike-compat.js:60
+msgid "Disconnect %s via %s (%s → %s)? The device can reconnect."
+msgstr "确定断开 %s 通过 %s 建立的连接（%s → %s）吗？设备可以重新连接。"
+
+#: root/www/luci-static/resources/view/ike-manager.js:118
+msgid "Disconnect %s? The device can reconnect."
+msgstr "确定断开 %s 吗？设备可以重新连接。"
+
+#: root/www/luci-static/resources/view/ike-compat.js:59
+#: root/www/luci-static/resources/view/ike-manager.js:118
+msgid "Disconnect session"
+msgstr "断开会话"
+
+#: root/www/luci-static/resources/ike-errors.js:166
+#: root/www/luci-static/resources/view/ike-compat.js:66
+msgid "Disconnection unconfirmed"
+msgstr "断开未确认"
+
+#: root/www/luci-static/resources/ike-errors.js:106
+msgid "Disconnection unconfirmed. Refresh the list."
+msgstr "断开未确认，请刷新"
+
+#: root/www/luci-static/resources/view/ike-setup.js:121
+msgid "Domain (DDNS)"
+msgstr "域名（DDNS）"
+
+#: root/www/luci-static/resources/view/ike-manager.js:154
+msgid "Domain or static public IPv4 address"
+msgstr "域名或固定公网 IPv4 地址"
+
+#: root/www/luci-static/resources/view/ike-setup.js:251
+msgid "Done"
+msgstr "完成"
+
+#: root/www/luci-static/resources/view/ike-manager.js:81
+msgid "Download backup"
+msgstr "下载备份"
+
+#: root/www/luci-static/resources/view/ike-manager.js:83
+msgid "Download client profile"
+msgstr "下载客户端配置"
+
+#: root/www/luci-static/resources/view/ike-setup.js:69
+msgid "Download encrypted backup"
+msgstr "下载加密备份"
+
+#: root/www/luci-static/resources/view/ike-manager.js:81
+msgid "Download encrypted profile"
+msgstr "下载加密配置文件"
+
+#: root/www/luci-static/resources/view/ike-manager.js:79
+msgid "Download the encrypted backup. Store the recovery key separately."
+msgstr "请下载加密备份并单独保管恢复密钥。"
+
+#: root/www/luci-static/resources/view/ike-compat.js:134
+msgid "Edit"
+msgstr "编辑"
+
+#: root/www/luci-static/resources/view/ike-compat.js:118
+msgid "Edit user"
+msgstr "编辑用户"
+
+#: root/www/luci-static/resources/view/ike-compat.js:139
+msgid "Enable Cisco IPsec XAuth"
+msgstr "启用 Cisco IPsec XAuth"
+
+#: root/www/luci-static/resources/view/ike-setup.js:178
+msgid ""
+"Enable HomeProxy with Redirect TCP and TProxy UDP and allow Internet and LAN "
+"access. These settings only match ports and marks."
+msgstr "请启用 HomeProxy，TCP 选择 Redirect，UDP 选择 TProxy，并允许访问互联网和局域网。此处设置仅用于匹配端口和标记。"
+
+#: root/www/luci-static/resources/view/ike-compat.js:139
+msgid "Enable L2TP/IPsec"
+msgstr "启用 L2TP/IPsec"
+
+#: root/www/luci-static/resources/view/ike-manager.js:180
+msgid "Encrypted backup"
+msgstr "加密备份"
+
+#: root/www/luci-static/resources/view/ike-manager.js:130
+msgid "Enter %s to confirm. Existing sessions will stay connected."
+msgstr "请输入 %s 确认。现有会话将保持连接。"
+
+#: root/www/luci-static/resources/view/ike-manager.js:172
+#: root/www/luci-static/resources/view/ike-manager.js:179
+msgid "Enter a domain or static public IPv4 address."
+msgstr "请填写域名或固定公网 IPv4。"
+
+#: root/www/luci-static/resources/ike-errors.js:75
+msgid "Enter a static public IPv4 address."
+msgstr "请填写固定公网 IPv4"
+
+#: root/www/luci-static/resources/ike-errors.js:130
+msgid "Enter a valid /24 network address."
+msgstr "请输入有效的 /24 网络地址"
+
+#: root/www/luci-static/resources/ike-errors.js:127
+msgid "Enter a valid IPv4 address."
+msgstr "请填写有效 IPv4 地址"
+
+#: root/www/luci-static/resources/view/ike-setup.js:226
+msgid "Enter both IPv4 endpoints"
+msgstr "请同时填写 IPv4 起止地址"
+
+#: root/www/luci-static/resources/ike-errors.js:73
+msgid "Enter the fully qualified server domain name."
+msgstr "请输入完整服务器域名"
+
+#: root/www/luci-static/resources/ike-errors.js:18
+msgid "Existing settings detected or system service disabled. No changes made."
+msgstr "检测到现有配置或系统服务未启用，未更改"
+
+#: root/www/luci-static/resources/view/ike-manager.js:135
+msgid "Expired"
+msgstr "已过期"
+
+#: root/www/luci-static/resources/view/ike-manager.js:138
+msgid "Expires"
+msgstr "到期时间"
+
+#: root/www/luci-static/resources/view/ike-manager.js:135
+msgid "Expires soon"
+msgstr "即将过期"
+
+#: root/www/luci-static/resources/view/ike-manager.js:122
+msgid "Export"
+msgstr "导出"
+
+#: root/www/luci-static/resources/view/ike-manager.js:101
+msgid "Export %s"
+msgstr "导出 %s"
+
+#: root/www/luci-static/resources/view/ike-manager.js:175
+msgid "Export and reinstall client profiles."
+msgstr "请重新导出并安装客户端配置文件"
+
+#: root/www/luci-static/resources/view/ike-manager.js:99
+msgid ""
+"Export the profile for %s with its existing private key. Give it only to the "
+"device owner."
+msgstr "使用现有私钥为 %s 导出配置文件。请仅交给设备所有者。"
+
+#: root/www/luci-static/resources/ike-errors.js:54
+msgid "Export unavailable"
+msgstr "不可导出"
+
+#: root/www/luci-static/resources/view/ike-manager.js:163
+msgid "Exportable"
+msgstr "可导出"
+
+#: root/www/luci-static/resources/ike-errors.js:117
+msgid "File too large or chunks uploaded out of order"
+msgstr "文件过大或上传顺序错误"
+
+#: root/www/luci-static/resources/ike-errors.js:34
+msgid "Files changed after preview"
+msgstr "预览后文件已变化"
+
+#: root/www/luci-static/resources/ike-errors.js:11
+msgid "Firewall files were only partially restored. Check the rules directory."
+msgstr "防火墙文件未完全恢复，请检查规则目录"
+
+#: root/www/luci-static/resources/view/ike-setup.js:171
+msgid "First"
+msgstr "起始地址"
+
+#: root/www/luci-static/resources/view/ike-manager.js:96
+msgid "For example, Phone-01"
+msgstr "例如 Phone-01"
+
+#: root/www/luci-static/resources/view/ike-compat.js:38
+#: root/www/luci-static/resources/view/ike-setup.js:37
+msgid "Generate"
+msgstr "生成"
+
+#: root/www/luci-static/resources/view/ike-manager.js:101
+msgid "Generate profile"
+msgstr "生成配置文件"
+
+#: root/www/luci-static/resources/view/ike-compat.js:127
+msgid "HTTPS and write access are required to make changes."
+msgstr "请通过 HTTPS 登录并取得写入权限后再修改。"
+
+#: root/www/luci-static/resources/view/ike-setup.js:103
+msgid "HTTPS and write permission required"
+msgstr "需要 HTTPS 和写入权限"
+
+#: root/www/luci-static/resources/view/ike-setup.js:201
+msgid "Home LAN"
+msgstr "家庭局域网"
+
+#: root/www/luci-static/resources/view/ike-setup.js:224
+msgid "HomeProxy requires Internet and LAN access"
+msgstr "使用 HomeProxy 需要同时允许访问互联网和局域网"
+
+#: root/www/luci-static/resources/ike-errors.js:138
+msgid "HomeProxy requires both Internet and LAN access."
+msgstr "HomeProxy 需要同时允许互联网和家庭局域网"
+
+#: root/www/luci-static/resources/view/ike-setup.js:182
+msgid "HomeProxy settings unavailable"
+msgstr "无法获取 HomeProxy 设置"
+
+#: root/www/luci-static/resources/view/ike-setup.js:199
+msgid ""
+"IKEv1 is optional. Legacy protocols share a PSK and accept IP addresses. "
+"Import an existing CA on the IKEv2 tab before setup."
+msgstr "IKEv1 为可选协议。兼容协议共用预共享密钥，支持使用 IP 地址。若已有 CA，请先在 IKEv2 页面导入，再进行设置。"
+
+#: root/www/luci-static/resources/view/ike-manager.js:182
+msgid "IKEv2 VPN management"
+msgstr "IKEv2 VPN 管理"
+
+#: root/www/luci-static/resources/view/ike-tabs.js:6
+msgid "IKEv2 management"
+msgstr "IKEv2 管理"
+
+#: root/www/luci-static/resources/view/ike-setup.js:170
+msgid "IKEv2 · Client compatibility"
+msgstr "IKEv2 · 客户端兼容性"
+
+#: root/www/luci-static/resources/view/ike-setup.js:186
+msgid "IKEv2 · HomeProxy"
+msgstr "IKEv2 · HomeProxy 联动"
+
+#: root/www/luci-static/resources/view/ike-setup.js:100
+msgid "IPsec Setup"
+msgstr "IPsec 设置"
+
+#: root/usr/share/luci/menu.d/ike-manager.json:49
+msgid "IPsec VPN Manager"
+msgstr "IPsec VPN 管理"
+
+#: root/www/luci-static/resources/view/ike-manager.js:117
+msgid "Identity"
+msgstr "身份"
+
+#: root/www/luci-static/resources/ike-errors.js:39
+msgid "Inbound L2TP protection is unavailable."
+msgstr "L2TP 入站保护未就绪"
+
+#: root/www/luci-static/resources/view/ike-setup.js:106
+msgid ""
+"Includes all protocols, certificates, private keys, PSKs, accounts, "
+"permissions and revocations."
+msgstr "包含所有协议、证书、私钥、预共享密钥、账户、权限和吊销记录。"
+
+#: root/www/luci-static/resources/ike-errors.js:9
+msgid "Incomplete PPP configuration"
+msgstr "PPP 配置不完整"
+
+#: root/www/luci-static/resources/view/ike-setup.js:61
+msgid "Incomplete backup"
+msgstr "备份不完整"
+
+#: root/www/luci-static/resources/ike-errors.js:50
+msgid "Incomplete certificate list"
+msgstr "证书列表不完整"
+
+#: root/www/luci-static/resources/ike-errors.js:10
+msgid "Incomplete firewall rules"
+msgstr "防火墙规则不完整"
+
+#: root/www/luci-static/resources/ike-errors.js:8
+msgid "Incomplete service configuration"
+msgstr "服务配置不完整"
+
+#: root/www/luci-static/resources/ike-errors.js:125
+msgid "Incorrect recovery key or damaged file"
+msgstr "恢复密钥不匹配或文件已损坏"
+
+#: root/www/luci-static/resources/view/ike-setup.js:249
+msgid "Initialization complete"
+msgstr "初始化成功"
+
+#: root/www/luci-static/resources/view/ike-manager.js:155
+msgid "Initialize a new CA"
+msgstr "初始化新 CA"
+
+#: root/www/luci-static/resources/ike-errors.js:37
+msgid "Initialize first."
+msgstr "请先初始化"
+
+#: root/www/luci-static/resources/view/ike-manager.js:153
+msgid "Initialize local CA"
+msgstr "初始化本地 CA"
+
+#: root/www/luci-static/resources/ike-errors.js:70
+msgid "Initialize or import offline first."
+msgstr "请先初始化或离线导入"
+
+#: root/www/luci-static/resources/view/ike-setup.js:201
+msgid "Internet"
+msgstr "互联网"
+
+#: root/www/luci-static/resources/view/ike-setup.js:48
+msgid "Internet %s · Home LAN %s"
+msgstr "互联网 %s · 家庭局域网 %s"
+
+#: root/www/luci-static/resources/view/ike-setup.js:158
+msgid "Internet interface"
+msgstr "互联网接口"
+
+#: root/www/luci-static/resources/ike-errors.js:56
+msgid "Invalid CA format"
+msgstr "CA 格式无效"
+
+#: root/www/luci-static/resources/ike-errors.js:69
+msgid "Invalid CRL number"
+msgstr "CRL 编号异常"
+
+#: root/www/luci-static/resources/ike-errors.js:142
+msgid "Invalid IKEv2 toggle"
+msgstr "IKEv2 开关无效"
+
+#: root/www/luci-static/resources/ike-errors.js:74
+msgid "Invalid IPv4 address"
+msgstr "IPv4 地址无效"
+
+#: root/www/luci-static/resources/ike-errors.js:42
+msgid "Invalid L2TP listener configuration"
+msgstr "L2TP 监听配置无效"
+
+#: root/www/luci-static/resources/ike-errors.js:79
+msgid "Invalid PEM content"
+msgstr "PEM 内容异常"
+
+#: root/www/luci-static/resources/ike-errors.js:77
+msgid "Invalid PEM format"
+msgstr "PEM 格式异常"
+
+#: root/www/luci-static/resources/ike-errors.js:134
+msgid "Invalid UDP mark"
+msgstr "UDP mark 无效"
+
+#: root/www/luci-static/resources/ike-errors.js:156
+msgid "Invalid access permissions"
+msgstr "访问权限无效"
+
+#: root/www/luci-static/resources/ike-errors.js:132
+msgid "Invalid advanced setting type"
+msgstr "高级设置类型错误"
+
+#: root/www/luci-static/resources/ike-errors.js:80
+msgid "Invalid certificate data"
+msgstr "证书数据无效"
+
+#: root/www/luci-static/resources/ike-errors.js:62
+msgid "Invalid certificate output"
+msgstr "证书输出异常"
+
+#: root/www/luci-static/resources/ike-errors.js:48
+msgid "Invalid certificate parameters"
+msgstr "证书参数异常"
+
+#: root/www/luci-static/resources/ike-errors.js:171
+msgid "Invalid certificate status"
+msgstr "证书状态无效"
+
+#: root/www/luci-static/resources/ike-errors.js:118
+msgid "Invalid chunk or oversized file"
+msgstr "分块无效或文件过大"
+
+#: root/www/luci-static/resources/ike-errors.js:81
+msgid "Invalid client device name"
+msgstr "客户端设备名无效"
+
+#: root/www/luci-static/resources/ike-errors.js:161
+msgid "Invalid configuration"
+msgstr "配置无效"
+
+#: root/www/luci-static/resources/ike-errors.js:95
+msgid "Invalid configuration directory"
+msgstr "配置目录无效"
+
+#: root/www/luci-static/resources/ike-errors.js:25
+msgid "Invalid configuration field"
+msgstr "配置字段无效"
+
+#: root/www/luci-static/resources/ike-errors.js:6
+msgid "Invalid configuration file"
+msgstr "配置文件无效"
+
+#: root/www/luci-static/resources/ike-errors.js:24
+msgid "Invalid configuration format"
+msgstr "配置格式异常"
+
+#: root/www/luci-static/resources/ike-errors.js:71
+#: root/www/luci-static/resources/view/ike-manager.js:103
+msgid "Invalid device name"
+msgstr "设备名无效"
+
+#: root/www/luci-static/resources/ike-errors.js:52
+msgid "Invalid format"
+msgstr "格式无效"
+
+#: root/www/luci-static/resources/ike-errors.js:97
+msgid "Invalid or oversized configuration file"
+msgstr "配置文件无效或过大"
+
+#: root/www/luci-static/resources/ike-errors.js:159
+msgid "Invalid outbound device"
+msgstr "出口设备无效"
+
+#: root/www/luci-static/resources/ike-errors.js:163
+msgid "Invalid parameters"
+msgstr "参数错误"
+
+#: root/www/luci-static/resources/ike-errors.js:140
+msgid "Invalid permissions"
+msgstr "权限无效"
+
+#: root/www/luci-static/resources/ike-errors.js:115
+msgid "Invalid read position"
+msgstr "读取位置无效"
+
+#: root/www/luci-static/resources/ike-errors.js:165
+msgid "Invalid request"
+msgstr "请求无效"
+
+#: root/www/luci-static/resources/ike-errors.js:152
+msgid "Invalid server domain name"
+msgstr "服务器域名无效"
+
+#: root/www/luci-static/resources/ike-errors.js:26
+msgid "Invalid server identity or account settings"
+msgstr "服务器身份或账号配置无效"
+
+#: root/www/luci-static/resources/ike-errors.js:92
+msgid "Invalid service response"
+msgstr "服务响应无效"
+
+#: root/www/luci-static/resources/ike-errors.js:17
+msgid "Invalid session identifier"
+msgstr "会话标识无效"
+
+#: root/www/luci-static/resources/ike-errors.js:107
+msgid "Invalid transfer identifier"
+msgstr "传输标识无效"
+
+#: root/www/luci-static/resources/ike-errors.js:114
+msgid "Invalid transfer position"
+msgstr "传输位置无效"
+
+#: root/www/luci-static/resources/ike-errors.js:19
+msgid "Invalid username"
+msgstr "用户名格式错误"
+
+#: root/www/luci-static/resources/view/ike-manager.js:101
+msgid "Issue certificate and generate profile"
+msgstr "签发证书并生成配置文件"
+
+#: root/www/luci-static/resources/view/ike-manager.js:101
+msgid "Issue client certificate"
+msgstr "签发客户端证书"
+
+#: root/www/luci-static/resources/view/ike-compat.js:141
+msgid "L2TP address pool (/24)"
+msgstr "L2TP 地址池（/24）"
+
+#: root/www/luci-static/resources/view/ike-compat.js:125
+#: root/www/luci-static/resources/view/ike-tabs.js:7
+msgid "L2TP and Cisco IPsec"
+msgstr "L2TP 和 Cisco IPsec"
+
+#: root/www/luci-static/resources/ike-errors.js:45
+msgid "L2TP failed to start"
+msgstr "L2TP 启动失败"
+
+#: root/www/luci-static/resources/ike-errors.js:46
+msgid "L2TP is not listening. Check existing processes."
+msgstr "L2TP 未监听，请检查已有进程"
+
+#: root/www/luci-static/resources/ike-errors.js:43
+msgid "L2TP listening address mismatch"
+msgstr "L2TP 监听地址不一致"
+
+#: root/www/luci-static/resources/ike-errors.js:41
+msgid "L2TP service failed to stop"
+msgstr "L2TP 服务未停止"
+
+#: root/www/luci-static/resources/ike-errors.js:12
+msgid "L2TP service operation failed"
+msgstr "L2TP 服务操作失败"
+
+#: root/www/luci-static/resources/ike-errors.js:174
+msgid "L2TP service status changed. Review the settings again."
+msgstr "L2TP 服务状态已变化，请重新核对配置"
+
+#: root/www/luci-static/resources/view/ike-compat.js:80
+msgid "L2TP sessions"
+msgstr "L2TP 会话"
+
+#: root/www/luci-static/resources/ike-errors.js:173
+msgid "L2TP status changed. Review it again."
+msgstr "L2TP 状态已变化，请重新核对"
+
+#: root/www/luci-static/resources/view/ike-setup.js:158
+msgid "LAN interface"
+msgstr "局域网接口"
+
+#: root/www/luci-static/resources/view/ike-setup.js:171
+msgid "Last"
+msgstr "结束地址"
+
+#: root/www/luci-static/resources/view/ike-setup.js:154
+msgid "Leave blank to keep"
+msgstr "留空保留原值"
+
+#: root/www/luci-static/resources/view/ike-compat.js:116
+msgid "Leave blank to keep the password"
+msgstr "留空保留原密码"
+
+#: root/www/luci-static/resources/view/ike-setup.js:173
+msgid ""
+"Leave both endpoints blank for the entire pool. For dynamic PPPoE addresses, "
+"select the listening device."
+msgstr "起止地址均留空时使用整个地址池。使用动态 PPPoE 地址时，请选择监听设备。"
+
+#: root/www/luci-static/resources/view/ike-setup.js:52
+msgid "Legacy"
+msgstr "兼容模式"
+
+#: root/www/luci-static/resources/view/ike-setup.js:174
+msgid "Legacy clients"
+msgstr "旧版客户端"
+
+#: root/www/luci-static/resources/view/ike-setup.js:203
+msgid "Legacy rules stay active until Apply."
+msgstr "应用前仍使用原有规则。"
+
+#: root/www/luci-static/resources/ike-errors.js:86
+msgid "Legacy sessions are still connected."
+msgstr "兼容会话尚未断开"
+
+#: root/www/luci-static/resources/view/ike-setup.js:175
+msgid "Legacy: UDP encapsulation, MOBIKE off, AES-128 fallback, CHILD SA 24h."
+msgstr "兼容模式：使用 UDP 封装，关闭 MOBIKE，允许回退到 AES-128，CHILD SA 有效期为 24 小时。"
+
+#: root/www/luci-static/resources/view/ike-setup.js:158
+msgid "Listen"
+msgstr "监听"
+
+#: root/www/luci-static/resources/view/ike-compat.js:141
+msgid "Listen address (IPv4) or device"
+msgstr "监听地址（IPv4）或设备"
+
+#: root/www/luci-static/resources/view/ike-manager.js:167
+msgid "Load"
+msgstr "加载"
+
+#: root/www/luci-static/resources/view/ike-compat.js:78
+#: root/www/luci-static/resources/view/ike-manager.js:112
+msgid "Loaded"
+msgstr "已加载"
+
+#: root/www/luci-static/resources/ike-errors.js:85
+msgid "Loaded connections do not match."
+msgstr "连接加载不一致"
+
+#: root/www/luci-static/resources/view/ike-tabs.js:33
+msgid "Loading…"
+msgstr "加载中…"
+
+#: root/www/luci-static/resources/view/ike-manager.js:140
+msgid "Local CRL number"
+msgstr "本地 CRL 编号"
+
+#: root/usr/share/rpcd/acl.d/ike-manager.json:3
+msgid "Manage IKEv2 clients and certificate issuance"
+msgstr "管理 IKEv2 客户端和证书签发"
+
+#: root/www/luci-static/resources/ike-errors.js:167
+msgid "Management interface error"
+msgstr "管理接口异常"
+
+#: root/www/luci-static/resources/view/ike-setup.js:207
+msgid "New user"
+msgstr "新用户"
+
+#: root/www/luci-static/resources/view/ike-manager.js:140
+msgid "Next update due"
+msgstr "下次更新时间"
+
+#: root/www/luci-static/resources/view/ike-setup.js:255
+msgid "Next, issue client certificates under IKEv2."
+msgstr "接下来可在 IKEv2 管理页面签发客户端证书。"
+
+#: root/www/luci-static/resources/view/ike-setup.js:88
+msgid "No CA"
+msgstr "无 CA"
+
+#: root/www/luci-static/resources/view/ike-compat.js:92
+msgid "No L2TP or XAuth users connected."
+msgstr "当前没有 L2TP 或 XAuth 用户在线。"
+
+#: root/www/luci-static/resources/view/ike-manager.js:119
+msgid "No active IKEv2 sessions."
+msgstr "当前没有在线的 IKEv2 会话。"
+
+#: root/www/luci-static/resources/view/ike-manager.js:163
+msgid "No private key"
+msgstr "无私钥"
+
+#: root/www/luci-static/resources/view/ike-manager.js:135
+msgid "No private key · Export unavailable"
+msgstr "无私钥 · 无法导出"
+
+#: root/www/luci-static/resources/view/ike-compat.js:74
+#: root/www/luci-static/resources/view/ike-manager.js:143
+#: root/www/luci-static/resources/view/ike-manager.js:146
+#: root/www/luci-static/resources/view/ike-manager.js:147
+msgid "No records"
+msgstr "暂无记录"
+
+#: root/www/luci-static/resources/view/ike-manager.js:46
+#: root/www/luci-static/resources/view/ike-setup.js:16
+msgid "No response"
+msgstr "无响应"
+
+#: root/www/luci-static/resources/ike-errors.js:36
+msgid "No settings to back up"
+msgstr "没有可备份的配置"
+
+#: root/www/luci-static/resources/view/ike-compat.js:78
+msgid "Not ready"
+msgstr "尚未就绪"
+
+#: root/www/luci-static/resources/view/ike-compat.js:78
+#: root/www/luci-static/resources/view/ike-manager.js:58
+#: root/www/luci-static/resources/view/ike-setup.js:48
+#: root/www/luci-static/resources/view/ike-setup.js:49
+#: root/www/luci-static/resources/view/ike-setup.js:50
+msgid "Off"
+msgstr "关闭"
+
+#: root/www/luci-static/resources/view/ike-manager.js:136
+msgid "Offline"
+msgstr "离线"
+
+#: root/www/luci-static/resources/view/ike-manager.js:157
+msgid "Offline migration or recovery"
+msgstr "离线迁移或恢复"
+
+#: root/www/luci-static/resources/view/ike-setup.js:159
+msgid "One interface can serve both networks. You can change the DNS server."
+msgstr "两个网络可使用同一接口。DNS 服务器可自行修改。"
+
+#: root/www/luci-static/resources/view/ike-compat.js:85
+#: root/www/luci-static/resources/view/ike-manager.js:118
+#: root/www/luci-static/resources/view/ike-manager.js:136
+msgid "Online"
+msgstr "在线"
+
+#: root/www/luci-static/resources/view/ike-compat.js:92
+#: root/www/luci-static/resources/view/ike-manager.js:117
+msgid "Online devices"
+msgstr "在线设备"
+
+#: root/www/luci-static/resources/view/ike-manager.js:84
+msgid "Operation completed."
+msgstr "操作完成。"
+
+#: root/www/luci-static/resources/ike-errors.js:185
+msgid "Operation failed."
+msgstr "操作失败。"
+
+#: root/www/luci-static/resources/ike-errors.js:88
+msgid "Operation failed. Check configuration and dependencies."
+msgstr "操作失败，请检查配置与依赖"
+
+#: root/www/luci-static/resources/view/ike-compat.js:105
+msgid "Operation unconfirmed"
+msgstr "操作结果未确认"
+
+#: root/www/luci-static/resources/ike-errors.js:40
+msgid "Outbound L2TP protection is unavailable."
+msgstr "L2TP 出站保护未就绪"
+
+#: root/www/luci-static/resources/ike-errors.js:147
+msgid "Overlaps an existing IPsec address pool"
+msgstr "与现有 IPsec 地址池重叠"
+
+#: root/www/luci-static/resources/ike-errors.js:78
+msgid "PEM type mismatch"
+msgstr "PEM 类型不匹配"
+
+#: root/www/luci-static/resources/view/ike-manager.js:144
+msgid "PKI operations and errors · System log"
+msgstr "PKI 操作与错误 · 系统日志"
+
+#: root/www/luci-static/resources/ike-errors.js:151
+msgid "Parameter too long"
+msgstr "参数过长"
+
+#: root/www/luci-static/resources/view/ike-compat.js:116
+#: root/www/luci-static/resources/view/ike-setup.js:207
+msgid "Password"
+msgstr "密码"
+
+#: root/www/luci-static/resources/view/ike-compat.js:146
+msgid ""
+"Passwords and PSKs accept letters, digits and _+@%.,:!=-. Saved secrets are "
+"hidden. Add a user before enabling a protocol."
+msgstr "密码和预共享密钥可使用英文字母、数字及 _+@%.,:!=-。已保存的密钥和密码不会显示。请先添加用户再启用协议。"
+
+#: root/www/luci-static/resources/view/ike-compat.js:81
+#: root/www/luci-static/resources/view/ike-manager.js:117
+msgid "Peer address"
+msgstr "对端地址"
+
+#: root/www/luci-static/resources/view/ike-compat.js:85
+#: root/www/luci-static/resources/view/ike-manager.js:118
+#: root/www/luci-static/resources/view/ike-manager.js:136
+msgid "Pending"
+msgstr "等待中"
+
+#: root/www/luci-static/resources/view/ike-manager.js:127
+msgid ""
+"Permanently delete the device certificate and private key. The revocation "
+"record will be retained."
+msgstr "永久删除此设备的证书和私钥，保留吊销记录。"
+
+#: root/www/luci-static/resources/view/ike-manager.js:130
+msgid "Permanently revoke certificate"
+msgstr "永久吊销证书"
+
+#: root/www/luci-static/resources/view/ike-manager.js:165
+msgid "Place the offline bundle in /tmp/ike-pki-import/bundle first."
+msgstr "请先将离线包放入 /tmp/ike-pki-import/bundle。"
+
+#: root/www/luci-static/resources/view/ike-setup.js:244
+msgid "Please wait until this finishes before refreshing the page."
+msgstr "请稍候，完成前请勿刷新页面。"
+
+#: root/www/luci-static/resources/view/ike-setup.js:129
+msgid ""
+"Point DNS to the public IP. For dynamic addresses, enter the DDNS name only."
+msgstr "请将域名解析到公网 IP。若使用动态地址，只需填写 DDNS 域名。"
+
+#: root/www/luci-static/resources/view/ike-compat.js:140
+msgid "Pre-shared key (PSK)"
+msgstr "预共享密钥（PSK）"
+
+#: root/www/luci-static/resources/view/ike-setup.js:110
+msgid "Preview"
+msgstr "预览"
+
+#: root/www/luci-static/resources/view/ike-setup.js:49
+msgid "Previous outbound interface %s"
+msgstr "原出口接口 %s"
+
+#: root/www/luci-static/resources/view/ike-compat.js:81
+msgid "Protocol"
+msgstr "协议"
+
+#: root/www/luci-static/resources/ike-errors.js:63
+msgid "Published revocation list is empty"
+msgstr "已发布的吊销列表为空"
+
+#: root/www/luci-static/resources/view/ike-setup.js:181
+msgid "Read HomeProxy"
+msgstr "读取 HomeProxy 设置"
+
+#: root/www/luci-static/resources/view/ike-compat.js:86
+#: root/www/luci-static/resources/view/ike-compat.js:135
+#: root/www/luci-static/resources/view/ike-manager.js:118
+msgid "Read only"
+msgstr "只读"
+
+#: root/www/luci-static/resources/view/ike-manager.js:183
+msgid ""
+"Read-only HTTP session. Sign in to LuCI over HTTPS to manage certificates."
+msgstr "当前 HTTP 会话为只读。请通过 HTTPS 登录 LuCI 管理证书。"
+
+#: root/www/luci-static/resources/view/ike-compat.js:54
+msgid "Recent authentication and configuration logs"
+msgstr "近期认证和配置日志"
+
+#: root/www/luci-static/resources/view/ike-manager.js:147
+msgid "Recent connections · Router time"
+msgstr "最近连接 · 路由器时间"
+
+#: root/www/luci-static/resources/view/ike-setup.js:66
+#: root/www/luci-static/resources/view/ike-setup.js:110
+msgid "Recovery key"
+msgstr "恢复密钥"
+
+#: root/www/luci-static/resources/view/ike-compat.js:88
+#: root/www/luci-static/resources/view/ike-manager.js:152
+msgid "Refresh"
+msgstr "刷新"
+
+#: root/www/luci-static/resources/view/ike-manager.js:167
+msgid "Refresh CRL"
+msgstr "刷新 CRL"
+
+#: root/www/luci-static/resources/ike-errors.js:168
+msgid "Refresh the wizard and try again."
+msgstr "请刷新向导后重试"
+
+#: root/www/luci-static/resources/view/ike-setup.js:238
+msgid "Release port and apply"
+msgstr "释放端口并应用"
+
+#: root/www/luci-static/resources/view/ike-setup.js:238
+msgid "Release port and initialize"
+msgstr "释放端口并继续初始化"
+
+#: root/www/luci-static/resources/view/ike-compat.js:129
+msgid "Release system L2TP port"
+msgstr "释放系统 L2TP 端口"
+
+#: root/www/luci-static/resources/ike-errors.js:29
+msgid "Release the system L2TP port first."
+msgstr "请先释放系统 L2TP 端口"
+
+#: root/www/luci-static/resources/ike-errors.js:14
+msgid "Removal failed. Service rollback is unconfirmed."
+msgstr "卸载清理失败，服务回滚未确认"
+
+#: root/www/luci-static/resources/view/ike-manager.js:123
+msgid "Renew"
+msgstr "续期"
+
+#: root/www/luci-static/resources/view/ike-manager.js:125
+msgid "Renew %s"
+msgstr "为 %s 续期"
+
+#: root/www/luci-static/resources/view/ike-manager.js:125
+msgid "Replace and revoke old certificate"
+msgstr "更换并吊销旧证书"
+
+#: root/www/luci-static/resources/view/ike-manager.js:179
+msgid "Replace server certificate"
+msgstr "更换服务器证书"
+
+#: root/www/luci-static/resources/ike-errors.js:30
+msgid "Replace the server certificate to change the server address."
+msgstr "更换服务器地址请使用服务器换证功能"
+
+#: root/www/luci-static/resources/ike-errors.js:164
+msgid "Request too large"
+msgstr "请求过大"
+
+#: root/www/luci-static/resources/view/ike-setup.js:90
+msgid "Restore"
+msgstr "恢复"
+
+#: root/www/luci-static/resources/view/ike-setup.js:109
+msgid "Restore backup"
+msgstr "恢复备份"
+
+#: root/www/luci-static/resources/ike-errors.js:32
+msgid ""
+"Restore requires an empty instance. Existing settings cannot be overwritten."
+msgstr "仅可恢复到空实例，禁止覆盖现有配置"
+
+#: root/www/luci-static/resources/view/ike-setup.js:174
+msgid "Restrict router services"
+msgstr "限制访问路由器服务"
+
+#: root/www/luci-static/resources/view/ike-setup.js:52
+msgid "Restricted"
+msgstr "已限制"
+
+#: root/www/luci-static/resources/view/ike-tabs.js:44
+msgid "Retry"
+msgstr "重试"
+
+#: root/www/luci-static/resources/view/ike-manager.js:128
+msgid "Retry synchronization"
+msgstr "重新同步"
+
+#: root/www/luci-static/resources/view/ike-setup.js:211
+msgid "Review"
+msgstr "核对配置"
+
+#: root/www/luci-static/resources/ike-errors.js:172
+msgid ""
+"Review and confirm the takeover again, or release the system L2TP port on "
+"the legacy protocols tab first."
+msgstr "请重新核对并确认接管，或先在兼容协议管理页释放系统 L2TP 端口"
+
+#: root/www/luci-static/resources/view/ike-setup.js:204
+msgid "Review interfaces before applying"
+msgstr "应用前请核对接口"
+
+#: root/www/luci-static/resources/ike-errors.js:82
+msgid "Revocation list expired"
+msgstr "吊销列表已过期"
+
+#: root/www/luci-static/resources/view/ike-manager.js:128
+msgid "Revoke"
+msgstr "吊销"
+
+#: root/www/luci-static/resources/ike-errors.js:72
+msgid "Revoke the certificate first."
+msgstr "请先吊销"
+
+#: root/www/luci-static/resources/view/ike-manager.js:113
+#: root/www/luci-static/resources/view/ike-manager.js:135
+#: root/www/luci-static/resources/view/ike-manager.js:163
+msgid "Revoked"
+msgstr "已吊销"
+
+#: root/www/luci-static/resources/ike-errors.js:68
+msgid "Revoked devices cannot renew certificates."
+msgstr "已吊销设备不能续签"
+
+#: root/www/luci-static/resources/view/ike-setup.js:176
+msgid ""
+"Router restrictions allow DNS and proxy traffic. Set LAN access separately."
+msgstr "限制访问路由器时仍允许 DNS 和代理流量。请单独设置局域网访问权限。"
+
+#: root/www/luci-static/resources/view/ike-manager.js:142
+msgid "Router revocation list"
+msgstr "路由器吊销列表"
+
+#: root/www/luci-static/resources/view/ike-setup.js:208
+msgid ""
+"Save generated credentials before applying. Leave existing accounts blank "
+"and manage their permissions on the L2TP and Cisco IPsec tab."
+msgstr "应用前请保存生成的凭据。已有账户请留空，可在 L2TP 和 Cisco IPsec 页面管理其权限。"
+
+#: root/www/luci-static/resources/view/ike-manager.js:83
+msgid "Save recovery key"
+msgstr "保存恢复密钥"
+
+#: root/www/luci-static/resources/view/ike-setup.js:67
+msgid "Save this key separately. It is shown only once."
+msgstr "请单独保存此密钥，仅显示一次。"
+
+#: root/www/luci-static/resources/view/ike-setup.js:247
+msgid "Save unconfirmed. Check the current settings."
+msgstr "未确认保存结果，请检查当前配置"
+
+#: root/www/luci-static/resources/view/ike-compat.js:121
+msgid "Save user"
+msgstr "保存用户"
+
+#: root/www/luci-static/resources/view/ike-setup.js:133
+msgid "Select"
+msgstr "选择"
+
+#: root/www/luci-static/resources/view/ike-setup.js:78
+msgid "Select a backup (≤16 MiB) and enter the key"
+msgstr "请选择备份文件（≤16 MiB）并输入密钥"
+
+#: root/www/luci-static/resources/ike-errors.js:31
+msgid "Select a protocol or enter the server address."
+msgstr "请选择协议或填写服务器地址"
+
+#: root/www/luci-static/resources/view/ike-manager.js:101
+msgid "Select installation format"
+msgstr "选择安装格式"
+
+#: root/www/luci-static/resources/ike-errors.js:157
+msgid "Select the Internet interface."
+msgstr "请选择互联网出口"
+
+#: root/www/luci-static/resources/ike-errors.js:158
+msgid "Select the home LAN interface."
+msgstr "请选择家庭局域网接口"
+
+#: root/www/luci-static/resources/view/ike-manager.js:138
+#: root/www/luci-static/resources/view/ike-manager.js:163
+msgid "Serial number"
+msgstr "序列号"
+
+#: root/www/luci-static/resources/ike-errors.js:53
+msgid "Serial number mismatch"
+msgstr "序列号不符"
+
+#: root/www/luci-static/resources/view/ike-manager.js:140
+msgid "Server"
+msgstr "服务器"
+
+#: root/www/luci-static/resources/view/ike-setup.js:132
+msgid "Server address"
+msgstr "服务器地址"
+
+#: root/www/luci-static/resources/view/ike-manager.js:174
+msgid "Server address unchanged. Existing clients need no changes."
+msgstr "服务器地址未变，现有客户端无需操作。"
+
+#: root/www/luci-static/resources/view/ike-manager.js:167
+msgid "Server certificate"
+msgstr "服务器证书"
+
+#: root/www/luci-static/resources/ike-errors.js:76
+msgid "Server certificate changed"
+msgstr "服务器证书已变化"
+
+#: root/www/luci-static/resources/view/ike-manager.js:141
+msgid "Server certificate validity"
+msgstr "服务器证书有效期"
+
+#: root/www/luci-static/resources/ike-errors.js:66
+msgid "Server private key missing"
+msgstr "服务器私钥缺失"
+
+#: root/www/luci-static/resources/ike-errors.js:93
+msgid "Service call failed"
+msgstr "服务调用失败"
+
+#: root/www/luci-static/resources/ike-errors.js:13
+msgid "Service loading failed"
+msgstr "服务加载失败"
+
+#: root/www/luci-static/resources/ike-errors.js:105
+msgid "Session changed or cannot be safely disconnected."
+msgstr "会话已更换或无法安全断开"
+
+#: root/www/luci-static/resources/view/ike-compat.js:67
+msgid "Session disconnected"
+msgstr "会话已断开"
+
+#: root/www/luci-static/resources/ike-errors.js:104
+msgid "Session ended or changed. Refresh the list."
+msgstr "会话已结束或已更换，请刷新"
+
+#: root/www/luci-static/resources/view/ike-compat.js:92
+#: root/www/luci-static/resources/view/ike-manager.js:117
+msgid "Session status unavailable. Refresh to retry."
+msgstr "会话状态不可用，请刷新。"
+
+#: root/www/luci-static/resources/ike-errors.js:135
+msgid "Set MSS to 0 or a value from 536 to 1460."
+msgstr "MSS 须为 0 或 536–1460"
+
+#: root/www/luci-static/resources/view/ike-manager.js:139
+msgid "Setting"
+msgstr "设置项"
+
+#: root/www/luci-static/resources/view/ike-compat.js:110
+msgid "Settings applied"
+msgstr "设置已应用"
+
+#: root/www/luci-static/resources/ike-errors.js:16
+msgid ""
+"Settings failed to apply. Rollback is unconfirmed. Check fw4 and swanctl."
+msgstr "配置应用失败，服务回滚未确认，请检查 fw4 和 swanctl"
+
+#: root/www/luci-static/resources/view/ike-setup.js:250
+msgid "Settings saved and applied."
+msgstr "配置已保存并应用。"
+
+#: root/www/luci-static/resources/view/ike-setup.js:250
+msgid "Settings saved. You can now issue client certificates under IKEv2."
+msgstr "配置已保存。可前往 IKEv2 管理签发客户端证书。"
+
+#: root/www/luci-static/resources/view/ike-setup.js:249
+msgid "Settings updated"
+msgstr "配置已更新"
+
+#: root/www/luci-static/resources/view/ike-tabs.js:5
+msgid "Setup wizard"
+msgstr "初始化向导"
+
+#: root/www/luci-static/resources/view/ike-compat.js:42
+msgid "Show / hide"
+msgstr "显示 / 隐藏"
+
+#: root/www/luci-static/resources/view/ike-manager.js:145
+msgid "Show all records"
+msgstr "显示全部记录"
+
+#: root/www/luci-static/resources/view/ike-manager.js:145
+msgid "Show failures only"
+msgstr "仅显示失败记录"
+
+#: root/www/luci-static/resources/view/ike-setup.js:121
+msgid "Static public IPv4"
+msgstr "固定公网 IPv4"
+
+#: root/www/luci-static/resources/view/ike-compat.js:81
+#: root/www/luci-static/resources/view/ike-manager.js:117
+#: root/www/luci-static/resources/view/ike-manager.js:163
+msgid "Status"
+msgstr "状态"
+
+#: root/www/luci-static/resources/view/ike-manager.js:191
+msgid "Status refresh failed. Check your login."
+msgstr "状态刷新失败，请检查登录状态。"
+
+#: root/www/luci-static/resources/view/ike-manager.js:160
+msgid ""
+"Stop changes at the original issuer and check that the revocation list is "
+"complete and current. Remove temporary files after import."
+msgstr "请停止在原签发端进行更改，确认吊销列表完整且为最新版本。导入后请删除临时文件。"
+
+#: root/www/luci-static/resources/view/ike-manager.js:131
+msgid "Synchronize"
+msgstr "同步"
+
+#: root/www/luci-static/resources/view/ike-manager.js:130
+msgid "Synchronize revocations again"
+msgstr "重新同步吊销记录"
+
+#: root/www/luci-static/resources/view/ike-setup.js:234
+msgid "System L2TP service detected"
+msgstr "检测到系统 L2TP 服务"
+
+#: root/www/luci-static/resources/ike-errors.js:180
+msgid ""
+"System xl2tpd is already configured or in an unexpected state. Check "
+"existing L2TP services first."
+msgstr "系统 xl2tpd 有现有配置或状态异常，请先检查 L2TP 业务。"
+
+#: root/www/luci-static/resources/ike-errors.js:176
+msgid "System xl2tpd is still enabled at startup."
+msgstr "系统 xl2tpd 自启仍然开启"
+
+#: root/www/luci-static/resources/view/ike-setup.js:172
+msgid "TCP MSS · 0 = Off"
+msgstr "TCP MSS · 0 表示关闭"
+
+#: root/www/luci-static/resources/view/ike-manager.js:181
+msgid ""
+"The encrypted backup includes all three protocols, certificates, private "
+"keys, PSKs, accounts and permissions. Save the recovery key now. It is shown "
+"only once."
+msgstr "加密备份包含三种协议、证书、私钥、预共享密钥、账户和权限。请立即保存恢复密钥，仅显示一次。"
+
+#: root/www/luci-static/resources/ike-errors.js:33
+msgid ""
+"The import directory must be owned by root with mode 0700 and files by root "
+"with mode 0600."
+msgstr "导入目录须为 root 0700，文件须为 root 0600"
+
+#: root/www/luci-static/resources/ike-errors.js:153
+msgid "The listening address must be a local IPv4 address."
+msgstr "监听地址必须是本机 IPv4"
+
+#: root/www/luci-static/resources/ike-errors.js:7
+msgid "The listening device must have exactly one usable IPv4 address."
+msgstr "监听设备必须有且仅有一个有效 IPv4 地址"
+
+#: root/www/luci-static/resources/view/ike-compat.js:128
+msgid ""
+"The system xl2tpd service is enabled. Release its port if no other service "
+"needs L2TP."
+msgstr "系统 xl2tpd 服务已启用。如无其他业务使用 L2TP，请释放其端口。"
+
+#: root/www/luci-static/resources/view/ike-setup.js:235
+msgid "The system xl2tpd service is using UDP 1701."
+msgstr "系统 xl2tpd 正在占用 UDP 1701。"
+
+#: root/www/luci-static/resources/view/ike-setup.js:235
+msgid ""
+"The system xl2tpd service starts at boot and may occupy UDP 1701 after a "
+"restart."
+msgstr "系统 xl2tpd 已开启自启，重启后可能占用 UDP 1701。"
+
+#: root/www/luci-static/resources/view/ike-setup.js:202
+msgid ""
+"These settings apply to all protocols. With both options off, clients can "
+"only establish a tunnel."
+msgstr "这些设置对所有协议生效。两项均关闭时，客户端只能建立隧道。"
+
+#: root/www/luci-static/resources/view/ike-manager.js:155
+msgid ""
+"This creates certificates only. Configure networking in the setup wizard "
+"first. For migration, import the existing CA offline before creating any "
+"certificates."
+msgstr "此操作仅创建证书。请先在初始化向导配置网络。迁移时，请在创建证书之前离线导入原 CA。"
+
+#: root/www/luci-static/resources/view/ike-manager.js:125
+msgid ""
+"This immediately revokes the old certificate. Install the new profile on the "
+"device."
+msgstr "旧证书将立即吊销。请在设备上安装新的配置文件。"
+
+#: root/www/luci-static/resources/ike-errors.js:110
+msgid "Too many temporary files. Try again later."
+msgstr "临时文件过多，稍后再试"
+
+#: root/www/luci-static/resources/view/ike-manager.js:112
+msgid "Total certificates"
+msgstr "证书总数"
+
+#: root/www/luci-static/resources/ike-errors.js:108
+msgid "Transfer expired"
+msgstr "传输已过期"
+
+#: root/www/luci-static/resources/view/ike-compat.js:81
+#: root/www/luci-static/resources/view/ike-manager.js:117
+msgid "Tunnel address"
+msgstr "隧道地址"
+
+#: root/www/luci-static/resources/ike-errors.js:28
+msgid "UDP 1701 is in use"
+msgstr "UDP 1701 已占用"
+
+#: root/www/luci-static/resources/ike-errors.js:189
+msgid "UDP 1701 is in use (%s). Check manually. No service was stopped."
+msgstr "UDP 1701 已占用（%s），请手动检查，未停用服务。"
+
+#: root/www/luci-static/resources/ike-errors.js:22
+msgid "UDP 1701 is in use. Check other L2TP services."
+msgstr "UDP 1701 已占用，请先检查其他 L2TP 服务"
+
+#: root/www/luci-static/resources/ike-errors.js:178
+msgid "UDP 1701 is still in use."
+msgstr "UDP 1701 未释放"
+
+#: root/www/luci-static/resources/ike-errors.js:175
+msgid "Unable to check whether system xl2tpd starts at boot."
+msgstr "无法检查系统 xl2tpd 自启状态"
+
+#: root/www/luci-static/resources/ike-errors.js:103
+msgid "Unable to commit configuration"
+msgstr "无法提交配置"
+
+#: root/www/luci-static/resources/ike-errors.js:94
+msgid "Unable to create configuration directory"
+msgstr "无法创建配置目录"
+
+#: root/www/luci-static/resources/ike-errors.js:100
+msgid "Unable to create temporary directory"
+msgstr "无法创建临时目录"
+
+#: root/www/luci-static/resources/ike-errors.js:89
+msgid "Unable to create temporary file"
+msgstr "无法创建临时文件"
+
+#: root/www/luci-static/resources/ike-errors.js:112
+msgid "Unable to create transfer file"
+msgstr "无法创建传输文件"
+
+#: root/www/luci-static/resources/ike-errors.js:99
+msgid "Unable to delete file"
+msgstr "删除文件失败"
+
+#: root/www/luci-static/resources/ike-errors.js:55
+msgid "Unable to generate export password"
+msgstr "无法生成导出密码"
+
+#: root/www/luci-static/resources/ike-errors.js:51
+msgid "Unable to generate profile identifier"
+msgstr "无法生成描述文件标识"
+
+#: root/www/luci-static/resources/ike-errors.js:111
+msgid "Unable to generate transfer identifier"
+msgstr "生成传输标识失败"
+
+#: root/www/luci-static/resources/view/ike-tabs.js:42
+msgid "Unable to load."
+msgstr "加载失败。"
+
+#: root/www/luci-static/resources/ike-errors.js:96
+msgid "Unable to lock configuration"
+msgstr "无法锁定配置"
+
+#: root/www/luci-static/resources/ike-errors.js:119
+msgid "Unable to open transfer file"
+msgstr "无法打开传输文件"
+
+#: root/www/luci-static/resources/ike-errors.js:116
+msgid "Unable to read backup"
+msgstr "读取备份失败"
+
+#: root/www/luci-static/resources/ike-errors.js:98
+msgid "Unable to read configuration"
+msgstr "读取配置失败"
+
+#: root/www/luci-static/resources/view/ike-compat.js:74
+msgid "Unable to read the system log. Check logread."
+msgstr "无法读取系统日志，请检查 logread。"
+
+#: root/www/luci-static/resources/ike-errors.js:113
+msgid "Unable to remove transfer file"
+msgstr "清理传输文件失败"
+
+#: root/www/luci-static/resources/ike-errors.js:146
+msgid "Unable to verify IPsec address pools"
+msgstr "无法核实 IPsec 地址池"
+
+#: root/www/luci-static/resources/ike-errors.js:47
+msgid "Unable to verify L2TP service status"
+msgstr "无法核实 L2TP 服务状态"
+
+#: root/www/luci-static/resources/ike-errors.js:124
+msgid "Unable to verify archive"
+msgstr "无法校验归档"
+
+#: root/www/luci-static/resources/ike-errors.js:148
+msgid "Unable to verify route prefix"
+msgstr "无法核实路由前缀"
+
+#: root/www/luci-static/resources/ike-errors.js:149
+msgid "Unable to verify routed subnet"
+msgstr "无法核实路由网段"
+
+#: root/www/luci-static/resources/ike-errors.js:15
+msgid "Unable to verify session status"
+msgstr "无法核实会话状态"
+
+#: root/www/luci-static/resources/ike-errors.js:162
+msgid "Unable to verify settings. Check network parameters."
+msgstr "无法核实配置，请检查网络参数"
+
+#: root/www/luci-static/resources/ike-errors.js:87
+msgid "Unable to verify strongSwan service status"
+msgstr "无法确认 strongSwan 服务状态"
+
+#: root/www/luci-static/resources/ike-errors.js:123
+msgid "Unable to write backup"
+msgstr "写入备份失败"
+
+#: root/www/luci-static/resources/ike-errors.js:101
+msgid "Unable to write file"
+msgstr "写入文件失败"
+
+#: root/www/luci-static/resources/ike-errors.js:90
+msgid "Unable to write request"
+msgstr "无法写入请求"
+
+#: root/www/luci-static/resources/view/ike-compat.js:78
+#: root/www/luci-static/resources/view/ike-manager.js:136
+msgid "Unknown"
+msgstr "未知"
+
+#: root/www/luci-static/resources/ike-errors.js:131
+msgid "Unknown advanced setting"
+msgstr "未知高级设置"
+
+#: root/www/luci-static/resources/ike-errors.js:21
+msgid "Unknown operation"
+msgstr "未知操作"
+
+#: root/www/luci-static/resources/ike-errors.js:179
+msgid "Unknown process"
+msgstr "未知进程"
+
+#: root/www/luci-static/resources/ike-errors.js:44
+msgid "Unknown service operation"
+msgstr "未知服务操作"
+
+#: root/www/luci-static/resources/ike-errors.js:35
+msgid "Unsafe PKI directory"
+msgstr "PKI 目录不安全"
+
+#: root/www/luci-static/resources/ike-errors.js:109
+msgid "Unsafe transfer directory"
+msgstr "传输目录不安全"
+
+#: root/www/luci-static/resources/view/ike-compat.js:88
+msgid "Updated at %s · Refreshes every 5 seconds · Listening on %s"
+msgstr "更新于 %s · 每 5 秒刷新 · 监听 %s"
+
+#: root/www/luci-static/resources/view/ike-manager.js:149
+msgid "Updated at %s · Refreshes every 5 seconds · Pending sessions excluded"
+msgstr "更新于 %s · 每 5 秒刷新 · 不含等待中的会话"
+
+#: root/www/luci-static/resources/view/ike-compat.js:81
+#: root/www/luci-static/resources/view/ike-manager.js:117
+msgid "Upload / download"
+msgstr "上传 / 下载"
+
+#: root/www/luci-static/resources/ike-errors.js:141
+msgid ""
+"Use 12 to 96 characters for the password. Allowed characters are letters, "
+"digits and _+@%.,:!=-"
+msgstr "密码须为 12 至 96 位，限字母、数字及 _+@%.,:!=-"
+
+#: root/www/luci-static/resources/ike-errors.js:143
+msgid ""
+"Use 24 to 96 characters for the PSK. Allowed characters are letters, digits "
+"and _+@%.,:!=-"
+msgstr "PSK 须为 24 至 96 位，限字母、数字及 _+@%.,:!=-"
+
+#: root/www/luci-static/resources/view/ike-setup.js:128
+msgid "Use a permanent public address. IP changes require a new certificate."
+msgstr "请使用固定公网地址。IP 变化后需要更换证书。"
+
+#: root/www/luci-static/resources/ike-errors.js:129
+msgid "Use a private /24 subnet."
+msgstr "请使用私有 /24 网段"
+
+#: root/www/luci-static/resources/view/ike-compat.js:149
+msgid ""
+"Use a public IPv4 address if DDNS is unavailable. Both protocols use the "
+"same PSK and require a username and password. Forward UDP 500 and 4500 "
+"through upstream NAT. Keep unencrypted UDP 1701 closed."
+msgstr "没有 DDNS 时可使用公网 IPv4 地址。两种协议共用预共享密钥，均需要用户名和密码。请在上级 NAT 设备转发 UDP 500 和 4500，不要开放未加密的 UDP 1701。"
+
+#: root/www/luci-static/resources/ike-errors.js:128
+msgid "Use a unicast IPv4 address."
+msgstr "请使用单播 IPv4"
+
+#: root/www/luci-static/resources/view/ike-manager.js:100
+msgid ""
+"Use a unique name for each device. Start with a letter or digit and use only "
+"ASCII letters, digits, hyphens and underscores."
+msgstr "每台设备使用唯一名称，以英文字母或数字开头，仅允许英文字母、数字、连字符和下划线。"
+
+#: root/www/luci-static/resources/ike-errors.js:136
+msgid "Use ascending addresses within the IKEv2 /24 subnet."
+msgstr "范围须在 IKEv2 /24 内且按升序"
+
+#: root/www/luci-static/resources/ike-errors.js:133
+msgid "Use distinct proxy ports from 1024 to 65535 and avoid VPN ports."
+msgstr "代理端口须不同，使用 1024–65535，避开 VPN 端口"
+
+#: root/www/luci-static/resources/view/ike-setup.js:89
+msgid ""
+"Use the latest backup. Verify revocations and stop changes at the original "
+"issuer."
+msgstr "请使用最新备份，核对吊销记录并停止在原签发端进行更改。"
+
+#: root/www/luci-static/resources/view/ike-manager.js:79
+msgid ""
+"Use this password during installation. Send it separately from the profile. "
+"It is shown only once."
+msgstr "安装时需要此密码。请与配置文件分开发送，密码仅显示一次。"
+
+#: root/www/luci-static/resources/view/ike-compat.js:81
+#: root/www/luci-static/resources/view/ike-compat.js:138
+msgid "User"
+msgstr "用户"
+
+#: root/www/luci-static/resources/ike-errors.js:170
+msgid "User already exists. Edit this user on the legacy protocols tab."
+msgstr "用户已存在，请在兼容协议管理页编辑"
+
+#: root/www/luci-static/resources/ike-errors.js:20
+msgid "User not found"
+msgstr "用户不存在"
+
+#: root/www/luci-static/resources/view/ike-compat.js:114
+msgid "Username"
+msgstr "用户名"
+
+#: root/www/luci-static/resources/view/ike-compat.js:130
+msgid "Users and protocol access"
+msgstr "用户与协议权限"
+
+#: root/www/luci-static/resources/view/ike-manager.js:135
+msgid "Valid"
+msgstr "有效"
+
+#: root/www/luci-static/resources/ike-errors.js:61
+msgid "Validity exceeds CA expiration"
+msgstr "超过 CA 有效期"
+
+#: root/www/luci-static/resources/view/ike-manager.js:100
+#: root/www/luci-static/resources/view/ike-manager.js:125
+#: root/www/luci-static/resources/view/ike-manager.js:179
+msgid "Validity in months"
+msgstr "有效期（月）"
+
+#: root/www/luci-static/resources/ike-errors.js:57
+msgid "Validity must be between 1 and 120 months."
+msgstr "有效期须为 1 至 120 个月"
+
+#: root/www/luci-static/resources/view/ike-manager.js:84
+msgid "Verified active CRL #%s."
+msgstr "已确认 CRL #%s 生效。"
+
+#: root/www/luci-static/resources/view/ike-manager.js:84
+msgid "Verified active CRL #%s. Disconnect existing sessions separately."
+msgstr "已确认 CRL #%s 生效。现有会话需单独断开。"
+
+#: root/www/luci-static/resources/view/ike-setup.js:86
+msgid "Verify backup"
+msgstr "验证备份"
+
+#: root/www/luci-static/resources/ike-errors.js:120
+msgid "Write failed. Upload again."
+msgstr "写入失败，请重新上传"
+
+#: root/www/luci-static/resources/view/ike-compat.js:141
+msgid "XAuth address pool (/24)"
+msgstr "XAuth 地址池（/24）"
+
+#: root/www/luci-static/resources/view/ike-compat.js:80
+msgid "XAuth sessions"
+msgstr "XAuth 会话"
+
+#: root/www/luci-static/resources/ike-errors.js:65
+msgid "strongSwan credential operation failed"
+msgstr "strongSwan 凭据操作失败"
+
+#: root/www/luci-static/resources/ike-errors.js:186
+msgid "strongSwan failed to load %s"
+msgstr "strongSwan 加载 %s 失败"
+
+#: root/www/luci-static/resources/ike-errors.js:83
+msgid "strongSwan loading unconfirmed"
+msgstr "strongSwan 加载未确认"

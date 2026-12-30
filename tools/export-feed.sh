@@ -59,6 +59,9 @@ stage 644 usr/libexec/ike-manager compat.uc config.uc firewall.uc identity.uc ln
     transfers.uc validate.uc
 stage 644 usr/share/luci/menu.d ike-manager.json
 stage 644 usr/share/rpcd/acl.d ike-manager.json
+stage 644 www/luci-static/resources ike-errors.js
+mkdir -p "$app/po/zh_Hans"
+install -m 644 po/zh_Hans/ikev2-manager.po "$app/po/zh_Hans/"
 stage 644 www/luci-static/resources/view ike-compat.js ike-manager.js ike-setup.js ike-tabs.js
 
 if [ "${2:-}" = istore ]; then

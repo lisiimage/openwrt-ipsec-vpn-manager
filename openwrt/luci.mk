@@ -3,6 +3,7 @@ include $(TOPDIR)/rules.mk
 
 PKG_NAME:=luci-app-ikev2-manager
 include ./version.mk
+PKG_BUILD_DEPENDS:=luci-base/host
 
 include $(INCLUDE_DIR)/package.mk
 
@@ -42,10 +43,13 @@ endef
 define Build/Configure
 endef
 define Build/Compile
+	po2lmo ./po/zh_Hans/ikev2-manager.po $(PKG_BUILD_DIR)/ikev2-manager.zh-cn.lmo
 endef
 
 define Package/luci-app-ikev2-manager/install
 	$(CP) ./files/. $(1)/
+	$(INSTALL_DIR) $(1)/usr/lib/lua/luci/i18n
+	$(INSTALL_DATA) $(PKG_BUILD_DIR)/ikev2-manager.zh-cn.lmo $(1)/usr/lib/lua/luci/i18n/
 endef
 
 define Package/luci-app-ikev2-manager/preinst

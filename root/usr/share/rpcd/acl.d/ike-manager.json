@@ -1,6 +1,6 @@
 {
   "ike-manager": {
-    "description": "IKEv2 客户端与签发管理",
+    "description": "Manage IKEv2 clients and certificate issuance",
     "read": {
       "ubus": {
         "ike.manager": [

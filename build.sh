@@ -34,9 +34,13 @@ done
 make defconfig
 for pkg in ikev2-manager-core luci-app-ikev2-manager; do
     grep -Eq "^CONFIG_PACKAGE_$pkg=(m|y)$" .config || { echo "$pkg not selectable" >&2; exit 1; }
-    # The UI only copies files. Its runtime dependencies come from the
-    # target repository, and do not need to be cross-compiled in this SDK.
-    if [ "$pkg" = luci-app-ikev2-manager ]; then set -- NO_DEPS=1; else set --; fi
+    # Build the translation compiler before skipping target runtime dependencies.
+    if [ "$pkg" = luci-app-ikev2-manager ]; then
+        make -j"${JOBS:-2}" package/feeds/luci/luci-base/host/compile V=s
+        set -- NO_DEPS=1
+    else
+        set --
+    fi
     make "$@" -j"${JOBS:-2}" "package/ike-manager-local/$pkg/compile" V=s
     name="$pkg-$version.apk"
     file=$(find bin/packages -name "$name" -type f -print)
