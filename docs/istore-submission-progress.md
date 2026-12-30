@@ -1,6 +1,12 @@
 # iStoreOS 投稿进度
 
-首轮目标为 iStoreOS 25.12、x86_64、APK。维护者为 Lisiimage <lisiimage@gmail.com>，GitHub 为 lisiimage，负责应用及其软件包的后续维护。商店使用自定义图标，桌面沿用通用图标。
+首轮目标为 iStoreOS 25.12、x86_64、APK。维护者为 Lisiimage <lisiimage@gmail.com>，GitHub 为 lisiimage，负责应用及其软件包的后续维护。商店使用自定义图标，桌面沿用通用图标。三个渠道共用[主项目源码](shared-release.md)。
+
+## 2026-12-29 · 首次投稿已合并
+
+[App Hub PR #13](https://github.com/istoreos/istoreos-app-hub/pull/13) 于 2026-12-28 合并。下文“待评审”描述的是当时状态。合并后，维护者又调整了 [Linux 系统调用](https://github.com/istoreos/istoreos-app-hub/commit/22d0b2e9) 和 [OpenSSL 兼容性](https://github.com/istoreos/istoreos-app-hub/commit/de3ebdc9)。当前 App Hub 源码的核心包、LuCI 和元包分别为 4.0.0-r5、r3 和 r6。公开商店是否已提供相应更新，需另查商店索引和设备端升级结果。
+
+下一版按 [GitHub Actions 与 iStore 更新指南](istore-update.md) 操作，无需重新申请上架。发布后检查自动创建的草稿 PR，复核版本、兼容性补丁、国际化资源和测试结果，再转为正式评审。合并后在设备上核对商店版本、升级结果和中英文界面。
 
 ## 2026-12-27 · CA 修复同步
 

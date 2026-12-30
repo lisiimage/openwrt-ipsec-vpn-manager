@@ -1,6 +1,6 @@
 # 4.0 正式版双包构建和商店对接
 
-维护者请参阅 [iStore 版本检查与更新 PR 流程](istore-update.md)。构建和打包需要 Python 3.9+。
+维护者请先阅读[共用源码与三渠道试构建](shared-release.md)，再参阅 [iStore 版本检查与更新 PR 流程](istore-update.md)。构建和打包需要 Python 3.9+。
 
 4.0.0-r3 面向提供 apk 的 OpenWrt SDK。版本在 [version.mk](../openwrt/version.mk) 同步定义。无需在路由器安装 Python。目标固件负责提供匹配内核的模块和运行依赖。未承诺 opkg 或任意第三方固件可用。
 
@@ -16,8 +16,8 @@ sh tools/export-feed.sh dist/apphub-4.0.0-r3 istore
 
 普通目录生成两个独立源码包，每个目录都自带 Makefile、version.mk 与 LICENSE。核心包包含 src 和三个 C 程序的构建规则。LuCI 包包含 files 文件树及安装、升级和卸载钩子。只允许清单列出的文件进入包，新增运行文件时同步更新 [导出脚本](../tools/export-feed.sh)。
 
-- ImmortalWrt 可以分别将两份源码包放入开发环境的 packages 和 luci 源码树做适配。正式贡献前与维护者确认源码托管要求。若需从 Release 取源，用固定标签、PKG_SOURCE_URL 和 PKG_HASH 替代内嵌源码，并按该 feed 补充维护者联系方式。
-- iStore 输出目录为 `apps/ikev2-manager/`，包含上述两个包和 `app-meta-ikev2-manager` 草案。元包按 [openwrt-app-meta](https://github.com/istoreos/openwrt-app-meta) 的布局在同步后引用 ../../meta.mk，不加入普通 SDK。仅把 LuCI 主包列为商店依赖。x86_64 是拟提交范围。正式上架前核对图标、教程地址、目标 iStoreOS 及维护者要求。
+- ImmortalWrt 通过 [只读工作流](../.github/workflows/immortal.yml) 从同一清单生成 packages 和 LuCI 评审补丁。试构建用提交号，正式材料用公开版本标签及对应归档的 SHA-256。
+- iStore 输出到 `apps/ikev2-manager/`，包含核心包、内置中文的 LuCI 包和商店元包。元包需在 openwrt-app-meta 布局中构建。普通 SDK 的 x86_64 检查覆盖商店 LuCI 和注册入口，完整三包验证见[候选测试记录](shared-tests.md)。
 
 ## 构建前准备
 

@@ -1,6 +1,6 @@
 # OpenWrt IPsec VPN Manager
 
-> **4.0.0-r3** · [新手安装](docs/v4-x86-install.md) · [发布说明 / Release notes](docs/release.md) · [测试范围](docs/v4-release-test-results.md) · [源码构建](docs/v4-packaging.md)
+> **4.0.0-r3** · [新手安装](docs/v4-x86-install.md) · [发布说明 / Release notes](docs/release.md) · [测试范围](docs/v4-release-test-results.md) · [源码构建](docs/v4-packaging.md) · [三渠道维护](docs/shared-release.md)
 
 [中文使用说明](#中文使用说明) · [English guide](#english-guide) · [v4.0.0-r3](https://github.com/lisiimage/openwrt-ipsec-vpn-manager/releases/tag/v4.0.0-r3)
 
