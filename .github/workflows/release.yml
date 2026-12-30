@@ -148,7 +148,11 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           previous=$(gh release view --json tagName -q .tagName)
-          git log --format='- %s (%h)' "$previous..HEAD" > changes.txt
+          if [ -f "docs/releases/$TAG.md" ]; then
+            cp "docs/releases/$TAG.md" changes.txt
+          else
+            git log --format='- %s (%h)' "$previous..HEAD" > changes.txt
+          fi
           test -s changes.txt
           { echo "# IPsec VPN Manager $TAG"; echo; cat changes.txt; } > docs/release.md
           git add docs/release.md
