@@ -1,0 +1,37 @@
+name: Legacy iStore core
+on:
+  push:
+    branches: [main, ci/istore-legacy-compat-20261231]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  legacy:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Build iStore core with OpenWrt 21.02.7 and OpenSSL 1.1.1
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y build-essential gawk gettext libncurses-dev rsync unzip file flex bison python3-distutils
+          sh tools/export-feed.sh "$RUNNER_TEMP/hub" istore
+          cd "$RUNNER_TEMP"
+          curl -fsSL --retry 4 https://downloads.openwrt.org/releases/21.02.7/targets/x86/64/openwrt-sdk-21.02.7-x86-64_gcc-8.4.0_musl.Linux-x86_64.tar.xz -o sdk.tar.xz
+          echo '21c75e4c5a429da487f8a885555cb49eee80cfc355d5dbe35d2b3ae05324a09d  sdk.tar.xz' | sha256sum -c -
+          mkdir sdk
+          tar -xJf sdk.tar.xz -C sdk --strip-components=1
+          cd sdk
+          echo 'src-git base https://github.com/openwrt/openwrt.git;v21.02.7' > feeds.conf
+          ./scripts/feeds update base
+          ./scripts/feeds install openssl
+          cp -R ../hub/apps/ikev2-manager/ikev2-manager-core package/
+          make defconfig
+          make -j2 package/ikev2-manager-core/compile V=s
+          grep -E 'OPENSSL_VERSION_TEXT.*OpenSSL 1\.1\.1' staging_dir/target-*/usr/include/openssl/opensslv.h
+          find bin/packages -name 'ikev2-manager-core_*.ipk' -print | grep .
