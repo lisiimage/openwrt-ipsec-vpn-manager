@@ -109,8 +109,27 @@ uname -m
 **方式一 · 一键安装**　登录路由器后，执行以下命令下载并校验安装脚本。
 
 ```sh
-wget -O /tmp/ipsec-install.sh https://raw.githubusercontent.com/lisiimage/openwrt-ipsec-vpn-manager/1ce462a02b4dc85c5f3b615eb5fda2315e7a341c/install.sh && echo 'ff61961cc78c696d4c6056702ef2c03b62969268da423ef5867955657eda9b0a  /tmp/ipsec-install.sh' | sha256sum -c - && sh /tmp/ipsec-install.sh
+(set -e; f=$(mktemp /tmp/ike.XXXXXX); trap 'rm -f "$f"' EXIT; wget -T 15 -O "$f" https://gitlab.com/lisiimage/ikevpn/-/raw/main/install.sh && echo "33732bbd489a466c2765fe54a3698cf9b68548383283a6b8b918d2b63a561c0b  $f" | sha256sum -c - && sh "$f")
 ```
+
+推荐保留上面的固定摘要。引导脚本用 usign 验证安装器签名，再按 GitLab、GitHub 顺序下载同一正式包。只检查环境、校验文件和模拟依赖解析时，在最后的 `sh "$f"` 后加 ` check`。模拟使用现有 APK 索引，缺少索引时可能失败。检查和安装会向 api.ipify.org 或 ipv4.icanhazip.com 查询出口 IPv4，可能受代理影响。在命令前执行 `export IKE_SKIP_IP=1` 可跳过外部查询。分享日志前请遮盖 IP。
+
+<details>
+<summary>固定短入口与 GitHub 备用命令</summary>
+
+短命令信任首次 HTTPS 下载，没有对引导脚本固定摘要。建议优先用上面的校验命令。
+
+```sh
+wget -T 15 -O /tmp/ike.sh https://gitlab.com/lisiimage/ikevpn/-/raw/main/install.sh && sh /tmp/ike.sh
+```
+
+GitLab 入口不可达或缺少 usign 时，可直接校验 GitHub 上的安装器。若校验失败，请刷新本页或使用本地包，不要跳过校验。
+
+```sh
+(set -e; f=$(mktemp /tmp/ike.XXXXXX); trap 'rm -f "$f"' EXIT; wget -T 15 -O "$f" https://raw.githubusercontent.com/lisiimage/openwrt-ipsec-vpn-manager/main/install.sh && echo "8e4e485b3a5a688630462aa9687c6874040122e307feb38cd3167b40d6e5e8fc  $f" | sha256sum -c - && sh "$f")
+```
+
+</details>
 
 **方式二 · 上传安装包并运行本地脚本**
 
@@ -284,7 +303,7 @@ Windows 在「设置 → 网络和 Internet → VPN → 添加 VPN」选择使�
 先备份。以下命令重新下载并校验安装脚本，再清理受管规则。敏感数据保留在 `/etc/ike-manager`，重装时会复用。
 
 ```sh
-wget -O /tmp/ipsec-install.sh https://raw.githubusercontent.com/lisiimage/openwrt-ipsec-vpn-manager/1ce462a02b4dc85c5f3b615eb5fda2315e7a341c/install.sh && echo 'ff61961cc78c696d4c6056702ef2c03b62969268da423ef5867955657eda9b0a  /tmp/ipsec-install.sh' | sha256sum -c - && sh /tmp/ipsec-install.sh remove
+(set -e; f=$(mktemp /tmp/ike.XXXXXX); trap 'rm -f "$f"' EXIT; wget -T 15 -O "$f" https://gitlab.com/lisiimage/ikevpn/-/raw/main/install.sh && echo "33732bbd489a466c2765fe54a3698cf9b68548383283a6b8b918d2b63a561c0b  $f" | sha256sum -c - && sh "$f" remove)
 ```
 
 </details>

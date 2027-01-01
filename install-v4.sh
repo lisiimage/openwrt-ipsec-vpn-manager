@@ -44,8 +44,9 @@ done
 if apk info -e "$app" >/dev/null 2>&1 && ! apk info -e "$core" >/dev/null 2>&1; then
     fail 'Legacy installation detected. Direct migration to v4 is unsupported.'
 fi
-apk update
-apk add --allow-untrusted "$tmp/$core-$version.apk" "$tmp/$app-$version.apk"
+apk --wait 30 update || fail 'E_FEED 无法更新 APK 软件源，请检查 DNS、系统时间、网络与 APK 锁'
+apk --wait 30 add --allow-untrusted "$tmp/$core-$version.apk" "$tmp/$app-$version.apk" ||
+    fail 'E_APK 安装失败，请检查依赖、可写空间与 APK 锁'
 # The package hooks also run for direct and store installs.
 # apk may skip scripts when the same version is already installed.
 /usr/libexec/ike-manager/package ready || /usr/libexec/ike-manager/package install
