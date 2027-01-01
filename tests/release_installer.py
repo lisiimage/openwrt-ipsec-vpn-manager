@@ -50,35 +50,29 @@ sh local.sh "''')
         if expected != "added":
             assert "update" not in result.stdout and "added" not in result.stdout
         print(system, version, target, arch, expected, "OK")
-    check("OpenWrt", "25.12.7", "added")
-    check("ImmortalWrt", "25.12.2", "added")
+    platforms = [
+        ("x86/64", "x86_64", "x86_64"),
+        ("armsr/armv8", "aarch64_generic", "aarch64"),
+        ("rockchip/armv8", "aarch64_generic", "aarch64"),
+        ("bcm27xx/bcm2711", "aarch64_cortex-a72", "aarch64"),
+        ("armsr/armv7", "arm_cortex-a15_neon-vfpv4", "armv7l"),
+        ("malta/le", "mipsel_24kc", "mips"),
+    ]
+    for system, last in (("OpenWrt", 7), ("ImmortalWrt", 2)):
+        for target, arch, machine in platforms:
+            args = dict(target=target, arch=arch, machine=machine)
+            for patch in range(last + 1):
+                check(system, f"25.12.{patch}", "added", **args)
+            check(system, "25.12.0", "added", target="other/device", arch=arch,
+                  machine=machine, board="other,model")
+            for mismatch in (dict(arch="wrong"), dict(machine="wrong")):
+                check(system, "25.12.0", "Unsupported package ABI", **{**args, **mismatch})
+            check(system, f"25.12.{last + 1}", "Supported firmware", **args)
+        for version in ("25.12.10", "25.12.0-rc1", "25.12", "25.12.00"):
+            check(system, version, "Supported firmware")
     check("OpenWrt", "24.10.0", "Supported firmware")
     check("OpenWrt", "25.12.7", "Legacy installation", legacy="yes")
     check("OpenWrt", "25.12.7", "Archive checksum mismatch", corrupt=True)
-
-    for target, arch, machine in [
-        ("armsr/armv8", "aarch64_generic", "aarch64"),
-        ("armsr/armv7", "arm_cortex-a15_neon-vfpv4", "armv7l"),
-        ("malta/le", "mipsel_24kc", "mips"),
-    ]:
-        check("OpenWrt", "25.12.7", "added", target=target, arch=arch, machine=machine)
-        check("OpenWrt", "25.12.7", "Supported firmware", target=target, arch="wrong", machine=machine)
-        check("ImmortalWrt", "25.12.2", "added", target=target, arch=arch, machine=machine)
-        check("ImmortalWrt", "25.12.2", "Supported firmware", target=target, arch=arch, machine="wrong")
-    check("OpenWrt", "25.12.7", "Supported firmware", target="rockchip/armv8",
-          arch="aarch64_generic", machine="aarch64")
-
-    pi = dict(target="bcm27xx/bcm2711", arch="aarch64_cortex-a72", machine="aarch64",
-              board="raspberrypi,4-model-b")
-    check("OpenWrt", "25.12.7", "added", **pi)
-    check("OpenWrt", "25.12.7", "Archive checksum mismatch", corrupt=True, **pi)
-    check("ImmortalWrt", "25.12.2", "Supported firmware", **pi)
-    for mismatch in [dict(board=""), dict(board="raspberrypi,400"),
-                     dict(arch="aarch64_generic"), dict(machine="armv7l")]:
-        check("OpenWrt", "25.12.7", "Supported firmware", **{**pi, **mismatch})
-    for model in ("r2s", "r4s", "r5s"):
-        nano = dict(target="rockchip/armv8", arch="aarch64_generic", machine="aarch64",
-                    board="friendlyarm,nanopi-" + model)
-        check("OpenWrt", "25.12.7", "added", **nano)
-        check("ImmortalWrt", "25.12.2", "added", **nano)
-        check("OpenWrt", "25.12.7", "Supported firmware", **dict(nano, arch="aarch64_cortex-a72"))
+    check("ImmortalWrt", "25.12.0", "Archive checksum mismatch", corrupt=True,
+          target="bcm27xx/bcm2711", arch="aarch64_cortex-a72", machine="aarch64",
+          board="raspberrypi,400")
