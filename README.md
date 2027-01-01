@@ -8,7 +8,13 @@ iPhone、iPad、Mac 和 Windows 10/11 无需安装任何第三方软件。Androi
 
 [项目优势](#intro) · [支持范围](#support) · [安装与连接](#install) · [可选协议](#legacy) · [日常维护](#manage) · [观看演示 ▷](#demo)
 
-[<img src="docs/images/manager.jpg" width="560" alt="LuCI 中的 IKEv2 设备管理界面">](docs/images/manager.jpg)
+<a name="demo"></a>
+
+<table align="center"><tr><td width="540">
+
+https://github.com/user-attachments/assets/b2a881b3-7754-4bf2-90bf-5f31cbcec17f
+
+</td></tr></table>
 
 <a name="intro"></a>
 
@@ -43,16 +49,6 @@ iPhone、iPad、Mac 和 Windows 10/11 无需安装任何第三方软件。Androi
 - **访问控制**　可选择让大家通过 VPN 上网、访问家中设备，或两者都允许。所有人共用这套设置。
 - **无需额外服务器**　一台 OpenWrt 路由器即可运行 VPN、管理证书和账号、生成加密备份。
 - **代理联动**　同时允许互联网与局域网访问后，可在高级设置中联动同机 HomeProxy。
-
-<a name="demo"></a>
-
-### 1.4 功能演示
-
-**功能概览 · 18 秒截图演示**
-
-https://github.com/user-attachments/assets/4a0b6578-ed32-426a-92a8-7576de002462
-
-查看完整截图　[初始化向导](docs/images/setup.jpg) · [设备证书](docs/images/manager.jpg) · [兼容协议](docs/images/compat.jpg)
 
 <a name="support"></a>
 
@@ -156,9 +152,13 @@ sh install-v4.sh "$(awk '/  ikev2-manager-core-/ {print $1}' SHA256SUMS)" "$(awk
 3. 检查互联网出口、家庭局域网接口及访问权限，确保 VPN 地址池与两端局域网不重叠。
 4. 点击「核对配置 → 确认应用」，初始化成功后点「完成」。
 
-**初始化向导 · 13 秒** （演示环境，使用模拟数据）
+<table align="center"><tr><td width="490">
 
-https://github.com/user-attachments/assets/834afb29-10e3-4c02-a024-bf7877f532de
+https://github.com/user-attachments/assets/c0ccad20-81e8-44f2-aaec-6a5fafd2e9b6
+
+</td></tr></table>
+
+<sub>操作演示使用模拟数据。</sub>
 
 ### 3.4 为每台设备签发 IKEv2 证书
 
@@ -169,9 +169,13 @@ https://github.com/user-attachments/assets/834afb29-10e3-4c02-a024-bf7877f532de
 
 > **导入密码只显示一次，请立即保存。** 以后重新安装同一份配置仍需这个密码，日常连接无需输入。配置含私钥，请与密码分开传递。忘记密码时重新「导出」，「续签」会吊销旧证书。
 
-**签发并下载设备配置 · 15 秒** （演示环境，使用模拟数据）
+<table align="center"><tr><td width="490">
 
-https://github.com/user-attachments/assets/ecf4a0da-3f91-43bc-87e0-4b7efd63a4c2
+https://github.com/user-attachments/assets/9667de2a-93e9-4883-9120-e32dde8f81f7
+
+</td></tr></table>
+
+<sub>操作演示使用模拟数据。</sub>
 
 <a name="clients"></a>
 
