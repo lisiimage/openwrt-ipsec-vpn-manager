@@ -48,7 +48,9 @@ iPhone、iPad、Mac 和 Windows 10/11 无需安装任何第三方软件。Androi
 
 ### 1.4 功能演示
 
-[▶ 功能概览 · 18 秒截图演示](docs/videos/overview.mp4)
+![功能概览 · 18 秒截图演示](docs/videos/overview.gif)
+
+[▶ 在浏览器播放 MP4 · 功能概览 · 18 秒截图演示](https://cdn.jsdelivr.net/gh/lisiimage/openwrt-ipsec-vpn-manager@37737fa44e93dbeaaa5cd0f975c63d924ba40221/docs/videos/overview.mp4)
 
 查看完整截图　[初始化向导](docs/images/setup.jpg) · [设备证书](docs/images/manager.jpg) · [兼容协议](docs/images/compat.jpg)
 
@@ -60,7 +62,7 @@ iPhone、iPad、Mac 和 Windows 10/11 无需安装任何第三方软件。Androi
 
 支持 **OpenWrt 25.12 系列**和 **ImmortalWrt 25.12 系列**。请至少预留 **68 MB** 系统存储空间。
 
-选择本地安装包时，请按下表匹配 CPU 架构和软件包架构（ABI）。发布版一键安装脚本另有固件和机型限制。
+安装脚本按 CPU 架构和软件包架构（ABI）自动选包，不限制品牌和型号。下表两列需在同一行匹配。
 
 | CPU 架构（uname -m） | 软件包架构（DISTRIB_ARCH） |
 | --- | --- |
@@ -108,10 +110,10 @@ cat /etc/openwrt_release
 uname -m
 ```
 
-**方式一 · 一键安装**　登录路由器后，执行以下命令下载并校验安装脚本。若发布版脚本提示固件或机型不在支持范围内，请核对架构后参阅方式二。
+**方式一 · 一键安装**　登录路由器后，执行以下命令下载并校验安装脚本。
 
 ```sh
-wget -O /tmp/ipsec-install.sh https://github.com/lisiimage/openwrt-ipsec-vpn-manager/releases/download/v4.0.2-r7/install.sh && echo 'c025bdd6bdc3ccaf1ec191ddd5d6a44aebca48d737c78e9fd709b11f0f1066ce  /tmp/ipsec-install.sh' | sha256sum -c - && sh /tmp/ipsec-install.sh
+wget -O /tmp/ipsec-install.sh https://raw.githubusercontent.com/lisiimage/openwrt-ipsec-vpn-manager/1ce462a02b4dc85c5f3b615eb5fda2315e7a341c/install.sh && echo 'ff61961cc78c696d4c6056702ef2c03b62969268da423ef5867955657eda9b0a  /tmp/ipsec-install.sh' | sha256sum -c - && sh /tmp/ipsec-install.sh
 ```
 
 **方式二 · 上传安装包并运行本地脚本**
@@ -154,15 +156,22 @@ sh install-v4.sh "$(awk '/  ikev2-manager-core-/ {print $1}' SHA256SUMS)" "$(awk
 3. 检查互联网出口、家庭局域网接口及访问权限，确保 VPN 地址池与两端局域网不重叠。
 4. 点击「核对配置 → 确认应用」，初始化成功后点「完成」。
 
-[▶ 初始化向导 · 13 秒](docs/videos/setup.mp4)（演示环境，使用模拟数据）
+![初始化向导 · 13 秒](docs/videos/setup.gif)
+
+[▶ 在浏览器播放 MP4 · 初始化向导 · 13 秒](https://cdn.jsdelivr.net/gh/lisiimage/openwrt-ipsec-vpn-manager@37737fa44e93dbeaaa5cd0f975c63d924ba40221/docs/videos/setup.mp4)（演示环境，使用模拟数据）
 
 ### 3.4 为每台设备签发 IKEv2 证书
 
-打开「IKEv2 管理 → 新增设备」，填写唯一名称，如 `Phone-01`，按[下表](#clients)选择设备类型，点击「签发证书并生成配置文件 → 下载加密配置文件」。
+> [!IMPORTANT]
+> 在 LuCI 中打开 **「IKEv2 管理」**，点击 **「新增设备」**。
+
+填写唯一名称，如 `Phone-01`，按[下表](#clients)选择设备类型，点击「签发证书并生成配置文件 → 下载加密配置文件」。
 
 > **导入密码只显示一次，请立即保存。** 以后重新安装同一份配置仍需这个密码，日常连接无需输入。配置含私钥，请与密码分开传递。忘记密码时重新「导出」，「续签」会吊销旧证书。
 
-[▶ 签发并下载设备配置 · 15 秒](docs/videos/certificate.mp4)（演示环境，使用模拟数据）
+![签发并下载设备配置 · 15 秒](docs/videos/certificate.gif)
+
+[▶ 在浏览器播放 MP4 · 签发并下载设备配置 · 15 秒](https://cdn.jsdelivr.net/gh/lisiimage/openwrt-ipsec-vpn-manager@37737fa44e93dbeaaa5cd0f975c63d924ba40221/docs/videos/certificate.mp4)（演示环境，使用模拟数据）
 
 <a name="clients"></a>
 
@@ -271,7 +280,7 @@ Windows 在「设置 → 网络和 Internet → VPN → 添加 VPN」选择使�
 先备份。以下命令重新下载并校验安装脚本，再清理受管规则。敏感数据保留在 `/etc/ike-manager`，重装时会复用。
 
 ```sh
-wget -O /tmp/ipsec-install.sh https://github.com/lisiimage/openwrt-ipsec-vpn-manager/releases/download/v4.0.2-r7/install.sh && echo 'c025bdd6bdc3ccaf1ec191ddd5d6a44aebca48d737c78e9fd709b11f0f1066ce  /tmp/ipsec-install.sh' | sha256sum -c - && sh /tmp/ipsec-install.sh remove
+wget -O /tmp/ipsec-install.sh https://raw.githubusercontent.com/lisiimage/openwrt-ipsec-vpn-manager/1ce462a02b4dc85c5f3b615eb5fda2315e7a341c/install.sh && echo 'ff61961cc78c696d4c6056702ef2c03b62969268da423ef5867955657eda9b0a  /tmp/ipsec-install.sh' | sha256sum -c - && sh /tmp/ipsec-install.sh remove
 ```
 
 </details>
