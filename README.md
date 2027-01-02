@@ -1,66 +1,68 @@
+**English** | [简体中文](README.zh-CN.md)
+
 # OpenWrt IPsec VPN Manager
 
-[![最新版本](https://img.shields.io/github/v/release/lisiimage/openwrt-ipsec-vpn-manager?label=release)](https://github.com/lisiimage/openwrt-ipsec-vpn-manager/releases/latest) [![累计下载](https://img.shields.io/github/downloads/lisiimage/openwrt-ipsec-vpn-manager/total?color=168453)](https://github.com/lisiimage/openwrt-ipsec-vpn-manager/releases) [![MIT](https://img.shields.io/badge/license-MIT-8250df)](LICENSE)
+[![Latest release](https://img.shields.io/github/v/release/lisiimage/openwrt-ipsec-vpn-manager?label=release)](https://github.com/lisiimage/openwrt-ipsec-vpn-manager/releases/latest) [![Downloads](https://img.shields.io/github/downloads/lisiimage/openwrt-ipsec-vpn-manager/total?color=168453)](https://github.com/lisiimage/openwrt-ipsec-vpn-manager/releases) [![MIT](https://img.shields.io/badge/license-MIT-8250df)](LICENSE)
 
-一台 OpenWrt 路由器就能搭建 IPsec VPN，无需额外服务器。出门在外也能连回家，访问 NAS 和其他内网设备。
+Run an IPsec VPN on your OpenWrt router and reach your NAS, home server, and other devices while you’re away. No separate server is required.
 
-iPhone、iPad、Mac 和 Windows 10/11 无需安装任何第三方软件。Android 11 及以上设备能否免装，取决于系统是否提供 [IKEv2 证书连接选项](#clients)。
+iPhone, iPad, Mac, and Windows 10/11 need no third-party software. On Android 11 and later, check whether your device offers [IKEv2 certificate authentication](#clients).
 
-[项目优势](#intro) · [支持范围](#support) · [安装与连接](#install) · [可选协议](#legacy) · [日常维护](#manage) · [观看演示 ▷](#demo)
+[Features](#intro) · [Requirements](#support) · [Installation](#install) · [Optional protocols](#legacy) · [Maintenance](#manage) · [Watch demo ▷](#demo)
 
 <a name="demo"></a>
 
 <table align="center"><tr><td width="540">
 
-https://github.com/user-attachments/assets/b2a881b3-7754-4bf2-90bf-5f31cbcec17f
+https://github.com/user-attachments/assets/71ec6526-0261-430b-b5cd-a3c83c382850
 
 </td></tr></table>
 
 <a name="intro"></a>
 
-## 1. 开发目的与项目优势
+## 1. Why use IPsec VPN Manager?
 
-### 1.1 开发目的
+### 1.1 Guided setup in LuCI
 
-在 LuCI 图形界面填好服务器地址，按提示确认，一键完成 VPN 初始化，无需手动配置复杂参数。
+Enter your server address, choose what connected devices can access, and review the settings. The wizard writes the VPN configuration for you.
 
-### 1.2 为什么首选 IKEv2
+### 1.2 Why start with IKEv2?
 
-- **安全性**　支持 AES-GCM，每台设备使用独立证书。
-- **连接效率**　常规握手只需两轮请求与响应。
-- **切换网络**　手机从 Wi-Fi 切到移动网络时，兼容设备可保持 VPN 连接。旧设备兼容模式下需重连。
-- **免装软件**　iPhone、iPad、Mac 和 Windows 10/11 无需安装任何第三方软件。
+- **Authentication.** Each device has its own certificate. The VPN supports AES-GCM encryption.
+- **Fast connections.** A typical handshake takes two round trips.
+- **Network switching.** Compatible phones can stay connected when switching between Wi-Fi and cellular data. Legacy mode disables this feature.
+- **Device support.** Apple devices and Windows 10/11 can connect without extra software.
 
-**抗量子保护**　IKEv2 可通过[协议扩展](https://www.rfc-editor.org/rfc/rfc9370.html)引入抗量子密钥交换。本版尚未启用这项保护。
+IKEv2 has an [extension for multiple key exchanges](https://www.rfc-editor.org/rfc/rfc9370.html) that can support post-quantum protection. This release does not enable it.
 
-| 本插件中的配置 | IKEv2/IPsec | L2TP/IPsec | Cisco IPsec（XAuth） |
+| Feature | IKEv2/IPsec | L2TP/IPsec | Cisco IPsec (XAuth) |
 | --- | --- | --- | --- |
-| 适用场景 | **首选，日常远程访问** | 旧设备要求 L2TP | 客户端要求 XAuth |
-| 密钥协商 | IKEv2 | IKEv1 | IKEv1 主模式 |
-| 认证方式 | 设备证书 | 共享密钥＋账号密码 | 共享密钥＋账号密码 |
-| 切换网络 | 兼容设备可保持连接 | 通常需重连 | 通常需重连 |
-| 撤销访问 | 吊销单台设备证书 | 取消账号的 L2TP 权限 | 取消账号的 XAuth 权限 |
+| Best for | **Everyday use** | Devices requiring L2TP | Clients requiring XAuth |
+| Key exchange | IKEv2 | IKEv1 | IKEv1 main mode |
+| Sign-in | Device certificate | Shared key and user credentials | Shared key and user credentials |
+| Network changes | Can stay connected | Usually reconnects | Usually reconnects |
+| Remove access | Revoke one certificate | Remove L2TP permission | Remove XAuth permission |
 
-### 1.3 项目优势
+### 1.3 Key features
 
-- **图形化设置**　在网页上勾选需要的功能，点「确认应用」即可。
-- **Apple 设备免装客户端**　macOS、iPadOS 和 iOS 导入描述文件即可连接。
-- **逐台管理**　手机丢失时，单独吊销其证书，其他设备仍可使用。
-- **访问控制**　可选择让大家通过 VPN 上网、访问家中设备，或两者都允许。所有人共用这套设置。
-- **无需额外服务器**　一台 OpenWrt 路由器即可运行 VPN、管理证书和账号、生成加密备份。
-- **代理联动**　同时允许互联网与局域网访问后，可在高级设置中联动同机 HomeProxy。
+- **Web interface.** Select options in LuCI and click **Apply**.
+- **Apple profiles.** Import a single profile on iOS, iPadOS, or macOS.
+- **Per-device certificates.** Revoke a lost phone’s certificate without affecting other devices.
+- **Access controls.** Allow internet access, home LAN access, or both. Everyone shares these settings.
+- **Local management.** The router manages accounts, issues certificates, and creates encrypted backups.
+- **HomeProxy.** If both access options are enabled, you can integrate HomeProxy running on the same router.
 
 <a name="support"></a>
 
-## 2. 支持范围与环境要求
+## 2. Requirements
 
-### 2.1 硬件平台与 OpenWrt 版本
+### 2.1 Hardware and firmware
 
-支持 **OpenWrt 25.12 系列**和 **ImmortalWrt 25.12 系列**。请至少预留 **68 MB** 系统存储空间。
+Supports **OpenWrt 25.12** and **ImmortalWrt 25.12** releases. Reserve at least **68 MB** of free storage.
 
-安装脚本按 CPU 架构和软件包架构（ABI）自动选包，不限制品牌和型号。下表两列需在同一行匹配。
+The installer selects a package by CPU architecture and package ABI, regardless of device model. Both values must match the same row.
 
-| CPU 架构（uname -m） | 软件包架构（DISTRIB_ARCH） |
+| CPU (uname -m) | Package ABI (DISTRIB_ARCH) |
 | --- | --- |
 | x86_64 | x86_64 |
 | mips | mipsel_24kc |
@@ -68,62 +70,67 @@ https://github.com/user-attachments/assets/b2a881b3-7754-4bf2-90bf-5f31cbcec17f
 | aarch64 | aarch64_generic |
 | aarch64 | aarch64_cortex-a72 |
 
-x86_64 已完成多版本 IKEv2 连通性测试，其他架构尚未逐版本实测。[查看测试范围](docs/v4-release-test-results.md)
+IKEv2 connectivity was tested across multiple x86_64 releases. Other architectures have more limited coverage. [Test results](docs/v4-release-test-results.md)
 
-### 2.2 网络环境与接入要求
+### 2.2 Connecting from outside your home
 
-| 家庭网络 | 从外网连接的条件 |
+| Home connection | What to do |
 | --- | --- |
-| 固定公网 IPv4 | 直接使用公网地址或域名。 |
-| 动态公网 IPv4 | 建议用 DDNS 将域名指向当前公网地址。 |
-| OpenWrt 路由器接在内网，由光猫或上级路由器拨号上网 | 上级有公网 IPv4 时，固定 VPN 路由器的内网地址并转发 UDP 500、4500。 |
-| 运营商共享地址（CGNAT） | 无入站映射时无法直接连入，DDNS 也无法解决。 |
+| Static public IPv4 | Use the address or a domain name. |
+| Dynamic public IPv4 | Use dynamic DNS (DDNS) to keep your domain pointing to the current address. |
+| Another router or modem handles the internet connection | Reserve a LAN address for OpenWrt. Forward UDP ports 500 and 4500 from the upstream device with the public IPv4 address. |
+| Carrier-grade NAT (CGNAT) | Direct connections require an inbound mapping. DDNS alone cannot provide one. |
 
-使用原生 ESP 时还需放行 IP 协议 50。请勿向公网开放 LuCI 或 UDP 1701。
+Allow IP protocol 50 for native ESP. Keep LuCI and UDP port 1701 off the public internet.
 
-### 2.3 IPv4 支持与 IPv6 限制
+### 2.3 IPv6 limitations
 
-当前外网接入需要公网可达的 IPv4。双栈环境请使用 IPv4，暂不支持纯 IPv6 接入，未来可能增加 IPv6 支持。
+Use a reachable public IPv4 address, including on dual-stack networks. IPv6-only access may come in a future release.
 
 <a name="install"></a>
 
-## 3. 安装与首次连接
+## 3. Installation and first connection
 
-### 3.1 启用 OpenWrt HTTPS 访问
+### 3.1 Open LuCI over HTTPS
 
-用 `https://` 打开你的路由器管理界面。OpenWrt 默认地址为 `https://192.168.1.1`。若打不开，在 LuCI「系统 → 软件包」更新列表并安装 `luci-ssl`，核对证书指纹后登录。
+Use `https://` to open the router’s admin page. The default address is `https://192.168.1.1`. If HTTPS is unavailable, update the package list under **System → Software**, install `luci-ssl`, and verify the certificate fingerprint before signing in.
 
-为保护账号和证书信息，通过 HTTP 登录 OpenWrt 时，你只能查看插件界面。要修改 VPN 配置，请使用 HTTPS 登录。
+HTTP access is read-only. Use HTTPS to change VPN settings and protect credentials and certificates.
 
-### 3.2 安装插件
+### 3.2 Install the package
 
-先在「系统 → 备份与升级」备份系统，校准时间。已有 strongSwan 或 xl2tpd 服务时，请先检查[配置冲突与升级限制](docs/release.md)。
+Back up the router under **System → Backup / Flash Firmware** and check its clock. If strongSwan or xl2tpd is already running, check the [release notes](docs/release.md) for conflicts.
 
-**安装前检查**　在电脑终端执行 `ssh root@192.168.1.1`，核对主机指纹后登录。运行以下命令，对照第 2.1 节核对固件版本（DISTRIB_RELEASE）、CPU 架构（uname -m）和软件包架构（DISTRIB_ARCH）。
+Run `ssh root@192.168.1.1` on your computer, substituting your router’s address. Verify the SSH host fingerprint. Check the firmware version (DISTRIB_RELEASE), CPU architecture and package ABI against section 2.1.
 
 ```sh
 cat /etc/openwrt_release
 uname -m
 ```
 
-**方式一 · 一键安装**　登录路由器后，执行以下命令下载并校验安装脚本。
+**Option A · One-step installation**
+
+Run this command on the router to download, verify, and run the installer.
 
 ```sh
 (set -e; f=$(mktemp /tmp/ike.XXXXXX); trap 'rm -f "$f"' EXIT; wget -T 15 -O "$f" https://gitlab.com/lisiimage/ikevpn/-/raw/main/install.sh && echo "33732bbd489a466c2765fe54a3698cf9b68548383283a6b8b918d2b63a561c0b  $f" | sha256sum -c - && sh "$f")
 ```
 
-推荐保留上面的固定摘要。引导脚本用 usign 验证安装器签名，再按 GitLab、GitHub 顺序下载同一正式包。只检查环境、校验文件和模拟依赖解析时，在最后的 `sh "$f"` 后加 ` check`。模拟使用现有 APK 索引，缺少索引时可能失败。检查和安装会向 api.ipify.org 或 ipv4.icanhazip.com 查询出口 IPv4，可能受代理影响。在命令前执行 `export IKE_SKIP_IP=1` 可跳过外部查询。分享日志前请遮盖 IP。
+Keep the pinned checksum above. The bootstrap script verifies the installer signature with `usign` and tries GitLab first, then GitHub for the same release.
+
+- To check the environment, verify files, and simulate dependency resolution, change the final `sh "$f"` to `sh "$f" check`. This requires an existing APK index.
+- Both modes check your public IPv4 via api.ipify.org or ipv4.icanhazip.com. A proxy may affect the result. Run `export IKE_SKIP_IP=1` first to skip the lookup. Redact IP addresses before sharing logs.
 
 <details>
-<summary>固定短入口与 GitHub 备用命令</summary>
+<summary>Short command and GitHub fallback</summary>
 
-短命令信任首次 HTTPS 下载，没有对引导脚本固定摘要。建议优先用上面的校验命令。
+The short command trusts the initial HTTPS download without a pinned checksum. Prefer the verified command above.
 
 ```sh
 wget -T 15 -O /tmp/ike.sh https://gitlab.com/lisiimage/ikevpn/-/raw/main/install.sh && sh /tmp/ike.sh
 ```
 
-GitLab 入口不可达或缺少 usign 时，可直接校验 GitHub 上的安装器。若校验失败，请刷新本页或使用本地包，不要跳过校验。
+If GitLab is unreachable or usign is unavailable, verify the installer directly from GitHub. If verification fails, refresh this page or install locally. Do not skip verification.
 
 ```sh
 (set -e; f=$(mktemp /tmp/ike.XXXXXX); trap 'rm -f "$f"' EXIT; wget -T 15 -O "$f" https://raw.githubusercontent.com/lisiimage/openwrt-ipsec-vpn-manager/main/install.sh && echo "8e4e485b3a5a688630462aa9687c6874040122e307feb38cd3167b40d6e5e8fc  $f" | sha256sum -c - && sh "$f")
@@ -131,25 +138,25 @@ GitLab 入口不可达或缺少 usign 时，可直接校验 GitHub 上的安装�
 
 </details>
 
-**方式二 · 上传安装包并运行本地脚本**
+**Option B · Upload the package and install locally**
 
-1. 按 DISTRIB_ARCH 从[发布页](https://github.com/lisiimage/openwrt-ipsec-vpn-manager/releases/tag/v4.0.2-r7)下载对应的 .tar.gz 安装包，核对文件校验值。
-2. 用 SCP 将压缩包上传到路由器，保存为 `/tmp/ike4.tar.gz`。
-3. 通过 SSH 登录路由器，解压并校验包内文件。校验通过后运行随包的 `install-v4.sh`。
+1. Download the archive matching DISTRIB_ARCH from [GitHub Releases](https://github.com/lisiimage/openwrt-ipsec-vpn-manager/releases/tag/v4.0.2-r7). Verify its SHA-256 checksum.
+2. Copy it to `/tmp/ike4.tar.gz` on the router using SCP.
+3. Sign in over SSH, extract the archive, verify its contents, and run `install-v4.sh`.
 
 <details>
-<summary>查看下载链接、校验方法和完整命令</summary>
+<summary>Local installation commands and checksums</summary>
 
-从[发布页](https://github.com/lisiimage/openwrt-ipsec-vpn-manager/releases/tag/v4.0.2-r7)下载对应架构的压缩包，按[安装指南](docs/v4-x86-install.md)核对 SHA-256。APK 未经发行版签名，安装依赖仍可能需要联网。
+See the [checksum list](docs/v4-x86-install.md). The packages are not distribution-signed. Dependencies may require internet access.
 
-在电脑上传压缩包并登录路由器。以下以 x86_64 为例，请替换文件名和地址。
+On your computer, adjust the x86_64 filename and router address as needed.
 
 ```sh
 scp -O ikev2-manager-4.0.2-r7-x86_64.tar.gz root@192.168.1.1:/tmp/ike4.tar.gz
 ssh root@192.168.1.1
 ```
 
-在路由器中执行
+On the router, run the following commands.
 
 ```sh
 mkdir -m 700 /tmp/ike4 && cd /tmp/ike4 &&
@@ -160,64 +167,58 @@ sh install-v4.sh "$(awk '/  ikev2-manager-core-/ {print $1}' SHA256SUMS)" "$(awk
 
 </details>
 
-看到 `Installed 4.0.2-r7` 后重新登录 LuCI，打开「VPN → IPsec VPN 管理」。
+After `Installed 4.0.2-r7` appears, sign back into LuCI and open **VPN → IPsec VPN Manager**.
 
-### 3.3 使用初始化向导配置 VPN
+### 3.3 Configure the VPN in the setup wizard
 
-> 迁移或重装时，已有备份请先[从备份恢复](#restore)，避免新建根证书（CA）。
+> Moving or reinstalling? [Restore your backup](#restore) before creating a new certificate authority (CA).
 
-1. 首次安装只勾选 **IKEv2**。
-2. 填写 DDNS 域名，如 `vpn.example.com`，不加协议或路径。固定公网 IPv4 可直接填写地址。
-3. 检查互联网出口、家庭局域网接口及访问权限，确保 VPN 地址池与两端局域网不重叠。
-4. 点击「核对配置 → 确认应用」，初始化成功后点「完成」。
+1. For a new installation, leave only **IKEv2** selected.
+2. Enter your DDNS hostname, such as `vpn.example.com`, without a scheme or path. You can also use a static public IPv4 address.
+3. Check internet and home LAN access, network interfaces, and address pools. Avoid overlap with either LAN.
+4. Click **Review → Apply**. When initialization finishes, click **Done**.
 
 <table align="center"><tr><td width="490">
 
-https://github.com/user-attachments/assets/c0ccad20-81e8-44f2-aaec-6a5fafd2e9b6
+https://github.com/user-attachments/assets/c7ec8472-f533-4f36-ab0f-982dba1b2dc1
 
 </td></tr></table>
 
-<sub>操作演示使用模拟数据。</sub>
-
-### 3.4 为每台设备签发 IKEv2 证书
+### 3.4 Issue a certificate for each device
 
 > [!IMPORTANT]
-> 在 LuCI 中打开 **「IKEv2 管理」**，点击 **「新增设备」**。
+> **In LuCI, open IKEv2 management → Add device.**
 
-填写唯一名称，如 `Phone-01`，按[下表](#clients)选择设备类型，点击「签发证书并生成配置文件 → 下载加密配置文件」。
+Enter a unique name such as `Phone-01`. Select the [installation format](#clients), then click **Issue certificate and generate profile → Download encrypted profile**.
 
-> **导入密码只显示一次，请立即保存。** 以后重新安装同一份配置仍需这个密码，日常连接无需输入。配置含私钥，请与密码分开传递。忘记密码时重新「导出」，「续签」会吊销旧证书。
+> **Save the import password now. It appears only once.** You’ll need it whenever you reinstall this profile, but not for everyday connections. Send the password separately from the file, which contains a private key. If you lose the password, use **Export**. Renewing revokes the old certificate.
 
 <table align="center"><tr><td width="490">
 
-https://github.com/user-attachments/assets/9667de2a-93e9-4883-9120-e32dde8f81f7
+https://github.com/user-attachments/assets/91c3194d-d27a-432e-84be-ed533692745e
 
 </td></tr></table>
-
-<sub>操作演示使用模拟数据。</sub>
 
 <a name="clients"></a>
 
-### 3.5 各平台客户端配置
+### 3.5 Connect your devices
 
-签发证书时，按要连接 VPN 的设备选择对应格式。
-
-| 设备 | 在「新增设备」中选择 |
+| Device | Format in Add device |
 | --- | --- |
-| iPhone、iPad、Mac | Apple · .mobileconfig |
+| iPhone, iPad, Mac | Apple · .mobileconfig |
 | Windows 10/11 | Windows · .p12 |
-| Android（strongSwan） | Android strongSwan · .sswan |
+| Android with strongSwan | Android strongSwan · .sswan |
 
-- **iOS / iPadOS**　使用 Safari 下载或隔空投送 `.mobileconfig`，在「设置 → 已下载描述文件」中核对并安装，然后打开 VPN。
-- **macOS**　双击描述文件，在「系统设置 → 通用 → 设备管理」中安装，再前往「VPN」连接。
-- **Android**[Android 11 起](https://source.android.com/docs/core/ota/modular-system/ipsec)，部分机型可在系统 VPN 设置中选择 IKEv2/IPSec RSA，手动导入兼容证书。插件导出的 `.sswan` 文件需在 [strongSwan VPN Client](https://docs.strongswan.org/docs/latest/os/androidVpnClientProfiles.html) 中打开。选择 Import VPN profile 并按提示导入证书。
+- **iPhone and iPad.** Download the profile in Safari or transfer it with AirDrop. Open **Settings → Profile Downloaded**, verify the source, install the profile, and turn on VPN.
+- **Mac.** Open the profile and install it under **System Settings → General → Device Management**. Connect under **VPN**.
+- **Android.** Some [Android 11 or later](https://source.android.com/docs/core/ota/modular-system/ipsec) devices offer IKEv2/IPSec RSA with manual certificate import. For a .sswan file, use **Import VPN profile** in [strongSwan VPN Client](https://docs.strongswan.org/docs/latest/os/androidVpnClientProfiles.html) and follow the certificate prompts.
 
 <details>
-<summary>Windows 10 / 11 · 导入证书与 PowerShell 命令</summary>
+<summary>Windows 10/11 · Certificate import and PowerShell commands</summary>
 
-将 .p12 导入「本地计算机 → 个人」，确认设备证书包含私钥。若缺少根证书，先从证书路径导出 DER 格式的根证书并核对 SHA-256 与 LuCI 的 CA 指纹。仅将已核实的根证书导入「受信任的根证书颁发机构」。
+Import the .p12 file into **Local Computer → Personal**. Verify that the device certificate has a private key. If the root certificate is missing, export it in DER format from the certification path. Compare its SHA-256 fingerprint with the CA fingerprint in LuCI. Add only the verified root certificate to Trusted Root Certification Authorities.
 
-将示例域名换成服务器地址，在管理员 PowerShell 中执行，再从「设置 → 网络和 Internet → VPN」连接。
+Replace the example hostname below. Run these commands in PowerShell as administrator, then connect under **Settings → Network & Internet → VPN**.
 
 ```powershell
 Add-VpnConnection -Name "Home-IKEv2" -ServerAddress "vpn.example.com" -TunnelType Ikev2 -AuthenticationMethod MachineCertificate -EncryptionLevel Required
@@ -226,81 +227,79 @@ Set-VpnConnectionIPsecConfiguration -ConnectionName "Home-IKEv2" -EncryptionMeth
 
 </details>
 
-### 3.6 验证 VPN 连接
+### 3.6 Verify the connection
 
-手机关闭 Wi-Fi，使用蜂窝网络连接 VPN。在 LuCI「在线设备」确认会话，再按已开放的权限测试家庭 NAS 和互联网访问。
+Turn off Wi-Fi on your phone and connect over cellular data. Check **Online devices** in LuCI, then test your NAS and internet access according to the permissions you selected.
 
 <a name="legacy"></a>
 
-## 4. 可选协议与客户端配置
+## 4. Optional protocols
 
-### 4.1 适用场景与安全限制
+### 4.1 When to use them
 
-推荐优先使用 IKEv2。如果你的设备不支持 IKEv2，可根据设备支持的 VPN 类型，选择启用 L2TP/IPsec 或 Cisco IPsec。
+Use IKEv2 whenever possible. If your device requires L2TP/IPsec or Cisco IPsec, enable only the protocol it needs. Both use IKEv1 and allow older options such as SHA-1 and MODP 1024. They share a pre-shared key (PSK). Changing it requires updating both sets of clients.
 
-两种协议使用 IKEv1，兼容配置包含 SHA-1 和 MODP 1024，且共用预共享密钥（PSK）。更换密钥时两类客户端都要更新。
-
-首次启用可在向导中勾选所需协议，生成并分别保存 PSK 和用户密码。后续在「L2TP/Cisco IPsec 管理 → 用户与协议权限」授权，再到「连接设置」启用并应用。客户端填写域名或公网 IPv4、PSK、账号和密码。
+In the wizard, select the protocol, generate a PSK and a user password, and save them separately. Later, grant protocol access under **Users and protocol permissions**, then enable the protocol under **Connection settings**. Enter the server address, PSK, username, and password on each client.
 
 ### 4.2 L2TP/IPsec
 
-Windows 在「设置 → 网络和 Internet → VPN → 添加 VPN」选择使用预共享密钥的 L2TP/IPsec，PPP 认证选 MS-CHAPv2。若向导提示 UDP 1701 被占用，确认没有其他 L2TP 业务后再释放端口。
+In Windows, open **Settings → Network & Internet → VPN → Add VPN**. Select L2TP/IPsec with a pre-shared key and MS-CHAPv2 for PPP authentication. If UDP 1701 is busy, verify that no other L2TP service needs it before releasing the port.
 
-### 4.3 Cisco IPsec（XAuth）
+### 4.3 Cisco IPsec (XAuth)
 
-选择 Cisco IPsec 或 IPsec XAuth PSK，使用 IKEv1 主模式，组名留空。仅支持激进模式的客户端无法连接。
+Choose Cisco IPsec or IPsec XAuth PSK. Use IKEv1 main mode and leave the group name blank. Clients that support only aggressive mode cannot connect.
 
 <a name="manage"></a>
 
-## 5. 日常管理与维护
+## 5. Maintenance and recovery
 
-### 5.1 在线设备与证书管理
+### 5.1 Sessions and certificates
 
-在「在线设备」查看会话。设备丢失时，在「IKEv2 管理」吊销对应证书。设备到期前可续签，随后需重新导入配置。
+Check sessions under **Online devices**. Revoke a lost device’s certificate in IKEv2 management. After renewing a certificate, import the new profile on the device.
 
-### 5.2 访问权限与高级设置
+### 5.2 Access settings
 
-只访问家庭 NAS 时可仅允许家庭局域网访问。两项都关闭时只能建立隧道。例如，关闭局域网访问后，所有 VPN 用户都无法通过 VPN 访问家里的 NAS。以后可能支持按账号单独设置。
+For NAS access only, enable Home LAN and disable Internet. With both off, clients can establish a tunnel but cannot reach either network. These settings apply to everyone. Per-account LAN access may be added later.
 
 <a name="restore"></a>
 
-### 5.3 加密备份、恢复与迁移
+### 5.3 Encrypted backups and migration
 
-在初始化向导选择「全量加密备份」，把 `ipsec-manager.enc` 和恢复密钥分开离线保管。**密钥遗失无法找回。** 外部防火墙规则和代理订阅需另行备份。
+Choose **Backup all** in the setup wizard. Store `ipsec-manager.enc` and its recovery key separately offline. **A lost key cannot be recovered.** Back up external firewall rules and proxy subscriptions separately.
 
-迁移前停止在旧路由器签发证书。新设备准备同名接口，在空实例选择「从备份恢复」，上传最新备份并输入密钥。预览并核对 CA 指纹、设备及吊销记录后再确认。
+Stop issuing certificates on the old router. Prepare matching interfaces on the new router. On an empty installation, choose **Restore backup**, upload the latest file, and enter the key. Click **Preview** and check the CA fingerprint, devices, and revocations before confirming.
 
-### 5.4 常见问题与故障排查
+### 5.4 Troubleshooting
 
 <details>
-<summary>安装后找不到 VPN 菜单？</summary>
+<summary>Why is the VPN menu missing?</summary>
 
-重新登录 HTTPS LuCI 并强制刷新。执行 `ubus list | grep '^ike[.]'`，应能看到 ike.setup、ike.manager 和 ike.compat。
+Sign back into LuCI over HTTPS and force a refresh. Run `ubus list | grep '^ike[.]'` and look for ike.setup, ike.manager, and ike.compat.
 
 </details>
 
 <details>
-<summary>在外网无法连接？</summary>
+<summary>Why can’t I connect from outside my home?</summary>
 
-检查 DDNS 解析、公网 IPv4、上级 UDP 500/4500 转发、设备时间和证书有效期。参阅[分步排查指南](docs/v4-x86-install.md)。
+Check DDNS, public IPv4 reachability, UDP ports 500 and 4500, the router clock, and certificate expiry. See the [installation guide](docs/v4-x86-install.md).
 
 </details>
 
 <details>
-<summary>已连接却打不开家庭 NAS？</summary>
+<summary>Why can’t I reach my NAS over the VPN?</summary>
 
-检查家庭局域网权限、出口接口和网段冲突。先用 NAS 的内网 IP 测试，若正常，再检查域名解析。
+Check Home LAN access, the selected interface, and overlapping subnets. Try the NAS by its LAN address. If that works, check DNS.
 
 </details>
 
-### 5.5 升级与卸载
+### 5.5 Upgrade or uninstall
 
-升级前先备份，按[发布说明](docs/release.md)核对升级路径。本版安装器支持从 4.0.0-r1、r2 原地升级。
+Back up first and check the [release notes](docs/release.md). The installer supports in-place upgrades from 4.0.0-r1 and 4.0.0-r2.
 
 <details>
-<summary>卸载插件并保留配置</summary>
+<summary>Uninstall and keep your settings</summary>
 
-先备份。以下命令重新下载并校验安装脚本，再清理受管规则。敏感数据保留在 `/etc/ike-manager`，重装时会复用。
+After backing up, run this command to verify the installer and remove managed rules and packages. Sensitive data stays in `/etc/ike-manager` for future installations.
 
 ```sh
 (set -e; f=$(mktemp /tmp/ike.XXXXXX); trap 'rm -f "$f"' EXIT; wget -T 15 -O "$f" https://gitlab.com/lisiimage/ikevpn/-/raw/main/install.sh && echo "33732bbd489a466c2765fe54a3698cf9b68548383283a6b8b918d2b63a561c0b  $f" | sha256sum -c - && sh "$f" remove)
@@ -310,6 +309,6 @@ Windows 在「设置 → 网络和 Internet → VPN → 添加 VPN」选择使�
 
 ---
 
-[版本记录](https://github.com/lisiimage/openwrt-ipsec-vpn-manager/releases) · [源码构建](docs/v4-packaging.md) · [反馈问题](https://github.com/lisiimage/openwrt-ipsec-vpn-manager/issues) · [MIT License](LICENSE)
+[Releases](https://github.com/lisiimage/openwrt-ipsec-vpn-manager/releases) · [Build from source](docs/v4-packaging.md) · [Report an issue](https://github.com/lisiimage/openwrt-ipsec-vpn-manager/issues) · [MIT License](LICENSE)
 
-基于 strongSwan、xl2tpd 和 pppd，灵感来自 [setup-ipsec-vpn](https://github.com/hwdsl2/setup-ipsec-vpn)。
+Built with strongSwan, xl2tpd, and pppd. Inspired by [setup-ipsec-vpn](https://github.com/hwdsl2/setup-ipsec-vpn).
